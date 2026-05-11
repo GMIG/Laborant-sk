@@ -44,9 +44,9 @@ Add small dialogue/result models in `storylab/rag_lab/models.py`:
 ```python
 class RecentDialogueEntry(BaseModel):
     dialogue_number: int
+    actor_id: str
     character_name: str
-    action: str
-    line: str
+    turn: ActorTurn
 
 
 class TakeResult(BaseModel):
@@ -61,7 +61,13 @@ Do not add a separate `ActorTurnInput` model.
 `RecentDialogueEntry` is the application-level take transcript object. It keeps
 dialogue structured instead of treating the transcript as an opaque string. The
 dialogue number is one-based and represents the generated turn order inside the
-take.
+take. The entry stores actor identity beside the full `ActorTurn` rather than
+copying individual turn fields.
+
+This keeps the design open for later `ActorTurn` growth. If `ActorTurn` later
+adds tool invocations, a next-step recommendation, or "who acts next" status,
+the transcript can carry those fields through `turn` without changing the
+`TakeResult.recent_dialogue` shape.
 
 ## ActorService Change
 
@@ -87,8 +93,8 @@ behavior.
 `recent_dialogue` should stay structured until the prompt is assembled.
 `ActorService` can format it into prompt text immediately before calling the
 model. The formatted text should include each entry's dialogue number, character
-name, action, and line so the actor sees both spoken dialogue and important
-physical behavior.
+name, `turn.action`, and `turn.line` so the actor sees both spoken dialogue and
+important physical behavior.
 
 Example prompt formatting:
 
@@ -126,13 +132,13 @@ The manager loops from turn `0` to `max_turns - 1`:
 Each appended entry should contain:
 
 - `dialogue_number`: `turn_index + 1`.
+- `actor_id`: the active actor's `actor_id`.
 - `character_name`: the active actor's `character_name`.
-- `action`: the generated `ActorTurn.action`.
-- `line`: the generated `ActorTurn.line`.
+- `turn`: the generated `ActorTurn`.
 
-If the generated line is `[silence]`, still append it. If the generated action
-is `[none]`, still append it. This keeps the transcript complete and lets later
-actors respond to silence and physical behavior, not only spoken text.
+If `turn.line` is `[silence]`, still append it. If `turn.action` is `[none]`,
+still append it. This keeps the transcript complete and lets later actors
+respond to silence and physical behavior, not only spoken text.
 
 ## Testing
 
@@ -142,9 +148,10 @@ Add focused tests for:
 - Each generated call receives the accumulated structured `recent_dialogue`
   entries from prior turns.
 - `TakeResult.recent_dialogue` includes every generated entry in order, with
-  dialogue number, character name, action, and line.
+  dialogue number, actor id, character name, and the generated `ActorTurn`.
 - `ActorService.generate_turn` formats structured `recent_dialogue` into prompt
-  text containing dialogue number, character name, action, and line.
+  text containing dialogue number, character name, `turn.action`, and
+  `turn.line`.
 - Validation rejects empty actors, non-positive `max_turns`, and mismatched
   actor/instruction lengths.
 - `ActorService.generate_turn` sends non-empty `scene_state` and supplied
