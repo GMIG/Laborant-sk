@@ -40,6 +40,26 @@ class ActorPromptInput(BaseModel):
     recent_dialogue: str | None = None
 
 
+class ActorTurn(BaseModel):
+    raw_reply: str
+    action: str
+    line: str
+
+
+class RecentDialogueEntry(BaseModel):
+    dialogue_number: int
+    actor_id: str
+    character_name: str
+    turn: ActorTurn
+
+
+class TakeResult(BaseModel):
+    scene_id: str
+    max_turns: int
+    turns: list[ActorTurn] = Field(default_factory=list)
+    recent_dialogue: list[RecentDialogueEntry] = Field(default_factory=list)
+
+
 class Scene(BaseModel):
     scene_id: str
     description: str = ""
