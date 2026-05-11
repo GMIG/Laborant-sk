@@ -1,0 +1,15 @@
+{
+  "typeCheckingMode": "basic",
+  "include": ["storylab", "scripts", "tests"],
+  "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.13",
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "extraPaths": ["."]
+    }
+  ],
+  "reportMissingTypeStubs": false
+}

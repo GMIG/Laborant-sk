@@ -1,0 +1,190 @@
+classDiagram
+    class SessionService {
+        +create_draft_session(request) SessionState
+        +load_session(session_id) SessionState
+        +save_session(state) void
+        +run_rehearsal_phase(session_id) RehearsalRun
+        +list_sessions(filters) List~SessionSummary~
+        +commit_accepted_take(take_id) void
+        +stop_session(session_id, reason) void
+    }
+
+    class RehearsalService {
+        +run_rehearsal_phase(session_state) RehearsalRun
+        +generate_pre_read_query(actor, scene) RehearsalQuery
+        +generate_post_read_instruction(actor, scene, fragments) ActorRehearsalInstruction
+    }
+
+    class CorpusService {
+        <<RAGLab>>
+        +retrieve(corpus_id, query, top_k, filters) List~RetrievedChunk~
+    }
+
+    class SessionStore {
+        +insert_session(record) void
+        +load_session_record(session_id) SessionRecord
+        +save_scene(scene) void
+        +save_actor_configs(actor_configs) void
+        +save_director_config(director_config) void
+        +save_prompt_template(prompt_template) void
+        +save_rehearsal_run(run) void
+        +save_actor_session_memory(memory) void
+        +load_actor_session_memory(session_id) List~ActorSessionMemory~
+        +list_sessions(filters) List~SessionSummary~
+    }
+
+    class SessionRecord {
+        +session_id
+        +scene_id
+        +status
+        +created_at
+        +updated_at
+    }
+
+    class SessionState {
+        +session_id
+        +status
+        +scene
+        +actors
+        +director
+        +rehearsal_runs
+        +actor_session_memory
+        +current_prompt_templates
+        +latest_accepted_take_id
+    }
+
+    class SessionSummary {
+        +session_id
+        +actor_corpus_ids
+        +title
+        +status
+        +updated_at
+    }
+
+    class Scene {
+        +scene_id
+        +description
+        +stage_description
+        +surroundings
+        +premise
+        +initial_conversation_item
+        +constraints
+    }
+
+    class ActorConfig {
+        +actor_id
+        +character_name
+        +based_on_character
+        +source_corpus_id
+        +model_name
+        +temperature
+        +current_prompt_id
+    }
+
+    class DirectorConfig {
+        +director_id
+        +model_name
+        +temperature
+        +current_prompt_id
+    }
+
+    class PromptTemplate {
+        +prompt_id
+        +session_id
+        +owner_type
+        +owner_id
+        +content
+        +version
+        +updated_at
+    }
+
+    class ActorBehaviourMemory {
+        +actor_id
+        +corpus_id
+        +memory_type
+        +instruction
+        +supporting_chunk_ids
+        +confidence
+    }
+
+    class RehearsalRun {
+        +rehearsal_run_id
+        +session_id
+        +status
+        +actor_results
+        +model_names
+        +log_path
+        +created_at
+        +completed_at
+    }
+
+    class RehearsalActorResult {
+        +query_plan
+        +instruction
+        +retrieved_chunk_previews
+    }
+
+    class RehearsalQuery {
+        +query_id
+        +actor_id
+        +source_corpus_id
+        +scene_id
+        +items
+        +raw_response
+        +created_at
+    }
+
+    class ActorRehearsalInstruction {
+        +instruction_id
+        +instruction
+        +supporting_chunk_ids
+        +created_at
+        +raw_response
+    }
+
+    class ActorSessionMemory {
+        +session_id
+        +actor_id
+        +summary
+        +accepted_dialogue_refs
+    }
+
+    class TakeSummary {
+        +take_id
+        +session_id
+        +status
+        +created_at
+    }
+
+    SessionService --> SessionStore
+    SessionService --> SessionState
+    SessionService --> RehearsalService
+
+    RehearsalService --> RehearsalRun
+    RehearsalService --> RehearsalQuery
+    RehearsalService --> CorpusService
+    RehearsalService --> ActorRehearsalInstruction
+
+    SessionStore --> SessionRecord
+    SessionStore --> Scene
+    SessionStore --> ActorConfig
+    SessionStore --> DirectorConfig
+    SessionStore --> PromptTemplate
+    SessionStore --> RehearsalRun
+    SessionStore --> ActorRehearsalInstruction
+    SessionStore --> ActorSessionMemory
+
+    SessionState --> Scene
+    SessionState --> ActorConfig
+    SessionState --> DirectorConfig
+    SessionState --> PromptTemplate
+    SessionState --> RehearsalRun
+    SessionState --> ActorSessionMemory
+    SessionState --> TakeSummary
+
+    ActorConfig --> PromptTemplate
+    DirectorConfig --> PromptTemplate
+    ActorConfig --> ActorBehaviourMemory
+    RehearsalRun --> RehearsalActorResult
+    RehearsalActorResult --> RehearsalQuery
+    RehearsalActorResult --> ActorRehearsalInstruction

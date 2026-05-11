@@ -1,0 +1,55 @@
+classDiagram
+    class CorpusService {
+        +create_corpus(upload) CorpusInfo
+        +load_corpus(corpus_id) CorpusIndex
+        +list_corpora() List~CorpusInfo~
+        +validate_corpus(corpus_id) ValidationResult
+        +retrieve(corpus_id, query, top_k, filters) List~RetrievedChunk~
+    }
+
+    class CorpusRegistry {
+        +save_info(corpus_info) void
+        +load_info(corpus_id) CorpusInfo
+        +list_infos() List~CorpusInfo~
+        +exists(corpus_id) bool
+    }
+
+    class CorpusInfo {
+        +corpus_id
+        +title
+        +author
+        +language
+        +source_path
+        +vector_store_path
+        +embedding_model
+        +splitter_config
+        +chunk_count
+        +created_at
+        +status
+    }
+
+    class CorpusIndex {
+        +corpus_id
+        +vector_store
+        +retriever
+        +retrieve(query, top_k, filters) List~RetrievedChunk~
+    }
+
+    class RetrievedChunk {
+        +corpus_id
+        +chunk_id
+        +text
+        +score
+        +metadata
+    }
+
+    class ValidationResult {
+        +success
+        +errors
+    }
+
+    CorpusService --> CorpusRegistry
+    CorpusService --> CorpusInfo
+    CorpusService --> CorpusIndex
+    CorpusService --> ValidationResult
+    CorpusIndex --> RetrievedChunk

@@ -1,0 +1,703 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from pydantic import ValidationError
+
+from storylab.rag_lab.config import Settings
+from storylab.rag_lab.models import (
+    ActorConfig,
+    RehearsalQuery,
+    RehearsalQueryItem,
+    RehearsalRun,
+    RetrievedChunk,
+    Scene,
+    SessionState,
+    SourceReference,
+)
+from storylab.rag_lab.rehearsal import RehearsalService
+
+
+class FakeCorpusService:
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+        self.corpora = {
+            "corpus-a": (
+                "Anna speaks with restraint when exposed to pressure. "
+                "Her attachments, shame, and social fear shape what she avoids saying directly."
+            ),
+            "corpus-b": (
+                "Vronsky presses forward with confidence but changes tactics when resisted. "
+                "His pride and need for recognition shape the pressure he brings into a room."
+            ),
+        }
+
+    def retrieve(
+        self,
+        corpus_id: str,
+        query: str,
+        top_k: int = 3,
+        filters: dict[str, object] | None = None,
+    ) -> list[RetrievedChunk]:
+        self.calls.append(
+            {
+                "corpus_id": corpus_id,
+                "query": query,
+                "top_k": top_k,
+                "filters": filters,
+            }
+        )
+        return [
+            RetrievedChunk(
+                corpus_id=corpus_id,
+                chunk_id="chunk_00001",
+                text=self.corpora[corpus_id],
+                score=0.1,
+                metadata={
+                    "corpus_id": corpus_id,
+                    "chunk_id": "chunk_00001",
+                },
+            )
+        ]
+
+
+class DuplicateCorpusService:
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+        self.chunks = {
+            "chunk-a": RetrievedChunk(
+                corpus_id="corpus-a",
+                chunk_id="chunk-a",
+                text="First chunk.",
+            ),
+            "chunk-b": RetrievedChunk(
+                corpus_id="corpus-a",
+                chunk_id="chunk-b",
+                text="Second chunk.",
+            ),
+            "chunk-c": RetrievedChunk(
+                corpus_id="corpus-a",
+                chunk_id="chunk-c",
+                text="Third chunk.",
+            ),
+        }
+        self.results = {
+            "query one": [self.chunks["chunk-a"]],
+            "query two": [self.chunks["chunk-a"], self.chunks["chunk-b"]],
+            "query three": [self.chunks["chunk-b"], self.chunks["chunk-c"]],
+            "query four": [
+                self.chunks["chunk-a"],
+                self.chunks["chunk-b"],
+                self.chunks["chunk-c"],
+            ],
+        }
+
+    def retrieve(
+        self,
+        corpus_id: str,
+        query: str,
+        top_k: int = 3,
+        filters: dict[str, object] | None = None,
+    ) -> list[RetrievedChunk]:
+        self.calls.append(
+            {
+                "corpus_id": corpus_id,
+                "query": query,
+                "top_k": top_k,
+                "filters": filters,
+            }
+        )
+        return self.results[query]
+
+
+def _settings(
+    tmp_path: Path,
+    query_count: int = 3,
+    *,
+    pre_read_model: str | None = None,
+    post_read_model: str | None = None,
+) -> Settings:
+    return Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        openrouter_api_key="test-key" if pre_read_model or post_read_model else None,
+        rehearsal_pre_read_query_model=pre_read_model,
+        rehearsal_post_read_model=post_read_model,
+        rehearsal_pre_read_query_count=query_count,
+    )
+
+
+def _scene() -> Scene:
+    return Scene(
+        scene_id="scene-1",
+        description="A private room after a public slight.",
+        stage_description="A quiet room with a closed door.",
+        premise="Anna and Vronsky must speak politely while avoiding direct confession.",
+        initial_conversation_item="an unanswered letter",
+        constraints=["Do not let either actor explain the source."],
+    )
+
+
+def _write_prompt(path: Path) -> Path:
+    path.write_text("SYSTEM PROMPT", encoding="utf-8")
+    return path
+
+
+def _query_response(actor_name: str, count: int = 3) -> str:
+    categories = [
+        "relationships",
+        "objective_or_need",
+        "obstacle_or_pressure",
+        "given_circumstances",
+    ]
+    return json.dumps(
+        {
+            "queries": [
+                {
+                    "selected_category": categories[index],
+                    "why_this_category": f"reason {index}",
+                    "query": f"{actor_name} {categories[index]} pressure",
+                }
+                for index in range(count)
+            ]
+        }
+    )
+
+
+def _install_rehearsal_chat(monkeypatch) -> None:
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            self.model = kwargs["model"]
+
+        def invoke(self, messages: object) -> object:
+            message_list = cast(list[Any], messages)
+            human_content = str(message_list[1].content)
+
+            class Response:
+                content = ""
+
+            if self.model == "query-model":
+                actor_name = (
+                    "Vronsky"
+                    if "based_on_character_name: Vronsky" in human_content
+                    else "Anna"
+                )
+                Response.content = _query_response(actor_name)
+                return Response()
+
+            Response.content = (
+                "1. Lived past\n"
+                "Use the old pressure.\n"
+                "2. Objective\n"
+                "You are trying to stay composed.\n"
+                "3. Obstacle\n"
+                "The room presses back.\n"
+                "4. Actions\n"
+                "Hold, deflect, test, soften.\n"
+                "5. Do not play\n"
+                "Do not quote."
+            )
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+
+
+def test_pre_read_query_requires_configured_model(tmp_path):
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=_settings(tmp_path),
+        query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    with pytest.raises(RuntimeError, match="pre-read query model unavailable"):
+        service.generate_pre_read_query(actor, _scene())
+
+
+def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
+    raw_response = _query_response("Anna", count=4)
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def invoke(self, messages: object) -> object:
+            class Response:
+                content = raw_response
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=_settings(tmp_path, query_count=4, pre_read_model="query-model"),
+        query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Performer Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    query_plan = service.generate_pre_read_query(actor, _scene())
+
+    assert len(query_plan.items) == 4
+    assert query_plan.source_corpus_id == "corpus-a"
+    assert all("Anna" in item.query for item in query_plan.items)
+    assert all("Performer Anna" not in item.query for item in query_plan.items)
+    assert [item.selected_category for item in query_plan.items] == [
+        "relationships",
+        "objective_or_need",
+        "obstacle_or_pressure",
+        "given_circumstances",
+    ]
+    assert RehearsalQuery.model_validate(query_plan.model_dump()) == query_plan
+
+
+def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
+    captured: dict[str, Any] = {}
+    raw_response = json.dumps(
+        {
+            "queries": [
+                {
+                    "selected_category": "relationships",
+                    "why_this_category": "first",
+                    "query": "Anna relationships attachment conflict",
+                },
+                {
+                    "selected_category": "objective_or_need",
+                    "why_this_category": "second",
+                    "query": "Anna wants needs protects",
+                },
+            ]
+        }
+    )
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = raw_response
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    prompt_path = tmp_path / "pre_read.md"
+    prompt_path.write_text("SYSTEM PROMPT", encoding="utf-8")
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=Settings(
+            project_root=tmp_path,
+            corpora_dir=tmp_path / "corpora",
+            rag_runs_dir=tmp_path / "runs" / "rag_lab",
+            openrouter_api_key="test-key",
+            rehearsal_pre_read_query_model="query-model",
+            rehearsal_pre_read_query_count=2,
+        ),
+        query_prompt_path=prompt_path,
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Actor One",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    query_plan = service.generate_pre_read_query(actor, _scene())
+
+    messages = cast(list[Any], captured["messages"])
+    assert len(query_plan.items) == 2
+    assert "based_on_character_name: Anna" in messages[1].content
+    assert "scene_character_name: Actor One" in messages[1].content
+    assert "character_name:" not in str(messages[1].content).splitlines()
+    assert "evidence_category_count: 2" in messages[1].content
+    assert captured["kwargs"]["model"] == "query-model"
+    assert query_plan.raw_response == raw_response
+
+
+def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
+    raw_response = json.dumps(
+        {
+            "queries": [
+                {
+                    "selected_category": "relationships",
+                    "why_this_category": "first",
+                    "query": "Anna relationships attachment conflict",
+                }
+            ]
+        }
+    )
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def invoke(self, messages: object) -> object:
+            class Response:
+                content = raw_response
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    prompt_path = tmp_path / "pre_read.md"
+    prompt_path.write_text("SYSTEM PROMPT", encoding="utf-8")
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=Settings(
+            project_root=tmp_path,
+            corpora_dir=tmp_path / "corpora",
+            rag_runs_dir=tmp_path / "runs" / "rag_lab",
+            openrouter_api_key="test-key",
+            rehearsal_pre_read_query_model="query-model",
+            rehearsal_pre_read_query_count=2,
+        ),
+        query_prompt_path=prompt_path,
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Actor One",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    with pytest.raises(ValueError, match="query response must contain exactly 2 queries"):
+        service.generate_pre_read_query(actor, _scene())
+
+
+def test_rehearsal_phase_retrieves_each_query_item_from_actor_corpus(
+    tmp_path, monkeypatch
+):
+    _install_rehearsal_chat(monkeypatch)
+    fake_corpus_service = FakeCorpusService()
+    service = RehearsalService(
+        corpus_service=fake_corpus_service,
+        settings=_settings(
+            tmp_path,
+            pre_read_model="query-model",
+            post_read_model="post-model",
+        ),
+        query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
+        post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    session = SessionState(
+        session_id="session-1",
+        scene=_scene(),
+        actors=[
+            ActorConfig(
+                actor_id="actor-anna",
+                character_name="Anna",
+                based_on_character="Anna",
+                source_corpus_id="corpus-a",
+            ),
+            ActorConfig(
+                actor_id="actor-vronsky",
+                character_name="Vronsky",
+                based_on_character="Vronsky",
+                source_corpus_id="corpus-b",
+            ),
+        ],
+    )
+
+    run = service.run_rehearsal_phase(session, top_k=2)
+
+    assert run.status == "completed"
+    assert len(fake_corpus_service.calls) == 6
+    assert [call["corpus_id"] for call in fake_corpus_service.calls] == [
+        "corpus-a",
+        "corpus-a",
+        "corpus-a",
+        "corpus-b",
+        "corpus-b",
+        "corpus-b",
+    ]
+    assert all(call["top_k"] == 2 for call in fake_corpus_service.calls)
+    assert len(run.actor_results) == 2
+    assert session.rehearsal_runs == [run]
+
+    log_path = Path(run.log_path or "")
+    assert log_path.exists()
+    log_data = json.loads(log_path.read_text(encoding="utf-8"))
+    assert log_data["run_type"] == "rehearsal"
+    assert log_data["rehearsal_run"]["session_id"] == "session-1"
+    assert "session_id" not in log_data
+    assert "query_plans" not in log_data
+    assert "rehearsal_instructions" not in log_data
+
+
+def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
+    corpus_service = DuplicateCorpusService()
+    service = RehearsalService(
+        corpus_service=corpus_service,
+        settings=_settings(tmp_path),
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+    query_plan = RehearsalQuery(
+        query_id="query-1",
+        actor_id="actor-anna",
+        source_corpus_id="corpus-a",
+        scene_id="scene-1",
+        items=[
+            RehearsalQueryItem(
+                selected_category="relationships",
+                why_this_category="first",
+                query="query one",
+            ),
+            RehearsalQueryItem(
+                selected_category="objective_or_need",
+                why_this_category="second",
+                query="query two",
+            ),
+            RehearsalQueryItem(
+                selected_category="obstacle_or_pressure",
+                why_this_category="third",
+                query="query three",
+            ),
+            RehearsalQueryItem(
+                selected_category="action_and_tactics",
+                why_this_category="fourth",
+                query="query four",
+            ),
+        ],
+        created_at="2026-05-08T00:00:00+00:00",
+    )
+
+    fragments = service.retrieve_rehearsal_fragments(actor, query_plan, top_k=2)
+
+    assert [fragment.chunk_id for fragment in fragments] == [
+        "chunk-a",
+        "chunk-b",
+        "chunk-c",
+    ]
+    assert [call["query"] for call in corpus_service.calls] == [
+        "query one",
+        "query two",
+        "query three",
+        "query four",
+    ]
+    assert all(call["top_k"] == 2 for call in corpus_service.calls)
+
+
+def test_rehearsal_run_status_is_completed_only():
+    with pytest.raises(ValidationError):
+        RehearsalRun(
+            rehearsal_run_id="rehearsal-1",
+            session_id="session-1",
+            status=cast(Any, "failed"),
+            created_at="2026-05-08T00:00:00+00:00",
+        )
+
+
+def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
+    tmp_path, monkeypatch
+):
+    _install_rehearsal_chat(monkeypatch)
+    fake_corpus_service = FakeCorpusService()
+    original_corpora = dict(fake_corpus_service.corpora)
+    service = RehearsalService(
+        corpus_service=fake_corpus_service,
+        settings=_settings(
+            tmp_path,
+            pre_read_model="query-model",
+            post_read_model="post-model",
+        ),
+        query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
+        post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    session = SessionState(
+        session_id="session-1",
+        scene=_scene(),
+        actors=[
+            ActorConfig(
+                actor_id="actor-anna",
+                character_name="Anna",
+                based_on_character="Anna",
+                source_corpus_id="corpus-a",
+            ),
+            ActorConfig(
+                actor_id="actor-vronsky",
+                character_name="Vronsky",
+                based_on_character="Vronsky",
+                source_corpus_id="corpus-b",
+            ),
+        ],
+    )
+
+    run = service.run_rehearsal_phase(session)
+
+    anna_result, vronsky_result = run.actor_results
+    assert anna_result.query_plan.actor_id == "actor-anna"
+    assert anna_result.query_plan.source_corpus_id == "corpus-a"
+    assert anna_result.instruction.supporting_sources == [
+        SourceReference(
+            actor_id="actor-anna",
+            corpus_id="corpus-a",
+            chunk_id="chunk_00001",
+        )
+    ]
+    assert SourceReference(
+        actor_id="actor-anna",
+        corpus_id="corpus-b",
+        chunk_id="chunk_00001",
+    ) not in anna_result.instruction.supporting_sources
+
+    assert vronsky_result.query_plan.actor_id == "actor-vronsky"
+    assert vronsky_result.query_plan.source_corpus_id == "corpus-b"
+    assert vronsky_result.instruction.supporting_sources == [
+        SourceReference(
+            actor_id="actor-vronsky",
+            corpus_id="corpus-b",
+            chunk_id="chunk_00001",
+        )
+    ]
+    assert SourceReference(
+        actor_id="actor-vronsky",
+        corpus_id="corpus-a",
+        chunk_id="chunk_00001",
+    ) not in vronsky_result.instruction.supporting_sources
+
+    assert fake_corpus_service.corpora == original_corpora
+    assert (
+        fake_corpus_service.corpora["corpus-a"]
+        not in anna_result.instruction.instruction
+    )
+    assert (
+        fake_corpus_service.corpora["corpus-b"]
+        not in vronsky_result.instruction.instruction
+    )
+
+
+def test_post_read_instruction_requires_configured_model(tmp_path):
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=_settings(tmp_path),
+        post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    fragments = [
+        RetrievedChunk(
+            corpus_id="corpus-a",
+            chunk_id="chunk_00001",
+            text="Anna speaks with restraint.",
+            metadata={"corpus_id": "corpus-a"},
+        )
+    ]
+
+    with pytest.raises(RuntimeError, match="post-read model unavailable"):
+        service.generate_post_read_instruction(
+            actor=ActorConfig(
+                actor_id="actor-anna",
+                character_name="Anna",
+                based_on_character="Anna",
+                source_corpus_id="corpus-a",
+            ),
+            scene=_scene(),
+            fragments=fragments,
+        )
+
+
+def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
+    tmp_path, monkeypatch
+):
+    captured: dict[str, Any] = {}
+    expected_response = (
+        "1. Lived past\n"
+        "Use the old pressure.\n"
+        "2. Objective\n"
+        "You are trying to stay composed.\n"
+        "3. Obstacle\n"
+        "The room presses back.\n"
+        "4. Actions\n"
+        "Hold, deflect, test, soften.\n"
+        "5. Do not play\n"
+        "Do not quote."
+    )
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = expected_response
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    prompt_path = tmp_path / "post_read.md"
+    prompt_path.write_text(
+        "SYSTEM PROMPT WITH UNRENDERED {character_name}",
+        encoding="utf-8",
+    )
+    settings = Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        openrouter_api_key="test-key",
+        rehearsal_post_read_model="post-model",
+    )
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=settings,
+        post_read_prompt_path=prompt_path,
+        runs_dir=tmp_path / "runs",
+    )
+    fragments = [
+        RetrievedChunk(
+            corpus_id="corpus-a",
+            chunk_id="chunk_00001",
+            text="Anna speaks with restraint.",
+            metadata={"corpus_id": "corpus-a"},
+        )
+    ]
+
+    instruction = service.generate_post_read_instruction(
+        actor=ActorConfig(
+            actor_id="actor-anna",
+            character_name="Performer Anna",
+            based_on_character="Anna",
+            source_corpus_id="corpus-a",
+        ),
+        scene=_scene(),
+        fragments=fragments,
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert messages[0].content == "SYSTEM PROMPT WITH UNRENDERED {character_name}"
+    assert "character_name: Performer Anna" in messages[1].content
+    assert "character_name: Anna" not in messages[1].content
+    assert "new_scene_premise:" in messages[1].content
+    assert "retrieved_fragments:" in messages[1].content
+    assert "Anna speaks with restraint." in messages[1].content
+    assert "source_ids:" not in messages[1].content
+    assert "corpus_id:" not in messages[1].content
+    assert "chunk_00001" not in messages[1].content
+    assert captured["kwargs"]["model"] == "post-model"
+    assert instruction.raw_response == expected_response

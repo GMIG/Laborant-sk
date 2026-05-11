@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class CorpusInfo(BaseModel):
+    corpus_id: str
+    title: str
+    author: str | None = None
+    language: str = "unknown"
+    source_path: str
+    vector_store_path: str
+    embedding_model: str
+    splitter_config: dict[str, Any]
+    chunk_count: int
+    created_at: str
+    status: str = "ready"
+
+
+class ValidationResult(BaseModel):
+    success: bool
+    errors: list[str] = Field(default_factory=list)
+
+
+class RetrievedChunk(BaseModel):
+    corpus_id: str
+    chunk_id: str
+    text: str
+    score: float | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ActorPromptInput(BaseModel):
+    actor_name: str
+    scene_setup: str
+    director_instruction: str
+    source_fragments: list[RetrievedChunk] = Field(default_factory=list)
+    recent_dialogue: str | None = None
+
+
+class Scene(BaseModel):
+    scene_id: str
+    description: str = ""
+    stage_description: str | None = None
+    surroundings: str | None = None
+    premise: str | None = None
+    initial_conversation_item: str | None = None
+    constraints: list[str] = Field(default_factory=list)
+
+
+class ActorConfig(BaseModel):
+    actor_id: str
+    character_name: str
+    based_on_character: str
+    source_corpus_id: str
+    model_name: str | None = None
+    temperature: float | None = None
+    current_prompt_id: str | None = None
+
+
+class DirectorConfig(BaseModel):
+    director_id: str = "director"
+    model_name: str | None = None
+    temperature: float | None = None
+    current_prompt_id: str | None = None
+
+
+class RehearsalQueryItem(BaseModel):
+    selected_category: str
+    why_this_category: str
+    query: str
+
+
+class RehearsalQuery(BaseModel):
+    query_id: str
+    actor_id: str
+    source_corpus_id: str
+    scene_id: str
+    items: list[RehearsalQueryItem]
+    raw_response: str | None = None
+    created_at: str
+
+
+class SourceReference(BaseModel):
+    actor_id: str
+    corpus_id: str
+    chunk_id: str
+
+
+class ActorRehearsalInstruction(BaseModel):
+    instruction_id: str
+    instruction: str
+    supporting_sources: list[SourceReference]
+    created_at: str
+    raw_response: str | None = None
+
+
+class RehearsalActorResult(BaseModel):
+    query_plan: RehearsalQuery
+    instruction: ActorRehearsalInstruction
+    retrieved_chunk_previews: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class RehearsalRun(BaseModel):
+    rehearsal_run_id: str
+    session_id: str
+    status: Literal["completed"]
+    actor_results: list[RehearsalActorResult] = Field(default_factory=list)
+    model_names: dict[str, str | None] = Field(default_factory=dict)
+    log_path: str | None = None
+    created_at: str
+    completed_at: str | None = None
+
+
+class SessionState(BaseModel):
+    session_id: str
+    status: str = "draft"
+    scene: Scene
+    actors: list[ActorConfig]
+    director: DirectorConfig | None = None
+    rehearsal_runs: list[RehearsalRun] = Field(default_factory=list)
+    actor_session_memory: list[dict[str, Any]] = Field(default_factory=list)
+    current_prompt_templates: list[dict[str, Any]] = Field(default_factory=list)
+    latest_accepted_take_id: str | None = None
