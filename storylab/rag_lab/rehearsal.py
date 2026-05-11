@@ -15,16 +15,13 @@ from storylab.rag_lab.corpus_service import CorpusService
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
-    RehearsalActorResult,
     RehearsalQuery,
     RehearsalQueryItem,
-    RehearsalRun,
     RetrievedChunk,
     Scene,
     SessionState,
     SourceReference,
 )
-from storylab.rag_lab.run_logger import save_experiment_log
 
 
 class CorpusRetriever(Protocol):
@@ -111,18 +108,6 @@ def _post_read_human_input(
     )
 
 
-def _chunk_previews(fragments: list[RetrievedChunk]) -> list[dict[str, Any]]:
-    return [
-        {
-            "corpus_id": fragment.corpus_id,
-            "chunk_id": fragment.chunk_id,
-            "score": fragment.score,
-            "preview": _normalize_whitespace(fragment.text)[:300],
-        }
-        for fragment in fragments
-    ]
-
-
 class RehearsalService:
     def __init__(
         self,
@@ -185,56 +170,26 @@ class RehearsalService:
             raw_response=raw_response,
         )
 
-    def run_rehearsal_phase(
-        self, session_state: SessionState, top_k: int = 3
-    ) -> RehearsalRun:
-        rehearsal_run_id = _new_id("rehearsal")
-        created_at = _utc_now()
-        actor_results: list[RehearsalActorResult] = []
-
-        for actor in session_state.actors:
-            query_plan = self.generate_pre_read_query(actor, session_state.scene)
-            fragments = self.retrieve_rehearsal_fragments(actor, query_plan, top_k)
-            instruction = self.generate_post_read_instruction(
-                actor=actor,
-                scene=session_state.scene,
-                fragments=fragments,
-            )
-            actor_results.append(
-                RehearsalActorResult(
-                    query_plan=query_plan,
-                    instruction=instruction,
-                    retrieved_chunk_previews=_chunk_previews(fragments),
-                )
-            )
-
-        run = RehearsalRun(
-            rehearsal_run_id=rehearsal_run_id,
-            session_id=session_state.session_id,
-            status="completed",
-            actor_results=actor_results,
-            model_names={
-                "chat_model": self.settings.chat_model,
-                "rehearsal_pre_read_query_model": self.settings.rehearsal_pre_read_query_model,
-                "rehearsal_post_read_model": self.settings.rehearsal_post_read_model,
-                "embedding_model": self.settings.active_embedding_model,
-            },
-            created_at=created_at,
-            completed_at=_utc_now(),
+    def run_read_rehearsal(
+        self, actor: ActorConfig, session_state: SessionState
+    ) -> ActorRehearsalInstruction:
+        query_plan = self.generate_pre_read_query(actor, session_state.scene)
+        fragments = self.retrieve_rehearsal_fragments(actor, query_plan)
+        return self.generate_post_read_instruction(
+            actor=actor,
+            scene=session_state.scene,
+            fragments=fragments,
         )
-        log_path = save_experiment_log(
-            self._build_log_payload(run), runs_dir=self.runs_dir
-        )
-        run.log_path = str(log_path)
-        session_state.rehearsal_runs.append(run)
-        return run
 
     def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
         query_plan: RehearsalQuery,
-        top_k: int = 3,
+        top_k: int | None = None,
     ) -> list[RetrievedChunk]:
+        resolved_top_k = (
+            self.settings.rehearsal_retrieval_top_k if top_k is None else top_k
+        )
         selected: list[RetrievedChunk] = []
         selected_chunk_ids: set[tuple[str, str]] = set()
 
@@ -242,7 +197,7 @@ class RehearsalService:
             candidates = self.corpus_service.retrieve(
                 corpus_id=actor.source_corpus_id,
                 query=item.query,
-                top_k=top_k,
+                top_k=resolved_top_k,
             )
             for chunk in candidates:
                 chunk_key = (chunk.corpus_id, chunk.chunk_id)
@@ -357,10 +312,3 @@ class RehearsalService:
             if len(fragment_text) >= 80 and fragment_text in cleaned:
                 cleaned = cleaned.replace(fragment_text, "[source wording omitted]")
         return _normalize_whitespace(cleaned)
-
-    @staticmethod
-    def _build_log_payload(run: RehearsalRun) -> dict[str, Any]:
-        return {
-            "run_type": "rehearsal",
-            "rehearsal_run": run,
-        }

@@ -33,6 +33,7 @@ class Settings(BaseModel):
     max_tokens: int = 800
     temperature: float = 0.2
     rehearsal_pre_read_query_count: int = Field(default=3, ge=1, le=12)
+    rehearsal_retrieval_top_k: int = Field(default=3, ge=1)
 
     def model_post_init(self, __context: object) -> None:
         if not self.corpora_dir.is_absolute():
@@ -76,4 +77,7 @@ def load_settings(project_root: Path | None = None) -> Settings:
         or None,
         rehearsal_post_read_model=os.getenv("REHEARSAL_POST_READ_MODEL") or None,
         embedding_model=os.getenv("STORYLAB_EMBEDDING_MODEL") or None,
+        rehearsal_retrieval_top_k=int(
+            os.getenv("REHEARSAL_RETRIEVAL_TOP_K") or "3"
+        ),
     )

@@ -82,7 +82,7 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_SCENE_ID,
         help=f"Optional scene id. Default: {DEFAULT_SCENE_ID}.",
     )
-    parser.add_argument("--top-k", type=int, default=3)
+    parser.add_argument("--top-k", type=int, default=None)
     parser.add_argument(
         "--show-info",
         action="store_true",
@@ -190,10 +190,13 @@ def build_rehearsal_instruction_experiment(
     source_corpus_id: str,
     actor_id: str = DEFAULT_ACTOR_ID,
     scene_id: str = DEFAULT_SCENE_ID,
-    top_k: int = 3,
+    top_k: int | None = None,
     settings: Settings | None = None,
 ) -> RehearsalInstructionExperiment:
     resolved_settings = settings or load_settings()
+    resolved_top_k = (
+        resolved_settings.rehearsal_retrieval_top_k if top_k is None else top_k
+    )
     corpus_service = CorpusService(settings=resolved_settings)
     rehearsal_service = RehearsalService(
         corpus_service=corpus_service,
@@ -227,12 +230,12 @@ def build_rehearsal_instruction_experiment(
     chunks = rehearsal_service.retrieve_rehearsal_fragments(
         actor=actor,
         query_plan=query_plan,
-        top_k=top_k,
+        top_k=resolved_top_k,
     )
     retrieval_info = build_rehearsal_retrieval_info(
         corpus_info=corpus_info,
         query_plan=query_plan,
-        top_k=top_k,
+        top_k=resolved_top_k,
         pre_read_info=pre_read_info,
     )
     retrieval_payload = build_retrieval_log_payload(

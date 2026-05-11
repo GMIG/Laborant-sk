@@ -3,14 +3,14 @@ classDiagram
         +create_draft_session(request) SessionState
         +load_session(session_id) SessionState
         +save_session(state) void
-        +run_rehearsal_phase(session_id) RehearsalRun
+        +run_read_rehearsal(session_id, actor_id) ActorRehearsalInstruction
         +list_sessions(filters) List~SessionSummary~
         +commit_accepted_take(take_id) void
         +stop_session(session_id, reason) void
     }
 
     class RehearsalService {
-        +run_rehearsal_phase(session_state) RehearsalRun
+        +run_read_rehearsal(actor, session_state) ActorRehearsalInstruction
         +generate_pre_read_query(actor, scene) RehearsalQuery
         +generate_post_read_instruction(actor, scene, fragments) ActorRehearsalInstruction
     }
@@ -160,7 +160,6 @@ classDiagram
     SessionService --> SessionState
     SessionService --> RehearsalService
 
-    RehearsalService --> RehearsalRun
     RehearsalService --> RehearsalQuery
     RehearsalService --> CorpusService
     RehearsalService --> ActorRehearsalInstruction

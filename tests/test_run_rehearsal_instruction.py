@@ -16,7 +16,7 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import CorpusInfo, RehearsalQuery, RetrievedChunk
 
 
-def _settings(tmp_path: Path) -> Settings:
+def _settings(tmp_path: Path, retrieval_top_k: int = 3) -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
@@ -24,6 +24,7 @@ def _settings(tmp_path: Path) -> Settings:
         openrouter_api_key="test-key",
         rehearsal_pre_read_query_model="query-model",
         rehearsal_post_read_model="post-model",
+        rehearsal_retrieval_top_k=retrieval_top_k,
     )
 
 
@@ -218,14 +219,14 @@ def test_rehearsal_instruction_outputs_instruction_and_nested_stage_payload(
     _write_prompts(tmp_path)
     captured: dict[str, list[Any]] = {}
     _install_chat(monkeypatch, captured)
-    _install_corpus_service(monkeypatch)
+    retrieval_calls = _install_corpus_service(monkeypatch)
 
     experiment = build_rehearsal_instruction_experiment(
         character_name="Anna",
         based_on_character="Anna",
         new_scene_premise="Anna must answer after a public slight.",
         source_corpus_id="corpus-a",
-        settings=_settings(tmp_path),
+        settings=_settings(tmp_path, retrieval_top_k=5),
     )
     output = build_rehearsal_instruction_output(experiment)
     detailed_output = build_rehearsal_instruction_output(experiment, show_info=True)
@@ -264,3 +265,5 @@ def test_rehearsal_instruction_outputs_instruction_and_nested_stage_payload(
         == len(query_plan.items)
     )
     assert "retrieval" not in log_payload["post_read"]["post_read_info"]
+    assert [call["top_k"] for call in retrieval_calls] == [5, 5, 5]
+    assert log_payload["retrieval"]["retrieval_info"]["query"]["top_k"] == 5

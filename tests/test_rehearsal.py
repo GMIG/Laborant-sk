@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
+    ActorRehearsalInstruction,
     RehearsalQuery,
     RehearsalQueryItem,
     RehearsalRun,
@@ -119,6 +120,7 @@ def _settings(
     *,
     pre_read_model: str | None = None,
     post_read_model: str | None = None,
+    retrieval_top_k: int = 3,
 ) -> Settings:
     return Settings(
         project_root=tmp_path,
@@ -128,6 +130,7 @@ def _settings(
         rehearsal_pre_read_query_model=pre_read_model,
         rehearsal_post_read_model=post_read_model,
         rehearsal_pre_read_query_count=query_count,
+        rehearsal_retrieval_top_k=retrieval_top_k,
     )
 
 
@@ -382,7 +385,7 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         service.generate_pre_read_query(actor, _scene())
 
 
-def test_rehearsal_phase_retrieves_each_query_item_from_actor_corpus(
+def test_run_read_rehearsal_retrieves_only_the_passed_actor(
     tmp_path, monkeypatch
 ):
     _install_rehearsal_chat(monkeypatch)
@@ -393,6 +396,7 @@ def test_rehearsal_phase_retrieves_each_query_item_from_actor_corpus(
             tmp_path,
             pre_read_model="query-model",
             post_read_model="post-model",
+            retrieval_top_k=2,
         ),
         query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
         post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
@@ -417,30 +421,25 @@ def test_rehearsal_phase_retrieves_each_query_item_from_actor_corpus(
         ],
     )
 
-    run = service.run_rehearsal_phase(session, top_k=2)
+    instruction = service.run_read_rehearsal(session.actors[0], session)
 
-    assert run.status == "completed"
-    assert len(fake_corpus_service.calls) == 6
+    assert isinstance(instruction, ActorRehearsalInstruction)
+    assert len(fake_corpus_service.calls) == 3
     assert [call["corpus_id"] for call in fake_corpus_service.calls] == [
         "corpus-a",
         "corpus-a",
         "corpus-a",
-        "corpus-b",
-        "corpus-b",
-        "corpus-b",
     ]
     assert all(call["top_k"] == 2 for call in fake_corpus_service.calls)
-    assert len(run.actor_results) == 2
-    assert session.rehearsal_runs == [run]
-
-    log_path = Path(run.log_path or "")
-    assert log_path.exists()
-    log_data = json.loads(log_path.read_text(encoding="utf-8"))
-    assert log_data["run_type"] == "rehearsal"
-    assert log_data["rehearsal_run"]["session_id"] == "session-1"
-    assert "session_id" not in log_data
-    assert "query_plans" not in log_data
-    assert "rehearsal_instructions" not in log_data
+    assert instruction.supporting_sources == [
+        SourceReference(
+            actor_id="actor-anna",
+            corpus_id="corpus-a",
+            chunk_id="chunk_00001",
+        )
+    ]
+    assert session.rehearsal_runs == []
+    assert not (tmp_path / "runs").exists()
 
 
 def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
@@ -502,6 +501,44 @@ def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
     assert all(call["top_k"] == 2 for call in corpus_service.calls)
 
 
+def test_rehearsal_retrieval_uses_settings_top_k_when_omitted(tmp_path):
+    corpus_service = DuplicateCorpusService()
+    service = RehearsalService(
+        corpus_service=corpus_service,
+        settings=_settings(tmp_path, retrieval_top_k=4),
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+    query_plan = RehearsalQuery(
+        query_id="query-1",
+        actor_id="actor-anna",
+        source_corpus_id="corpus-a",
+        scene_id="scene-1",
+        items=[
+            RehearsalQueryItem(
+                selected_category="relationships",
+                why_this_category="first",
+                query="query one",
+            ),
+            RehearsalQueryItem(
+                selected_category="objective_or_need",
+                why_this_category="second",
+                query="query two",
+            ),
+        ],
+        created_at="2026-05-08T00:00:00+00:00",
+    )
+
+    service.retrieve_rehearsal_fragments(actor, query_plan)
+
+    assert [call["top_k"] for call in corpus_service.calls] == [4, 4]
+
+
 def test_rehearsal_run_status_is_completed_only():
     with pytest.raises(ValidationError):
         RehearsalRun(
@@ -548,12 +585,18 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
         ],
     )
 
-    run = service.run_rehearsal_phase(session)
+    anna_instruction = service.run_read_rehearsal(session.actors[0], session)
+    vronsky_instruction = service.run_read_rehearsal(session.actors[1], session)
 
-    anna_result, vronsky_result = run.actor_results
-    assert anna_result.query_plan.actor_id == "actor-anna"
-    assert anna_result.query_plan.source_corpus_id == "corpus-a"
-    assert anna_result.instruction.supporting_sources == [
+    assert [call["corpus_id"] for call in fake_corpus_service.calls] == [
+        "corpus-a",
+        "corpus-a",
+        "corpus-a",
+        "corpus-b",
+        "corpus-b",
+        "corpus-b",
+    ]
+    assert anna_instruction.supporting_sources == [
         SourceReference(
             actor_id="actor-anna",
             corpus_id="corpus-a",
@@ -564,11 +607,9 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
         actor_id="actor-anna",
         corpus_id="corpus-b",
         chunk_id="chunk_00001",
-    ) not in anna_result.instruction.supporting_sources
+    ) not in anna_instruction.supporting_sources
 
-    assert vronsky_result.query_plan.actor_id == "actor-vronsky"
-    assert vronsky_result.query_plan.source_corpus_id == "corpus-b"
-    assert vronsky_result.instruction.supporting_sources == [
+    assert vronsky_instruction.supporting_sources == [
         SourceReference(
             actor_id="actor-vronsky",
             corpus_id="corpus-b",
@@ -579,16 +620,16 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
         actor_id="actor-vronsky",
         corpus_id="corpus-a",
         chunk_id="chunk_00001",
-    ) not in vronsky_result.instruction.supporting_sources
+    ) not in vronsky_instruction.supporting_sources
 
     assert fake_corpus_service.corpora == original_corpora
     assert (
         fake_corpus_service.corpora["corpus-a"]
-        not in anna_result.instruction.instruction
+        not in anna_instruction.instruction
     )
     assert (
         fake_corpus_service.corpora["corpus-b"]
-        not in vronsky_result.instruction.instruction
+        not in vronsky_instruction.instruction
     )
 
 
