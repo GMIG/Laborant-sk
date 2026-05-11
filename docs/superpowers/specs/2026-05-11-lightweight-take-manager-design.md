@@ -17,7 +17,7 @@ only a lightweight dispatcher for multi-actor turn generation.
 Add a minimal `TakeManager` with a `run_take` method. It should run a bounded
 round-robin sequence of actor turns, pass accumulated dialogue back into each
 subsequent actor prompt, and return the generated turns plus the final
-`recent_dialogue` string.
+structured `recent_dialogue` entries.
 
 This does not implement full take lifecycle, director planning, prompt
 snapshots, persistence, tool calls, acceptance/restart, or session memory.
@@ -39,17 +39,29 @@ class TakeManager:
     ) -> TakeResult: ...
 ```
 
-Add a small `TakeResult` model in `storylab/rag_lab/models.py`:
+Add small dialogue/result models in `storylab/rag_lab/models.py`:
 
 ```python
+class RecentDialogueEntry(BaseModel):
+    dialogue_number: int
+    character_name: str
+    action: str
+    line: str
+
+
 class TakeResult(BaseModel):
     scene_id: str
     max_turns: int
     turns: list[ActorTurn]
-    recent_dialogue: str
+    recent_dialogue: list[RecentDialogueEntry]
 ```
 
 Do not add a separate `ActorTurnInput` model.
+
+`RecentDialogueEntry` is the application-level take transcript object. It keeps
+dialogue structured instead of treating the transcript as an opaque string. The
+dialogue number is one-based and represents the generated turn order inside the
+take.
 
 ## ActorService Change
 
@@ -62,7 +74,7 @@ def generate_turn(
     actor: ActorConfig,
     instruction: ActorRehearsalInstruction,
     scene: Scene | None = None,
-    recent_dialogue: str = "",
+    recent_dialogue: list[RecentDialogueEntry] | None = None,
 ) -> ActorTurn:
 ```
 
@@ -71,6 +83,27 @@ human-readable form is enough, using existing scene fields such as description,
 stage description, surroundings, premise, initial conversation item, and
 constraints. If no scene is provided, preserve the current empty `scene_state`
 behavior.
+
+`recent_dialogue` should stay structured until the prompt is assembled.
+`ActorService` can format it into prompt text immediately before calling the
+model. The formatted text should include each entry's dialogue number, character
+name, action, and line so the actor sees both spoken dialogue and important
+physical behavior.
+
+Example prompt formatting:
+
+```text
+1. Actor Anna
+   ACTION: looks toward the door
+   LINE: We should wait.
+
+2. Actor Vronsky
+   ACTION: [none]
+   LINE: Wait for what?
+```
+
+If `recent_dialogue` is omitted or empty, preserve the current empty
+`recent_dialogue` prompt behavior.
 
 ## Dispatch Rules
 
@@ -88,26 +121,30 @@ The manager loops from turn `0` to `max_turns - 1`:
 1. Select actor index `turn_index % len(actors)`.
 2. Call `ActorService.generate_turn(actor, instruction, scene, recent_dialogue)`.
 3. Store the returned `ActorTurn`.
-4. Append a readable dialogue line to `recent_dialogue`.
+4. Append a `RecentDialogueEntry` to `recent_dialogue`.
 
-The dialogue line format should be stable and simple:
+Each appended entry should contain:
 
-```text
-Actor Name: spoken line
-```
+- `dialogue_number`: `turn_index + 1`.
+- `character_name`: the active actor's `character_name`.
+- `action`: the generated `ActorTurn.action`.
+- `line`: the generated `ActorTurn.line`.
 
-If the generated line is `[silence]`, still append it. Actions remain available
-on each `ActorTurn`, but `recent_dialogue` only needs the spoken line for this
-first dispatcher.
+If the generated line is `[silence]`, still append it. If the generated action
+is `[none]`, still append it. This keeps the transcript complete and lets later
+actors respond to silence and physical behavior, not only spoken text.
 
 ## Testing
 
 Add focused tests for:
 
 - `TakeManager.run_take` alternates actors round-robin up to `max_turns`.
-- Each generated call receives the accumulated `recent_dialogue` from prior
-  turns.
-- `TakeResult.recent_dialogue` includes every generated line in order.
+- Each generated call receives the accumulated structured `recent_dialogue`
+  entries from prior turns.
+- `TakeResult.recent_dialogue` includes every generated entry in order, with
+  dialogue number, character name, action, and line.
+- `ActorService.generate_turn` formats structured `recent_dialogue` into prompt
+  text containing dialogue number, character name, action, and line.
 - Validation rejects empty actors, non-positive `max_turns`, and mismatched
   actor/instruction lengths.
 - `ActorService.generate_turn` sends non-empty `scene_state` and supplied
