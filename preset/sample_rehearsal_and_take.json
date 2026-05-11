@@ -1,0 +1,23 @@
+{
+  "preset_id": "room-clearout-two-actors",
+  "max_turns": 10,
+  "top_k": 3,
+  "scene": {
+    "scene_id": "room",
+    "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening."
+  },
+  "actors": [
+    {
+      "actor_id": "fekla",
+      "scene_character_name": "Fekla",
+      "based_on_character_name": "Olenka",
+      "source_corpus_id": "chekhov-darling-openai"
+    },
+    {
+      "actor_id": "papa",
+      "scene_character_name": "Papa Molo",
+      "based_on_character_name": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai"
+    }
+  ]
+}
