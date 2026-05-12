@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LLMSettings(BaseModel):
@@ -87,52 +87,6 @@ class ActorConfig(BaseModel):
     based_on_character: str
     source_corpus_id: str
     llm_settings: LLMSettings | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def _translate_legacy_llm_fields(cls, data: Any) -> Any:
-        if not isinstance(data, dict):
-            return data
-
-        values = dict(data)
-        updates: dict[str, Any] = {}
-        if values.get("model_name") is not None:
-            updates["model"] = values["model_name"]
-        values.pop("model_name", None)
-        if values.get("temperature") is not None:
-            updates["temperature"] = values["temperature"]
-        values.pop("temperature", None)
-        if not updates:
-            return values
-
-        current = values.get("llm_settings", {})
-        if isinstance(current, LLMSettings):
-            current_data = current.model_dump()
-        elif isinstance(current, dict):
-            current_data = dict(current)
-        else:
-            current_data = {}
-        current_data.update(updates)
-        values["llm_settings"] = current_data
-        return values
-
-    @property
-    def model_name(self) -> str | None:
-        return self.llm_settings.model if self.llm_settings else None
-
-    @model_name.setter
-    def model_name(self, value: str | None) -> None:
-        settings = self.llm_settings or LLMSettings()
-        self.llm_settings = settings.model_copy(update={"model": value})
-
-    @property
-    def temperature(self) -> float | None:
-        return self.llm_settings.temperature if self.llm_settings else None
-
-    @temperature.setter
-    def temperature(self, value: float | None) -> None:
-        settings = self.llm_settings or LLMSettings()
-        self.llm_settings = settings.model_copy(update={"temperature": value})
 
 
 class DirectorConfig(BaseModel):

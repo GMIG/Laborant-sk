@@ -176,22 +176,18 @@ def test_settings_constructor_resolves_relative_paths(tmp_path: Path) -> None:
     assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
 
 
-def test_actor_config_constructor_translates_legacy_llm_fields() -> None:
-    config = cast(Any, ActorConfig)(
-        actor_id="actor",
-        character_name="Actor",
-        based_on_character="Character",
-        source_corpus_id="corpus",
-        model_name="legacy-model",
-        temperature=0.6,
-    )
-
-    assert config.llm_settings == LLMSettings(
-        model="legacy-model",
-        temperature=0.6,
-    )
-    assert config.model_name == "legacy-model"
-    assert config.temperature == 0.6
+def test_actor_config_rejects_removed_legacy_llm_fields() -> None:
+    with pytest.raises(ValidationError):
+        ActorConfig.model_validate(
+            {
+                "actor_id": "actor",
+                "character_name": "Actor",
+                "based_on_character": "Character",
+                "source_corpus_id": "corpus",
+                "model_name": "legacy-model",
+                "temperature": 0.6,
+            }
+        )
 
 
 def test_settings_constructor_translates_legacy_rag_runs_dir(

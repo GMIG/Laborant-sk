@@ -7,26 +7,26 @@
     "openrouter_base_url": "https://openrouter.ai/api/v1"
   },
   "embeddings": {
-    "model": null,
+    "model": "text-embedding-3-small",
     "fallback_model": "deterministic-hash-v1"
   },
   "llm": {
     "rehearsal_pre_read": {
-      "model": null,
+      "model": "openai/gpt-4.1-mini",
       "temperature": 0,
       "max_tokens": 800,
       "prompt_path": "prompts/rehearsal_pre_read_query.md",
       "reasoning": null
     },
     "rehearsal_post_read": {
-      "model": null,
+      "model": "openai/gpt-4.1-mini",
       "temperature": 0.2,
       "max_tokens": 800,
       "prompt_path": "prompts/rehearsal_post_read_json.md",
       "reasoning": null
     },
     "actor_turn": {
-      "model": null,
+      "model": "openai/gpt-4.1-mini",
       "temperature": 0.2,
       "max_tokens": 800,
       "prompt_path": "prompts/take_actor_prompt.md",
