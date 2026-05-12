@@ -1,0 +1,264 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from pydantic import ValidationError
+
+from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
+from storylab.rag_lab.models import ActorConfig, DirectorConfig, LLMSettings
+
+
+def test_load_settings_reads_json_defaults_and_env_key(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps(
+            {
+                "paths": {
+                    "corpora_dir": "story-corpora",
+                    "runs_dir": "story-runs",
+                },
+                "provider": {
+                    "openrouter_base_url": "https://example.invalid/v1",
+                },
+                "embeddings": {
+                    "model": "embed-model",
+                    "fallback_model": "fallback-model",
+                },
+                "llm": {
+                    "rehearsal_pre_read": {
+                        "model": "pre-model",
+                        "temperature": 0,
+                        "max_tokens": 111,
+                        "prompt_path": "prompts/pre.md",
+                        "reasoning": {"effort": "low"},
+                    },
+                    "rehearsal_post_read": {
+                        "model": "post-model",
+                        "temperature": 0.25,
+                        "max_tokens": 222,
+                        "prompt_path": "prompts/post.md",
+                        "reasoning": None,
+                    },
+                    "actor_turn": {
+                        "model": "actor-model",
+                        "temperature": 0.7,
+                        "max_tokens": 333,
+                        "prompt_path": "prompts/actor.md",
+                        "reasoning": {"effort": "medium"},
+                    },
+                },
+                "rehearsal": {
+                    "pre_read_query_count": 4,
+                    "retrieval_top_k": 5,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OPENROUTER_API_KEY", "secret-key")
+
+    settings = load_settings(project_root=tmp_path)
+
+    assert settings.project_root == tmp_path.resolve()
+    assert settings.corpora_dir == tmp_path / "story-corpora"
+    assert settings.runs_dir == tmp_path / "story-runs"
+    assert settings.openrouter_api_key == "secret-key"
+    assert settings.openrouter_base_url == "https://example.invalid/v1"
+    assert settings.embedding_model == "embed-model"
+    assert settings.fallback_embedding_model == "fallback-model"
+    assert settings.rehearsal_pre_read == LLMSettings(
+        model="pre-model",
+        temperature=0,
+        max_tokens=111,
+        prompt_path=tmp_path / "prompts" / "pre.md",
+        reasoning={"effort": "low"},
+    )
+    assert settings.rehearsal_post_read.prompt_path == (
+        tmp_path / "prompts" / "post.md"
+    )
+    assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
+    assert settings.rehearsal_pre_read_query_count == 4
+    assert settings.rehearsal_retrieval_top_k == 5
+
+
+def test_load_settings_uses_safe_defaults_without_settings_json(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+
+    settings = load_settings(project_root=tmp_path)
+
+    assert settings.openrouter_api_key is None
+    assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
+    assert settings.corpora_dir == tmp_path / "corpora"
+    assert settings.runs_dir == tmp_path / "runs"
+    assert settings.rag_runs_dir == tmp_path / "runs" / "rag_lab"
+    assert settings.rehearsal_pre_read.prompt_path == (
+        tmp_path / "prompts" / "rehearsal_pre_read_query.md"
+    )
+    assert settings.rehearsal_post_read.prompt_path == (
+        tmp_path / "prompts" / "rehearsal_post_read_json.md"
+    )
+    assert settings.actor_turn.prompt_path == (
+        tmp_path / "prompts" / "take_actor_prompt.md"
+    )
+    assert settings.rehearsal_pre_read.max_tokens == 800
+    assert settings.rehearsal_post_read.temperature == 0.2
+    assert settings.actor_turn.temperature == 0.2
+
+
+def test_openrouter_base_url_env_overrides_json(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps(
+            {
+                "provider": {
+                    "openrouter_base_url": "https://json.example/v1",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "https://env.example/v1")
+
+    settings = load_settings(project_root=tmp_path)
+
+    assert settings.openrouter_base_url == "https://env.example/v1"
+
+
+def test_merge_llm_settings_applies_partial_overrides_field_by_field(
+    tmp_path: Path,
+) -> None:
+    base = LLMSettings(
+        model="base-model",
+        temperature=0.2,
+        max_tokens=800,
+        prompt_path=tmp_path / "base.md",
+        reasoning={"effort": "low"},
+    )
+    actor_override = LLMSettings(temperature=0.5)
+    call_override = LLMSettings(
+        model="call-model",
+        prompt_path=tmp_path / "call.md",
+    )
+
+    merged = merge_llm_settings(base, actor_override, call_override)
+
+    assert merged == LLMSettings(
+        model="call-model",
+        temperature=0.5,
+        max_tokens=800,
+        prompt_path=tmp_path / "call.md",
+        reasoning={"effort": "low"},
+    )
+
+
+def test_settings_constructor_resolves_relative_paths(tmp_path: Path) -> None:
+    settings = Settings(
+        project_root=tmp_path,
+        corpora_dir=Path("local-corpora"),
+        runs_dir=Path("local-runs"),
+        rehearsal_pre_read=LLMSettings(prompt_path=Path("prompts/pre.md")),
+        rehearsal_post_read=LLMSettings(prompt_path=Path("prompts/post.md")),
+        actor_turn=LLMSettings(prompt_path=Path("prompts/actor.md")),
+    )
+
+    assert settings.corpora_dir == tmp_path / "local-corpora"
+    assert settings.runs_dir == tmp_path / "local-runs"
+    assert settings.rehearsal_pre_read.prompt_path == tmp_path / "prompts" / "pre.md"
+    assert settings.rehearsal_post_read.prompt_path == tmp_path / "prompts" / "post.md"
+    assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
+
+
+def test_actor_config_constructor_translates_legacy_llm_fields() -> None:
+    config = cast(Any, ActorConfig)(
+        actor_id="actor",
+        character_name="Actor",
+        based_on_character="Character",
+        source_corpus_id="corpus",
+        model_name="legacy-model",
+        temperature=0.6,
+    )
+
+    assert config.llm_settings == LLMSettings(
+        model="legacy-model",
+        temperature=0.6,
+    )
+    assert config.model_name == "legacy-model"
+    assert config.temperature == 0.6
+
+
+def test_settings_constructor_translates_legacy_rag_runs_dir(
+    tmp_path: Path,
+) -> None:
+    settings = cast(Any, Settings)(
+        project_root=tmp_path,
+        rag_runs_dir=tmp_path / "custom" / "rag_lab",
+    )
+
+    assert settings.rag_runs_dir == tmp_path / "custom" / "rag_lab"
+    assert settings.runs_dir == tmp_path / "custom"
+
+
+def test_settings_constructor_preserves_arbitrary_legacy_rag_runs_dir(
+    tmp_path: Path,
+) -> None:
+    settings = cast(Any, Settings)(
+        project_root=tmp_path,
+        rag_runs_dir=tmp_path / "custom_runs",
+    )
+
+    assert settings.rag_runs_dir == tmp_path / "custom_runs"
+
+
+def test_actor_config_rejects_removed_current_prompt_id() -> None:
+    with pytest.raises(ValidationError):
+        ActorConfig.model_validate(
+            {
+                "actor_id": "actor",
+                "character_name": "Actor",
+                "based_on_character": "Character",
+                "source_corpus_id": "corpus",
+                "current_prompt_id": "removed",
+            }
+        )
+
+
+def test_director_config_rejects_removed_current_prompt_id() -> None:
+    with pytest.raises(ValidationError):
+        DirectorConfig.model_validate(
+            {
+                "director_id": "director",
+                "current_prompt_id": "removed",
+            }
+        )
+
+
+def test_load_settings_rejects_zero_pre_read_query_count(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps({"rehearsal": {"pre_read_query_count": 0}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_settings(project_root=tmp_path)
+
+
+def test_load_settings_rejects_zero_retrieval_top_k(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps({"rehearsal": {"retrieval_top_k": 0}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_settings(project_root=tmp_path)
