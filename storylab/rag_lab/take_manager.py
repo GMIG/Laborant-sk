@@ -4,6 +4,7 @@ from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     RecentDialogueEntry,
     Scene,
     TakeResult,
@@ -20,6 +21,7 @@ class TakeManager:
         instructions: list[ActorRehearsalInstruction],
         scene: Scene,
         max_turns: int,
+        actor_llm_settings: dict[str, LLMSettings] | None = None,
     ) -> TakeResult:
         if not actors:
             raise ValueError("actors is required")
@@ -27,9 +29,17 @@ class TakeManager:
             raise ValueError("max_turns must be greater than zero")
         if len(instructions) != len(actors):
             raise ValueError("instructions must have the same length as actors")
+        actor_ids = {actor.actor_id for actor in actors}
+        unknown_actor_ids = set(actor_llm_settings or {}) - actor_ids
+        if unknown_actor_ids:
+            unknown_actor_id = sorted(unknown_actor_ids)[0]
+            raise ValueError(
+                f"unknown actor_llm_settings actor_id: {unknown_actor_id}"
+            )
 
         turns = []
         recent_dialogue: list[RecentDialogueEntry] = []
+        actor_llm_settings = actor_llm_settings or {}
         for turn_index in range(max_turns):
             actor_index = turn_index % len(actors)
             actor = actors[actor_index]
@@ -39,6 +49,7 @@ class TakeManager:
                 instruction,
                 scene,
                 recent_dialogue,
+                llm_settings=actor_llm_settings.get(actor.actor_id),
             )
             turns.append(turn)
             recent_dialogue.append(

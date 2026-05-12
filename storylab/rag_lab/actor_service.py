@@ -6,11 +6,12 @@ from pathlib import Path
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import SecretStr
 
-from storylab.rag_lab.config import Settings, load_settings
+from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
+    LLMSettings,
     RecentDialogueEntry,
     Scene,
 )
@@ -74,11 +75,43 @@ class ActorService:
         prompt_path: Path | str | None = None,
     ) -> None:
         self.settings = settings or load_settings()
-        self.prompt_path = (
-            Path(prompt_path)
+        self._constructor_llm_settings = (
+            LLMSettings(prompt_path=Path(prompt_path))
             if prompt_path is not None
-            else self.settings.project_root / "prompts" / "take_actor_prompt.md"
+            else None
         )
+
+    @property
+    def prompt_path(self) -> Path:
+        settings = merge_llm_settings(
+            self.settings.actor_turn,
+            self._constructor_llm_settings,
+        )
+        if settings.prompt_path is None:
+            return self.settings.project_root / "prompts" / "take_actor_prompt.md"
+        return self._resolve_prompt_path(settings.prompt_path)
+
+    def resolve_turn_llm_settings(
+        self,
+        actor: ActorConfig,
+        llm_settings: LLMSettings | None = None,
+    ) -> LLMSettings:
+        resolved = merge_llm_settings(
+            self.settings.actor_turn,
+            self._constructor_llm_settings,
+            actor.llm_settings,
+            llm_settings,
+        )
+        if resolved.prompt_path is not None:
+            resolved = resolved.model_copy(
+                update={"prompt_path": self._resolve_prompt_path(resolved.prompt_path)}
+            )
+        return resolved
+
+    def _resolve_prompt_path(self, prompt_path: Path) -> Path:
+        if prompt_path.is_absolute():
+            return prompt_path
+        return self.settings.project_root / prompt_path
 
     def generate_turn(
         self,
@@ -86,13 +119,17 @@ class ActorService:
         instruction: ActorRehearsalInstruction,
         scene: Scene | None = None,
         recent_dialogue: list[RecentDialogueEntry] | None = None,
+        llm_settings: LLMSettings | None = None,
     ) -> ActorTurn:
-        model = actor.model_name or self.settings.chat_model
+        settings = self.resolve_turn_llm_settings(actor, llm_settings)
+        model = settings.model
         api_key = self.settings.openrouter_api_key
         if not model or not api_key:
             raise RuntimeError("actor turn model unavailable")
+        if settings.prompt_path is None:
+            raise RuntimeError("actor turn prompt path unavailable")
 
-        system_prompt = self.prompt_path.read_text(encoding="utf-8")
+        system_prompt = settings.prompt_path.read_text(encoding="utf-8")
         prompt = ChatPromptTemplate.from_messages(
             [
                 ("system", system_prompt),
@@ -108,17 +145,17 @@ class ActorService:
 
         from langchain_openai import ChatOpenAI
 
-        chat = ChatOpenAI(
-            model=model,
-            api_key=SecretStr(api_key),
-            base_url=self.settings.openrouter_base_url,
-            temperature=(
-                actor.temperature
-                if actor.temperature is not None
-                else self.settings.temperature
-            ),
-            max_completion_tokens=self.settings.max_tokens,
-        )
+        chat_kwargs = {
+            "model": model,
+            "api_key": SecretStr(api_key),
+            "base_url": self.settings.openrouter_base_url,
+            "temperature": settings.temperature,
+            "max_completion_tokens": settings.max_tokens,
+        }
+        if settings.reasoning is not None:
+            chat_kwargs["reasoning"] = settings.reasoning
+
+        chat = ChatOpenAI(**chat_kwargs)
         response = chat.invoke(messages)
         raw_reply = str(response.content).strip()
         return self._parse_actor_turn(raw_reply)

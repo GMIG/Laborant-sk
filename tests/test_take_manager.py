@@ -10,6 +10,7 @@ from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
+    LLMSettings,
     RecentDialogueEntry,
     Scene,
     SourceReference,
@@ -54,6 +55,7 @@ class ActorCall:
     instruction: ActorRehearsalInstruction
     scene: Scene | None
     recent_dialogue: list[RecentDialogueEntry]
+    llm_settings: LLMSettings | None
 
 
 class FakeActorService:
@@ -66,6 +68,7 @@ class FakeActorService:
         instruction: ActorRehearsalInstruction,
         scene: Scene | None = None,
         recent_dialogue: list[RecentDialogueEntry] | None = None,
+        llm_settings: LLMSettings | None = None,
     ) -> ActorTurn:
         self.calls.append(
             ActorCall(
@@ -73,6 +76,7 @@ class FakeActorService:
                 instruction=instruction,
                 scene=scene,
                 recent_dialogue=list(recent_dialogue or []),
+                llm_settings=llm_settings,
             )
         )
         turn_number = len(self.calls)
@@ -153,6 +157,55 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
         "line 2",
         "line 3",
     ]
+
+
+def test_take_manager_passes_active_actor_llm_settings_by_actor_id():
+    actor_service = FakeActorService()
+    manager = TakeManager(actor_service=cast(ActorService, actor_service))
+    actors = [
+        _actor("actor-anna", "Actor Anna"),
+        _actor("actor-vronsky", "Actor Vronsky"),
+    ]
+    anna_settings = LLMSettings(model="anna-model")
+    vronsky_settings = LLMSettings(model="vronsky-model")
+
+    manager.run_take(
+        actors=actors,
+        instructions=[
+            _instruction("actor-anna"),
+            _instruction("actor-vronsky"),
+        ],
+        scene=_scene(),
+        max_turns=3,
+        actor_llm_settings={
+            "actor-anna": anna_settings,
+            "actor-vronsky": vronsky_settings,
+        },
+    )
+
+    assert [call.llm_settings for call in actor_service.calls] == [
+        anna_settings,
+        vronsky_settings,
+        anna_settings,
+    ]
+
+
+def test_take_manager_rejects_unknown_actor_llm_settings_actor_id():
+    manager = TakeManager(actor_service=cast(ActorService, FakeActorService()))
+
+    with pytest.raises(
+        ValueError,
+        match="unknown actor_llm_settings actor_id",
+    ):
+        manager.run_take(
+            actors=[_actor("actor-anna", "Actor Anna")],
+            instructions=[_instruction("actor-anna")],
+            scene=_scene(),
+            max_turns=1,
+            actor_llm_settings={
+                "actor-vronsky": LLMSettings(model="vronsky-model")
+            },
+        )
 
 
 def test_take_manager_rejects_empty_actors():

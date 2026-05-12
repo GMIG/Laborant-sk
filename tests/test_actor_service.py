@@ -11,6 +11,7 @@ from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
+    LLMSettings,
     RecentDialogueEntry,
     Scene,
     SourceReference,
@@ -21,15 +22,20 @@ def _settings(tmp_path: Path, *, model: str | None = "actor-model") -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key" if model else None,
-        chat_model=model,
+        actor_turn=LLMSettings(
+            model=model,
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=Path("take_actor_prompt.md"),
+        ),
     )
 
 
-def _prompt_path(tmp_path: Path) -> Path:
-    prompt_path = tmp_path / "take_actor_prompt.md"
-    prompt_path.write_text("STATIC ACTOR SYSTEM PROMPT", encoding="utf-8")
+def _prompt_path(tmp_path: Path, name: str = "take_actor_prompt.md") -> Path:
+    prompt_path = tmp_path / name
+    prompt_path.write_text(f"STATIC PROMPT FROM {name}", encoding="utf-8")
     return prompt_path
 
 
@@ -77,7 +83,7 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
     service = ActorService(
         settings=_settings(tmp_path),
-        prompt_path=_prompt_path(tmp_path),
+        prompt_path=_prompt_path(tmp_path, "constructor_prompt.md"),
     )
 
     turn = service.generate_turn(_actor(), _instruction())
@@ -87,7 +93,7 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
     assert turn.raw_reply == "ACTION: looks toward the door\nLINE: We should wait."
     assert turn.action == "looks toward the door"
     assert turn.line == "We should wait."
-    assert messages[0].content == "STATIC ACTOR SYSTEM PROMPT"
+    assert messages[0].content == "STATIC PROMPT FROM constructor_prompt.md"
     assert "character_name: Actor Anna" in messages[1].content
     assert "actor_instructions:" in messages[1].content
     assert "Use restraint as pressure, not exposition." in messages[1].content
@@ -96,9 +102,84 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
     assert captured["kwargs"]["model"] == "actor-model"
 
 
-def test_actor_service_uses_actor_model_and_temperature_overrides(
+def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings(
     tmp_path, monkeypatch
 ):
+    captured: dict[str, Any] = {}
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = "ACTION: [none]\nLINE: [silence]"
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    actor = _actor()
+    actor.llm_settings = LLMSettings(
+        model="actor-model",
+        temperature=0.7,
+        max_tokens=111,
+        prompt_path=_prompt_path(tmp_path, "actor_prompt.md"),
+    )
+    service = ActorService(
+        settings=_settings(tmp_path, model="settings-model"),
+        prompt_path=_prompt_path(tmp_path, "constructor_prompt.md"),
+    )
+
+    service.generate_turn(
+        actor,
+        _instruction(),
+        llm_settings=LLMSettings(
+            model="explicit-model",
+            max_tokens=222,
+            prompt_path=_prompt_path(tmp_path, "explicit_prompt.md"),
+            reasoning={"effort": "low"},
+        ),
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert messages[0].content == "STATIC PROMPT FROM explicit_prompt.md"
+    assert captured["kwargs"]["model"] == "explicit-model"
+    assert captured["kwargs"]["temperature"] == 0.7
+    assert captured["kwargs"]["max_completion_tokens"] == 222
+    assert captured["kwargs"]["reasoning"] == {"effort": "low"}
+
+
+def test_actor_service_reads_effective_prompt_path_at_invocation_time(
+    tmp_path, monkeypatch
+):
+    captured: dict[str, Any] = {}
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = "ACTION: [none]\nLINE: [silence]"
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    prompt_path = _prompt_path(tmp_path)
+    service = ActorService(settings=_settings(tmp_path))
+    prompt_path.write_text("UPDATED PROMPT BEFORE INVOCATION", encoding="utf-8")
+
+    service.generate_turn(_actor(), _instruction())
+
+    messages = cast(list[Any], captured["messages"])
+    assert messages[0].content == "UPDATED PROMPT BEFORE INVOCATION"
+
+
+def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch):
     captured: dict[str, Any] = {}
 
     class FakeChatOpenAI:
@@ -112,18 +193,14 @@ def test_actor_service_uses_actor_model_and_temperature_overrides(
             return Response()
 
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
-    actor = _actor()
-    actor.model_name = "actor-specific-model"
-    actor.temperature = 0.7
     service = ActorService(
         settings=_settings(tmp_path),
         prompt_path=_prompt_path(tmp_path),
     )
 
-    service.generate_turn(actor, _instruction())
+    service.generate_turn(_actor(), _instruction())
 
-    assert captured["kwargs"]["model"] == "actor-specific-model"
-    assert captured["kwargs"]["temperature"] == 0.7
+    assert "reasoning" not in captured["kwargs"]
 
 
 def test_actor_service_sends_scene_and_recent_dialogue_context(
