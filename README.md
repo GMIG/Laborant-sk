@@ -19,12 +19,38 @@ Create a local `.env` from `.env.example` if you want model-backed generation:
 
 ```text
 OPENROUTER_API_KEY=
-OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-STORYLAB_CHAT_MODEL=
-REHEARSAL_PRE_READ_QUERY_MODEL=
-REHEARSAL_POST_READ_MODEL=
-REHEARSAL_RETRIEVAL_TOP_K=3
-STORYLAB_EMBEDDING_MODEL=
+OPENROUTER_BASE_URL=
+```
+
+Non-secret model, prompt, path, embedding, and rehearsal defaults live in
+`settings.json`. Edit that file to choose default models and prompt files:
+
+```json
+{
+  "llm": {
+    "rehearsal_pre_read": {
+      "model": "provider/model-name",
+      "temperature": 0,
+      "max_tokens": 800,
+      "prompt_path": "prompts/rehearsal_pre_read_query.md",
+      "reasoning": null
+    },
+    "rehearsal_post_read": {
+      "model": "provider/model-name",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "prompts/rehearsal_post_read_json.md",
+      "reasoning": null
+    },
+    "actor_turn": {
+      "model": "provider/model-name",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "prompts/take_actor_prompt.md",
+      "reasoning": null
+    }
+  }
+}
 ```
 
 Text generation steps require the relevant model settings and fail fast when they are missing. Corpus ingestion and retrieval still support deterministic local embeddings for smoke tests and offline development.
@@ -240,7 +266,7 @@ Parameters:
 - `--source-corpus-id`: required actor source corpus id to retrieve from. `--source-id` is also accepted.
 - `--actor-id`: optional actor id, default `actor-experiment`.
 - `--scene-id`: optional scene id, default `scene-experiment`.
-- `--top-k`: optional chunks to retrieve per query item. If omitted, uses `REHEARSAL_RETRIEVAL_TOP_K`, default `3`.
+- `--top-k`: optional chunks to retrieve per query item. If omitted, uses `settings.json` field `rehearsal.retrieval_top_k`, default `3`.
 - `--preset`: optional preset JSON path for multi-actor post-read generation. Mutually exclusive with single-actor inputs.
 - `--show-info`: optional flag to print the nested pre-read, retrieval, and post-read payload.
 - `--save-log`: optional flag to save the run to disk.

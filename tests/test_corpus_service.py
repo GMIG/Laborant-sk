@@ -23,7 +23,7 @@ def test_ingest_and_retrieve_returns_chunk_metadata(tmp_path):
     settings = Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
     )
     service = CorpusService(
         settings=settings, registry=CorpusRegistry(settings.corpora_dir)
@@ -57,7 +57,7 @@ def test_ingest_can_limit_active_corpus_by_character_count(tmp_path):
     settings = Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
     )
     service = CorpusService(
         settings=settings, registry=CorpusRegistry(settings.corpora_dir)
@@ -88,7 +88,7 @@ def test_failed_ingest_removes_created_corpus_directory(tmp_path):
     settings = Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
     )
     service = CorpusService(
         settings=settings, registry=CorpusRegistry(settings.corpora_dir)
