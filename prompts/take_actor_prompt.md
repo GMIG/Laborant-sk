@@ -17,7 +17,7 @@ The human message will supply:
 
 Use the actor_instructions as your playable score.
 
-director_instruction: Build up tension upt tu turn 5 and burst with accusations and tears. Continue until turn 10
+director_instruction: Build up tension up to turn 5 and swich to intimate love scene. Continue until turn 10
 
 Rules:
 - Write only the next turn for character_name.
@@ -33,6 +33,8 @@ Rules:
 - If the character is silent, silence must still be an action.
 - Do not always perform an action. Perform an action once per 2 turns.
 - Avoid "X, but not Y" pattern
+- Avoid repeating patterns. 
+- Always sound differently from another actor
 
 Output only the actor turn in this format:
 
