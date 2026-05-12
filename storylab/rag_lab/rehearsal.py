@@ -10,11 +10,12 @@ from typing import Any, Protocol
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import SecretStr
 
-from storylab.rag_lab.config import Settings, load_settings
+from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
 from storylab.rag_lab.corpus_service import CorpusService
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     RehearsalQuery,
     RehearsalQueryItem,
     RetrievedChunk,
@@ -108,6 +109,28 @@ def _post_read_human_input(
     )
 
 
+def _chat_kwargs(
+    *,
+    settings: Settings,
+    llm_settings: LLMSettings,
+) -> dict[str, Any]:
+    if not settings.openrouter_api_key:
+        raise RuntimeError("OpenRouter API key unavailable")
+    if not llm_settings.model:
+        raise RuntimeError("LLM model unavailable")
+
+    kwargs: dict[str, Any] = {
+        "model": llm_settings.model,
+        "api_key": SecretStr(settings.openrouter_api_key),
+        "base_url": settings.openrouter_base_url,
+        "temperature": llm_settings.temperature,
+        "max_completion_tokens": llm_settings.max_tokens,
+    }
+    if llm_settings.reasoning is not None:
+        kwargs["reasoning"] = llm_settings.reasoning
+    return kwargs
+
+
 class RehearsalService:
     def __init__(
         self,
@@ -119,29 +142,65 @@ class RehearsalService:
     ) -> None:
         self.settings = settings or load_settings()
         self.corpus_service = corpus_service or CorpusService(settings=self.settings)
-        self.query_prompt_path = (
-            Path(query_prompt_path)
+        self._query_llm_override = (
+            LLMSettings(prompt_path=Path(query_prompt_path))
             if query_prompt_path is not None
-            else self.settings.project_root / "prompts" / "rehearsal_pre_read_query.md"
+            else None
         )
-        self.post_read_prompt_path = (
-            Path(post_read_prompt_path)
+        self._post_read_llm_override = (
+            LLMSettings(prompt_path=Path(post_read_prompt_path))
             if post_read_prompt_path is not None
-            else self.settings.project_root / "prompts" / "rehearsal_post_read_json.md"
+            else None
         )
         self.runs_dir = (
             Path(runs_dir) if runs_dir is not None else self.settings.rag_runs_dir
         )
 
-    def generate_pre_read_query(
-        self, actor: ActorConfig, scene: Scene
-    ) -> RehearsalQuery:
-        model = self.settings.rehearsal_pre_read_query_model
-        api_key = self.settings.openrouter_api_key
-        if not model or not api_key:
-            raise RuntimeError("rehearsal pre-read query model unavailable")
+    def resolve_pre_read_llm_settings(
+        self, llm_settings: LLMSettings | None = None
+    ) -> LLMSettings:
+        return merge_llm_settings(
+            self.settings.rehearsal_pre_read,
+            self._query_llm_override,
+            llm_settings,
+        )
 
-        system_prompt = self.query_prompt_path.read_text(encoding="utf-8")
+    def resolve_post_read_llm_settings(
+        self, llm_settings: LLMSettings | None = None
+    ) -> LLMSettings:
+        return merge_llm_settings(
+            self.settings.rehearsal_post_read,
+            self._post_read_llm_override,
+            llm_settings,
+        )
+
+    @property
+    def query_prompt_path(self) -> Path:
+        prompt_path = self.resolve_pre_read_llm_settings().prompt_path
+        if prompt_path is None:
+            raise RuntimeError("rehearsal pre-read prompt path unavailable")
+        return prompt_path
+
+    @property
+    def post_read_prompt_path(self) -> Path:
+        prompt_path = self.resolve_post_read_llm_settings().prompt_path
+        if prompt_path is None:
+            raise RuntimeError("rehearsal post-read prompt path unavailable")
+        return prompt_path
+
+    def generate_pre_read_query(
+        self,
+        actor: ActorConfig,
+        scene: Scene,
+        llm_settings: LLMSettings | None = None,
+    ) -> RehearsalQuery:
+        effective_llm = self.resolve_pre_read_llm_settings(llm_settings)
+        if not effective_llm.model or not self.settings.openrouter_api_key:
+            raise RuntimeError("rehearsal pre-read query model unavailable")
+        if effective_llm.prompt_path is None:
+            raise RuntimeError("rehearsal pre-read prompt path unavailable")
+
+        system_prompt = effective_llm.prompt_path.read_text(encoding="utf-8")
         human_prompt = _pre_read_human_input(
             actor, scene, self.settings.rehearsal_pre_read_query_count
         )
@@ -149,11 +208,7 @@ class RehearsalService:
         from langchain_openai import ChatOpenAI
 
         chat = ChatOpenAI(
-            model=model,
-            api_key=SecretStr(api_key),
-            base_url=self.settings.openrouter_base_url,
-            temperature=0,
-            max_completion_tokens=self.settings.max_tokens,
+            **_chat_kwargs(settings=self.settings, llm_settings=effective_llm)
         )
         response = chat.invoke(
             [
@@ -214,23 +269,21 @@ class RehearsalService:
         actor: ActorConfig,
         scene: Scene,
         fragments: list[RetrievedChunk],
+        llm_settings: LLMSettings | None = None,
     ) -> ActorRehearsalInstruction:
-        model = self.settings.rehearsal_post_read_model
-        api_key = self.settings.openrouter_api_key
-        if not model or not api_key:
+        effective_llm = self.resolve_post_read_llm_settings(llm_settings)
+        if not effective_llm.model or not self.settings.openrouter_api_key:
             raise RuntimeError("rehearsal post-read model unavailable")
+        if effective_llm.prompt_path is None:
+            raise RuntimeError("rehearsal post-read prompt path unavailable")
 
-        system_prompt = self.post_read_prompt_path.read_text(encoding="utf-8")
+        system_prompt = effective_llm.prompt_path.read_text(encoding="utf-8")
         human_prompt = _post_read_human_input(actor, scene, fragments)
 
         from langchain_openai import ChatOpenAI
 
         chat = ChatOpenAI(
-            model=model,
-            api_key=SecretStr(api_key),
-            base_url=self.settings.openrouter_base_url,
-            temperature=self.settings.temperature,
-            max_completion_tokens=self.settings.max_tokens,
+            **_chat_kwargs(settings=self.settings, llm_settings=effective_llm)
         )
         response = chat.invoke(
             [

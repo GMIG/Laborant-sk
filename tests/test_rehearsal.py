@@ -11,6 +11,7 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     RehearsalQuery,
     RehearsalQueryItem,
     RehearsalRun,
@@ -125,10 +126,20 @@ def _settings(
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key" if pre_read_model or post_read_model else None,
-        rehearsal_pre_read_query_model=pre_read_model,
-        rehearsal_post_read_model=post_read_model,
+        rehearsal_pre_read=LLMSettings(
+            model=pre_read_model,
+            temperature=0,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        ),
+        rehearsal_post_read=LLMSettings(
+            model=post_read_model,
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        ),
         rehearsal_pre_read_query_count=query_count,
         rehearsal_retrieval_top_k=retrieval_top_k,
     )
@@ -308,9 +319,14 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
         settings=Settings(
             project_root=tmp_path,
             corpora_dir=tmp_path / "corpora",
-            rag_runs_dir=tmp_path / "runs" / "rag_lab",
+            runs_dir=tmp_path / "runs",
             openrouter_api_key="test-key",
-            rehearsal_pre_read_query_model="query-model",
+            rehearsal_pre_read=LLMSettings(
+                model="query-model",
+                temperature=0,
+                max_tokens=800,
+                prompt_path=prompt_path,
+            ),
             rehearsal_pre_read_query_count=2,
         ),
         query_prompt_path=prompt_path,
@@ -333,6 +349,76 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
     assert "evidence_category_count: 2" in messages[1].content
     assert captured["kwargs"]["model"] == "query-model"
     assert query_plan.raw_response == raw_response
+
+
+def test_pre_read_uses_effective_llm_settings_and_reasoning(
+    tmp_path, monkeypatch
+):
+    prompt_path = tmp_path / "prompts" / "pre_constructor.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("STALE PRE PROMPT", encoding="utf-8")
+    captured: dict[str, Any] = {}
+
+    class FakeChat:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = (
+                    '{"queries": ['
+                    '{"selected_category": "voice", '
+                    '"why_this_category": "needed", '
+                    '"query": "Olenka voice pressure"}'
+                    "]}"
+                )
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChat)
+    settings = Settings(
+        project_root=tmp_path,
+        openrouter_api_key="key",
+        rehearsal_pre_read=LLMSettings(
+            model="default-pre-model",
+            temperature=0,
+            max_tokens=100,
+            prompt_path=tmp_path / "prompts" / "pre_default.md",
+        ),
+        rehearsal_pre_read_query_count=1,
+    )
+    actor = ActorConfig(
+        actor_id="actor-1",
+        character_name="Olenka",
+        based_on_character="Olenka",
+        source_corpus_id="corpus-1",
+    )
+    scene = Scene(scene_id="scene-1", premise="A room must be cleared.")
+    service = RehearsalService(
+        settings=settings,
+        corpus_service=FakeCorpusService(),
+        query_prompt_path=prompt_path,
+    )
+    prompt_path.write_text("CONSTRUCTOR PRE PROMPT", encoding="utf-8")
+
+    service.generate_pre_read_query(
+        actor,
+        scene,
+        llm_settings=LLMSettings(
+            model="override-pre-model",
+            max_tokens=123,
+            reasoning={"effort": "low"},
+        ),
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert captured["kwargs"]["model"] == "override-pre-model"
+    assert captured["kwargs"]["temperature"] == 0
+    assert captured["kwargs"]["max_completion_tokens"] == 123
+    assert captured["kwargs"]["reasoning"] == {"effort": "low"}
+    assert messages[0].content == "CONSTRUCTOR PRE PROMPT"
 
 
 def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
@@ -366,9 +452,14 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         settings=Settings(
             project_root=tmp_path,
             corpora_dir=tmp_path / "corpora",
-            rag_runs_dir=tmp_path / "runs" / "rag_lab",
+            runs_dir=tmp_path / "runs",
             openrouter_api_key="test-key",
-            rehearsal_pre_read_query_model="query-model",
+            rehearsal_pre_read=LLMSettings(
+                model="query-model",
+                temperature=0,
+                max_tokens=800,
+                prompt_path=prompt_path,
+            ),
             rehearsal_pre_read_query_count=2,
         ),
         query_prompt_path=prompt_path,
@@ -729,9 +820,14 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
     settings = Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        rehearsal_post_read_model="post-model",
+        rehearsal_post_read=LLMSettings(
+            model="post-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=prompt_path,
+        ),
     )
     service = RehearsalService(
         corpus_service=FakeCorpusService(),
@@ -771,3 +867,64 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
     assert "chunk_00001" not in messages[1].content
     assert captured["kwargs"]["model"] == "post-model"
     assert instruction.raw_response == expected_response
+
+
+def test_post_read_uses_effective_llm_settings_without_reasoning_key(
+    tmp_path, monkeypatch
+):
+    prompt_path = tmp_path / "prompts" / "post_override.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("OVERRIDE POST PROMPT", encoding="utf-8")
+    captured: dict[str, Any] = {}
+
+    class FakeChat:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = "Use a restrained attachment pressure."
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChat)
+    settings = Settings(
+        project_root=tmp_path,
+        openrouter_api_key="key",
+        rehearsal_post_read=LLMSettings(
+            model="post-default",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "post_default.md",
+        ),
+    )
+    actor = ActorConfig(
+        actor_id="actor-1",
+        character_name="Olenka",
+        based_on_character="Olenka",
+        source_corpus_id="corpus-1",
+    )
+    scene = Scene(scene_id="scene-1", premise="A room must be cleared.")
+    fragments = [
+        RetrievedChunk(corpus_id="corpus-1", chunk_id="chunk-1", text="Fragment")
+    ]
+    service = RehearsalService(
+        settings=settings,
+        corpus_service=FakeCorpusService(),
+    )
+
+    service.generate_post_read_instruction(
+        actor,
+        scene,
+        fragments,
+        llm_settings=LLMSettings(prompt_path=prompt_path, max_tokens=321),
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert captured["kwargs"]["model"] == "post-default"
+    assert captured["kwargs"]["temperature"] == 0.2
+    assert captured["kwargs"]["max_completion_tokens"] == 321
+    assert "reasoning" not in captured["kwargs"]
+    assert messages[0].content == "OVERRIDE POST PROMPT"
