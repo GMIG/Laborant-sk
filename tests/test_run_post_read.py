@@ -9,7 +9,43 @@ from scripts.run_post_read import (
     load_post_read_input_from_retrieval_log,
 )
 from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import ActorRehearsalInstruction, SourceReference
+from storylab.rag_lab.models import (
+    ActorRehearsalInstruction,
+    LLMSettings,
+    SourceReference,
+)
+
+
+def _assert_logged_llm(
+    payload: dict,
+    *,
+    model: str | None,
+    temperature: float | None,
+    max_tokens: int | None,
+    prompt_path,
+    reasoning: dict | None = None,
+) -> None:
+    assert payload["llm"] == {
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "prompt_path": str(prompt_path),
+        "reasoning": reasoning,
+    }
+
+
+def _settings(tmp_path):
+    return Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        runs_dir=tmp_path / "runs",
+        rehearsal_post_read=LLMSettings(
+            model="post-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        ),
+    )
 
 
 def test_post_read_loads_chunks_and_metadata_from_retrieval_log(tmp_path):
@@ -64,12 +100,8 @@ def test_post_read_loads_chunks_and_metadata_from_retrieval_log(tmp_path):
 
     info = build_post_read_info(
         post_read_input=post_read_input,
-        settings=Settings(
-            project_root=tmp_path,
-            corpora_dir=tmp_path / "corpora",
-            rag_runs_dir=tmp_path / "runs" / "rag_lab",
-        ),
-        post_read_prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        settings=_settings(tmp_path),
+        llm_settings=_settings(tmp_path).rehearsal_post_read,
     )
     assert info["input"]["retrieval_log_path"] == str(log_path)
     assert "retrieval" not in info
@@ -102,11 +134,7 @@ def test_post_read_supports_inline_retrieved_chunks_json():
 
 
 def test_post_read_log_payload_keeps_primary_data_nested(tmp_path):
-    settings = Settings(
-        project_root=tmp_path,
-        corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
-    )
+    settings = _settings(tmp_path)
     post_read_input = build_post_read_input_from_inline_chunks(
         character_name="Anna",
         based_on_character="Anna Karenina",
@@ -139,7 +167,7 @@ def test_post_read_log_payload_keeps_primary_data_nested(tmp_path):
     post_read_info = build_post_read_info(
         post_read_input=post_read_input,
         settings=settings,
-        post_read_prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        llm_settings=settings.rehearsal_post_read,
     )
     payload = build_post_read_output(
         post_read_info=post_read_info,
@@ -157,6 +185,16 @@ def test_post_read_log_payload_keeps_primary_data_nested(tmp_path):
     assert payload["post_read_info"]["retrieval"]["retrieved_chunk_previews"][0][
         "chunk_id"
     ] == "chunk_00001"
+    _assert_logged_llm(
+        payload["post_read_info"],
+        model="post-model",
+        temperature=0.2,
+        max_tokens=800,
+        prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+    )
+    assert payload["post_read_info"]["provider"]["openrouter_base_url"] == (
+        settings.openrouter_base_url
+    )
     assert payload["instruction"]["supporting_sources"] == [
         {
             "actor_id": "actor-experiment",

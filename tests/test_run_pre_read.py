@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from storylab.rag_lab.config import Settings
 from scripts.run_pre_read import (
     build_pre_read_query_info,
     build_pre_read_query_log_payload,
@@ -8,15 +7,40 @@ from scripts.run_pre_read import (
     default_pre_read_runs_dir,
     query_output,
 )
+from storylab.rag_lab.config import Settings
+from storylab.rag_lab.models import LLMSettings
+
+
+def _assert_logged_llm(
+    payload: dict,
+    *,
+    model: str | None,
+    temperature: float | None,
+    max_tokens: int | None,
+    prompt_path,
+    reasoning: dict | None = None,
+) -> None:
+    assert payload["llm"] == {
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "prompt_path": str(prompt_path),
+        "reasoning": reasoning,
+    }
 
 
 def _settings(tmp_path):
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        rehearsal_pre_read_query_model="query-model",
+        rehearsal_pre_read=LLMSettings(
+            model="query-model",
+            temperature=0,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        ),
     )
 
 
@@ -58,9 +82,14 @@ def test_pre_read_query_experiment_returns_json_ready_query_plan(tmp_path, monke
     settings = Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        rehearsal_pre_read_query_model="query-model",
+        rehearsal_pre_read=LLMSettings(
+            model="query-model",
+            temperature=0,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        ),
     )
 
     query_plan = build_pre_read_query_experiment(
@@ -99,7 +128,7 @@ def test_pre_read_query_log_payload_records_maximum_experiment_data(
         source_corpus_id=query_plan.source_corpus_id,
         scene_id=query_plan.scene_id,
         settings=settings,
-        query_prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        llm_settings=settings.rehearsal_pre_read,
     )
     payload = build_pre_read_query_log_payload(
         pre_read_info=pre_read_info,
@@ -119,7 +148,16 @@ def test_pre_read_query_log_payload_records_maximum_experiment_data(
     assert "merged_query" not in payload
     assert "raw_response" not in payload
     assert payload["query_plan"].items == query_plan.items
-    assert "rehearsal_pre_read_query_model" in payload["pre_read_info"]["model_names"]
+    _assert_logged_llm(
+        payload["pre_read_info"],
+        model="query-model",
+        temperature=0,
+        max_tokens=800,
+        prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+    )
+    assert payload["pre_read_info"]["provider"]["openrouter_base_url"] == (
+        settings.openrouter_base_url
+    )
     assert (
         payload["pre_read_info"]["configuration"]["rehearsal_pre_read_query_count"]
         == settings.rehearsal_pre_read_query_count

@@ -33,6 +33,7 @@ from storylab.rag_lab.corpus_service import CorpusService
 from storylab.rag_lab.models import (
     ActorConfig,
     CorpusInfo,
+    LLMSettings,
     RehearsalQuery,
     Scene,
 )
@@ -55,6 +56,7 @@ class RehearsalPresetActor(BaseModel):
     scene_character_name: str
     based_on_character_name: str
     source_corpus_id: str
+    llm_settings: LLMSettings | None = None
 
     @field_validator(
         "actor_id",
@@ -289,6 +291,7 @@ def build_rehearsal_instruction_experiment(
     actor_id: str = DEFAULT_ACTOR_ID,
     scene_id: str = DEFAULT_SCENE_ID,
     top_k: int | None = None,
+    llm_settings: LLMSettings | None = None,
     settings: Settings | None = None,
 ) -> RehearsalInstructionExperiment:
     resolved_settings = settings or load_settings()
@@ -305,10 +308,16 @@ def build_rehearsal_instruction_experiment(
         character_name=character_name,
         based_on_character=based_on_character,
         source_corpus_id=source_corpus_id,
+        llm_settings=llm_settings,
     )
     scene = Scene(scene_id=scene_id, premise=new_scene_premise)
 
-    query_plan = rehearsal_service.generate_pre_read_query(actor, scene)
+    pre_read_llm_settings = rehearsal_service.resolve_pre_read_llm_settings(
+        llm_settings
+    )
+    query_plan = rehearsal_service.generate_pre_read_query(
+        actor, scene, llm_settings=pre_read_llm_settings
+    )
     pre_read_info = build_pre_read_query_info(
         character_name=character_name,
         based_on_character=based_on_character,
@@ -317,7 +326,7 @@ def build_rehearsal_instruction_experiment(
         source_corpus_id=source_corpus_id,
         scene_id=scene_id,
         settings=resolved_settings,
-        query_prompt_path=rehearsal_service.query_prompt_path,
+        llm_settings=pre_read_llm_settings,
     )
     pre_read_payload = build_pre_read_query_log_payload(
         pre_read_info=pre_read_info,
@@ -349,15 +358,19 @@ def build_rehearsal_instruction_experiment(
         query_id=query_plan.query_id,
         input_mode="pipeline",
     )
+    post_read_llm_settings = rehearsal_service.resolve_post_read_llm_settings(
+        llm_settings
+    )
     instruction = rehearsal_service.generate_post_read_instruction(
         actor=actor,
         scene=scene,
         fragments=chunks,
+        llm_settings=post_read_llm_settings,
     )
     post_read_info = build_post_read_info(
         post_read_input=post_read_input,
         settings=resolved_settings,
-        post_read_prompt_path=rehearsal_service.post_read_prompt_path,
+        llm_settings=post_read_llm_settings,
     )
     post_read_payload = build_post_read_output(
         post_read_info=post_read_info,

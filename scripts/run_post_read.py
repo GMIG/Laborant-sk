@@ -15,6 +15,7 @@ from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     RetrievedChunk,
     Scene,
 )
@@ -94,6 +95,20 @@ def parse_args() -> argparse.Namespace:
 
 def default_post_read_runs_dir(settings: Settings) -> Path:
     return settings.project_root / "runs" / DEFAULT_RUNS_SUBDIR
+
+
+def build_llm_log_info(llm_settings: LLMSettings) -> dict[str, Any]:
+    return {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_tokens": llm_settings.max_tokens,
+        "prompt_path": (
+            str(llm_settings.prompt_path)
+            if llm_settings.prompt_path is not None
+            else None
+        ),
+        "reasoning": llm_settings.reasoning,
+    }
 
 
 def _required_text(value: str | None, name: str) -> str:
@@ -270,7 +285,7 @@ def build_post_read_info(
     *,
     post_read_input: PostReadInput,
     settings: Settings,
-    post_read_prompt_path: Path,
+    llm_settings: LLMSettings,
 ) -> dict[str, Any]:
     input_info: dict[str, Any] = {
         "mode": post_read_input.input_mode,
@@ -286,16 +301,8 @@ def build_post_read_info(
 
     info: dict[str, Any] = {
         "input": input_info,
-        "prompt": {
-            "path": str(post_read_prompt_path),
-        },
-        "model_names": {
-            "chat_model": settings.chat_model,
-            "rehearsal_post_read_model": settings.rehearsal_post_read_model,
-        },
-        "configuration": {
-            "temperature": settings.temperature,
-            "max_tokens": settings.max_tokens,
+        "llm": build_llm_log_info(llm_settings),
+        "provider": {
             "openrouter_base_url": settings.openrouter_base_url,
         },
     }
@@ -347,15 +354,17 @@ def main() -> None:
         )
 
     service = RehearsalService(settings=settings)
+    llm_settings = service.resolve_post_read_llm_settings()
     instruction = service.generate_post_read_instruction(
         actor=post_read_input.actor,
         scene=post_read_input.scene,
         fragments=post_read_input.retrieved_chunks,
+        llm_settings=llm_settings,
     )
     post_read_info = build_post_read_info(
         post_read_input=post_read_input,
         settings=settings,
-        post_read_prompt_path=service.post_read_prompt_path,
+        llm_settings=llm_settings,
     )
     output = build_post_read_output(
         post_read_info=post_read_info,

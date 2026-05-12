@@ -6,6 +6,7 @@ from typing import Any, cast
 
 from scripts.run_actor_turn import (
     ActorTurnExperiment,
+    build_actor_turn_info,
     build_actor_turn_experiment,
     build_actor_turn_input_from_cli,
     build_actor_turn_log_payload,
@@ -15,16 +16,26 @@ from scripts.run_actor_turn import (
     load_actor_turn_input_from_rehearsal_instruction_log,
 )
 from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import ActorRehearsalInstruction, ActorTurn, SourceReference
+from storylab.rag_lab.models import (
+    ActorRehearsalInstruction,
+    ActorTurn,
+    LLMSettings,
+    SourceReference,
+)
 
 
 def _settings(tmp_path: Path) -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        chat_model="actor-model",
+        actor_turn=LLMSettings(
+            model="actor-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "take_actor_prompt.md",
+        ),
     )
 
 
@@ -217,3 +228,46 @@ def test_actor_turn_log_payload_keeps_turn_nested():
     assert payload["run_type"] == "actor_turn"
     assert "raw_reply" not in payload
     assert payload["actor_turn_info"]["input"]["mode"] == "inline"
+
+
+def test_actor_turn_cli_model_and_temperature_become_llm_override(tmp_path):
+    prompt_path = tmp_path / "prompts" / "take_actor_prompt.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("ACTOR PROMPT", encoding="utf-8")
+    settings = Settings(
+        project_root=tmp_path,
+        openrouter_api_key="key",
+        actor_turn=LLMSettings(
+            model="default-actor-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=prompt_path,
+        ),
+    )
+    actor_turn_input = build_actor_turn_input_from_cli(
+        character_name="Olenka",
+        based_on_character="Olenka",
+        source_corpus_id="corpus",
+        actor_instructions="Stay contained.",
+        actor_id="actor",
+        model_name="override-model",
+        temperature=0.9,
+    )
+
+    assert actor_turn_input.actor.llm_settings == LLMSettings(
+        model="override-model",
+        temperature=0.9,
+    )
+    info = build_actor_turn_info(
+        actor_turn_input=actor_turn_input,
+        settings=settings,
+        llm_settings=LLMSettings(
+            model="override-model",
+            temperature=0.9,
+            max_tokens=800,
+            prompt_path=prompt_path,
+        ),
+    )
+
+    assert info["llm"]["model"] == "override-model"
+    assert info["llm"]["temperature"] == 0.9

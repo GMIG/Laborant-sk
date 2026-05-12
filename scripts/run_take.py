@@ -16,6 +16,7 @@ from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     Scene,
     SourceReference,
     TakeResult,
@@ -72,11 +73,44 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional log directory. Defaults to runs/take.",
     )
+    parser.add_argument(
+        "--actor-llm-settings-json",
+        default=None,
+        help="JSON object mapping actor_id to LLMSettings-compatible overrides.",
+    )
     return parser.parse_args()
 
 
 def default_take_runs_dir(settings: Settings) -> Path:
     return settings.project_root / "runs" / DEFAULT_RUNS_SUBDIR
+
+
+def build_llm_log_info(llm_settings: LLMSettings) -> dict[str, Any]:
+    return {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_tokens": llm_settings.max_tokens,
+        "prompt_path": (
+            str(llm_settings.prompt_path)
+            if llm_settings.prompt_path is not None
+            else None
+        ),
+        "reasoning": llm_settings.reasoning,
+    }
+
+
+def parse_actor_llm_settings_json(
+    raw_json: str | None,
+) -> dict[str, LLMSettings]:
+    if raw_json is None:
+        return {}
+    payload = json.loads(raw_json)
+    if not isinstance(payload, dict):
+        raise ValueError("actor LLM settings must be a JSON object.")
+    return {
+        str(actor_id): LLMSettings.model_validate(settings)
+        for actor_id, settings in payload.items()
+    }
 
 
 def _required_text(value: str | None, name: str) -> str:
@@ -198,7 +232,8 @@ def build_take_info(
     take_input: TakeInput,
     max_turns: int,
     settings: Settings,
-    prompt_path: Path,
+    actor_service: ActorService,
+    actor_llm_settings: dict[str, LLMSettings] | None,
 ) -> dict[str, Any]:
     return {
         "input": {
@@ -222,17 +257,43 @@ def build_take_info(
                 )
             ],
         },
-        "prompt": {
-            "path": str(prompt_path),
+        "llm": {
+            "actor_turn_default": build_llm_log_info(settings.actor_turn),
+            "actor_effective": build_actor_llm_settings_log(
+                actor_service=actor_service,
+                actors=take_input.actors,
+                actor_llm_settings=actor_llm_settings,
+                include_all_actors=True,
+            ),
+            "actor_overrides": build_actor_llm_settings_log(
+                actor_service=actor_service,
+                actors=take_input.actors,
+                actor_llm_settings=actor_llm_settings,
+            ),
         },
-        "model_names": {
-            "chat_model": settings.chat_model,
-        },
-        "configuration": {
-            "temperature": settings.temperature,
-            "max_tokens": settings.max_tokens,
+        "provider": {
             "openrouter_base_url": settings.openrouter_base_url,
         },
+    }
+
+
+def build_actor_llm_settings_log(
+    *,
+    actor_service: ActorService,
+    actors: list[ActorConfig],
+    actor_llm_settings: dict[str, LLMSettings] | None,
+    include_all_actors: bool = False,
+) -> dict[str, dict[str, Any]]:
+    actors_by_id = {actor.actor_id: actor for actor in actors}
+    actor_ids = actors_by_id if include_all_actors else (actor_llm_settings or {})
+    return {
+        actor_id: build_llm_log_info(
+            actor_service.resolve_turn_llm_settings(
+                actors_by_id[actor_id],
+                (actor_llm_settings or {}).get(actor_id),
+            )
+        )
+        for actor_id in actor_ids
     }
 
 
@@ -240,6 +301,7 @@ def build_take_experiment(
     *,
     take_input: TakeInput,
     max_turns: int,
+    actor_llm_settings: dict[str, LLMSettings] | None = None,
     settings: Settings | None = None,
 ) -> TakeExperiment:
     resolved_settings = settings or load_settings()
@@ -250,13 +312,15 @@ def build_take_experiment(
         instructions=take_input.instructions,
         scene=take_input.scene,
         max_turns=max_turns,
+        actor_llm_settings=actor_llm_settings,
     )
     return TakeExperiment(
         take_info=build_take_info(
             take_input=take_input,
             max_turns=max_turns,
             settings=resolved_settings,
-            prompt_path=actor_service.prompt_path,
+            actor_service=actor_service,
+            actor_llm_settings=actor_llm_settings,
         ),
         take_result=take_result,
     )
@@ -281,9 +345,11 @@ def main() -> None:
         args.post_read_logs,
         scene_text=args.scene,
     )
+    actor_llm_settings = parse_actor_llm_settings_json(args.actor_llm_settings_json)
     experiment = build_take_experiment(
         take_input=take_input,
         max_turns=args.max_turns,
+        actor_llm_settings=actor_llm_settings,
         settings=settings,
     )
     output = build_take_output(experiment)

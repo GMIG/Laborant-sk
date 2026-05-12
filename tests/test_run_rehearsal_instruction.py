@@ -21,17 +21,32 @@ from scripts.run_rehearsal_instruction import (
     save_preset_rehearsal_post_read_logs,
 )
 from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import CorpusInfo, RehearsalQuery, RetrievedChunk
+from storylab.rag_lab.models import (
+    CorpusInfo,
+    LLMSettings,
+    RehearsalQuery,
+    RetrievedChunk,
+)
 
 
 def _settings(tmp_path: Path, retrieval_top_k: int = 3) -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        rehearsal_pre_read_query_model="query-model",
-        rehearsal_post_read_model="post-model",
+        rehearsal_pre_read=LLMSettings(
+            model="query-model",
+            temperature=0,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        ),
+        rehearsal_post_read=LLMSettings(
+            model="post-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        ),
         rehearsal_retrieval_top_k=retrieval_top_k,
     )
 
@@ -377,6 +392,45 @@ def test_rehearsal_preset_runs_all_actors_and_outputs_post_read_payloads(
     assert detailed_output["results"][0]["post_read"]["run_type"] == (
         "rehearsal_post_read"
     )
+
+
+def test_rehearsal_preset_actor_llm_settings_do_not_override_pre_and_post_read_logs(
+    tmp_path, monkeypatch
+):
+    _write_prompts(tmp_path)
+    captured: dict[str, list[Any]] = {}
+    _install_chat(monkeypatch, captured)
+    _install_corpus_service(monkeypatch)
+    payload = _preset_payload()
+    payload["actors"][0]["llm_settings"] = {
+        "temperature": 0.6,
+        "max_tokens": 444,
+        "reasoning": {"effort": "low"},
+    }
+
+    experiment = build_preset_rehearsal_post_read_experiment(
+        preset=load_rehearsal_preset(_write_preset(tmp_path, payload)),
+        settings=_settings(tmp_path),
+    )
+
+    first_result = experiment.results[0]
+    assert first_result["pre_read"]["pre_read_info"]["llm"] == {
+        "model": "query-model",
+        "temperature": 0,
+        "max_tokens": 800,
+        "prompt_path": str(tmp_path / "prompts" / "rehearsal_pre_read_query.md"),
+        "reasoning": None,
+    }
+    assert first_result["post_read"]["post_read_info"]["llm"] == {
+        "model": "post-model",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": str(tmp_path / "prompts" / "rehearsal_post_read_json.md"),
+        "reasoning": None,
+    }
+    second_result = experiment.results[1]
+    assert second_result["pre_read"]["pre_read_info"]["llm"]["temperature"] == 0
+    assert second_result["post_read"]["post_read_info"]["llm"]["temperature"] == 0.2
 
 
 def test_preset_rehearsal_post_read_save_logs_use_actor_ids(tmp_path, monkeypatch):

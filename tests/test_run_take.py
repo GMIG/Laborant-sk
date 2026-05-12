@@ -11,11 +11,13 @@ from scripts.run_take import (
     build_take_output,
     default_take_runs_dir,
     load_take_input_from_post_read_logs,
+    parse_actor_llm_settings_json,
 )
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorRehearsalInstruction,
     ActorTurn,
+    LLMSettings,
     RecentDialogueEntry,
     SourceReference,
     TakeResult,
@@ -26,9 +28,14 @@ def _settings(tmp_path: Path) -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        chat_model="actor-model",
+        actor_turn=LLMSettings(
+            model="actor-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "take_actor_prompt.md",
+        ),
     )
 
 
@@ -249,3 +256,96 @@ def test_take_log_payload_keeps_result_nested():
     assert payload["run_type"] == "take"
     assert payload["take_info"]["input"]["mode"] == "post_read_logs"
     assert "recent_dialogue" not in payload
+
+
+def test_parse_actor_llm_settings_json_returns_mapping(tmp_path):
+    prompt_a = tmp_path / "prompts" / "a.md"
+    raw = json.dumps(
+        {
+            "actor-a": {
+                "model": "model-a",
+                "temperature": 0.4,
+                "max_tokens": 500,
+                "prompt_path": str(prompt_a),
+                "reasoning": {"effort": "low"},
+            }
+        }
+    )
+
+    parsed = parse_actor_llm_settings_json(raw)
+
+    assert parsed == {
+        "actor-a": LLMSettings(
+            model="model-a",
+            temperature=0.4,
+            max_tokens=500,
+            prompt_path=prompt_a,
+            reasoning={"effort": "low"},
+        )
+    }
+
+
+def test_take_info_logs_effective_llm_settings_for_every_actor(
+    tmp_path, monkeypatch
+):
+    _write_prompt(tmp_path)
+    first_path = tmp_path / "first.json"
+    second_path = tmp_path / "second.json"
+    _post_read_log(
+        first_path,
+        actor_id="actor-fekla",
+        character_name="Fekla",
+        based_on_character="Olenka",
+        corpus_id="chekhov",
+    )
+    _post_read_log(
+        second_path,
+        actor_id="actor-molo",
+        character_name="Papa Molo",
+        based_on_character="Holmes",
+        corpus_id="doyle",
+    )
+    captured: dict[str, list[Any]] = {}
+    _install_chat(monkeypatch, captured)
+    take_input = load_take_input_from_post_read_logs([first_path, second_path])
+    take_input.actors[0].llm_settings = LLMSettings(temperature=0.45)
+
+    experiment = build_take_experiment(
+        take_input=take_input,
+        max_turns=2,
+        actor_llm_settings={
+            "actor-molo": LLMSettings(
+                model="actor-override",
+                max_tokens=300,
+                reasoning={"effort": "low"},
+            )
+        },
+        settings=_settings(tmp_path),
+    )
+
+    llm_info = experiment.take_info["llm"]
+    assert llm_info["actor_effective"] == {
+        "actor-fekla": {
+            "model": "actor-model",
+            "temperature": 0.45,
+            "max_tokens": 800,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": None,
+        },
+        "actor-molo": {
+            "model": "actor-override",
+            "temperature": 0.2,
+            "max_tokens": 300,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": {"effort": "low"},
+        },
+    }
+    assert llm_info["actor_overrides"] == {
+        "actor-molo": {
+            "model": "actor-override",
+            "temperature": 0.2,
+            "max_tokens": 300,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": {"effort": "low"},
+        }
+    }

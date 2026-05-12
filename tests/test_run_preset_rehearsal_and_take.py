@@ -18,18 +18,39 @@ from scripts.run_preset_rehearsal_and_take import (
     load_preset,
 )
 from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import ActorTurn, CorpusInfo, RetrievedChunk, TakeResult
+from storylab.rag_lab.models import (
+    ActorTurn,
+    CorpusInfo,
+    LLMSettings,
+    RetrievedChunk,
+    TakeResult,
+)
 
 
 def _settings(tmp_path: Path) -> Settings:
     return Settings(
         project_root=tmp_path,
         corpora_dir=tmp_path / "corpora",
-        rag_runs_dir=tmp_path / "runs" / "rag_lab",
+        runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key",
-        chat_model="actor-model",
-        rehearsal_pre_read_query_model="query-model",
-        rehearsal_post_read_model="post-model",
+        actor_turn=LLMSettings(
+            model="actor-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "take_actor_prompt.md",
+        ),
+        rehearsal_pre_read=LLMSettings(
+            model="query-model",
+            temperature=0,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_pre_read_query.md",
+        ),
+        rehearsal_post_read=LLMSettings(
+            model="post-model",
+            temperature=0.2,
+            max_tokens=800,
+            prompt_path=tmp_path / "prompts" / "rehearsal_post_read_json.md",
+        ),
     )
 
 
@@ -297,6 +318,77 @@ def test_preset_log_payload_keeps_full_nested_result():
     assert payload["preset_info"]["preset_id"] == "preset-1"
     assert "actor_results" in payload
     assert "take_result" in payload
+
+
+def test_preset_log_payload_records_take_llm_defaults_and_actor_overrides(
+    tmp_path, monkeypatch
+):
+    _write_prompts(tmp_path)
+    captured: dict[str, list[Any]] = {}
+    _install_chat(monkeypatch, captured)
+    _install_corpus_service(monkeypatch)
+    payload = _preset_payload()
+    payload["actors"][0]["llm_settings"] = {
+        "temperature": 0.4,
+        "max_tokens": 500,
+        "reasoning": {"effort": "low"},
+    }
+
+    experiment = build_preset_rehearsal_and_take_experiment(
+        preset=load_preset(_write_preset(tmp_path, payload)),
+        settings=_settings(tmp_path),
+    )
+    log_payload = build_preset_rehearsal_and_take_log_payload(experiment)
+
+    assert log_payload["actor_results"][0]["pre_read"]["pre_read_info"]["llm"] == {
+        "model": "query-model",
+        "temperature": 0,
+        "max_tokens": 800,
+        "prompt_path": str(tmp_path / "prompts" / "rehearsal_pre_read_query.md"),
+        "reasoning": None,
+    }
+    assert log_payload["actor_results"][0]["post_read"]["post_read_info"]["llm"] == {
+        "model": "post-model",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": str(tmp_path / "prompts" / "rehearsal_post_read_json.md"),
+        "reasoning": None,
+    }
+    assert log_payload["take_info"]["llm"]["actor_turn_default"] == {
+        "model": "actor-model",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+        "reasoning": None,
+    }
+    assert log_payload["take_info"]["llm"]["actor_effective"] == {
+        "olenka": {
+            "model": "actor-model",
+            "temperature": 0.4,
+            "max_tokens": 500,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": {"effort": "low"},
+        },
+        "holmes": {
+            "model": "actor-model",
+            "temperature": 0.2,
+            "max_tokens": 800,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": None,
+        },
+    }
+    assert log_payload["take_info"]["llm"]["actor_overrides"] == {
+        "olenka": {
+            "model": "actor-model",
+            "temperature": 0.4,
+            "max_tokens": 500,
+            "prompt_path": str(tmp_path / "prompts" / "take_actor_prompt.md"),
+            "reasoning": {"effort": "low"},
+        }
+    }
+    assert log_payload["take_info"]["provider"]["openrouter_base_url"] == (
+        _settings(tmp_path).openrouter_base_url
+    )
 
 
 @pytest.mark.parametrize(

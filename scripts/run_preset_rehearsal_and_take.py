@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import sys
 from pathlib import Path
@@ -17,11 +17,13 @@ from scripts.run_rehearsal_instruction import (
     RehearsalInstructionExperiment,
     build_rehearsal_instruction_experiment,
 )
+from scripts.run_take import build_actor_llm_settings_log, build_llm_log_info
 from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    LLMSettings,
     Scene,
     TakeResult,
 )
@@ -36,6 +38,7 @@ class PresetActor(BaseModel):
     scene_character_name: str
     based_on_character_name: str
     source_corpus_id: str
+    llm_settings: LLMSettings | None = None
 
     @field_validator(
         "actor_id",
@@ -85,6 +88,7 @@ class PresetRehearsalAndTakeExperiment:
     preset_info: dict[str, Any]
     actor_results: list[dict[str, Any]]
     take_result: TakeResult
+    take_info: dict[str, Any] = field(default_factory=dict)
 
 
 def parse_args() -> argparse.Namespace:
@@ -129,6 +133,7 @@ def _actor_config(actor: PresetActor) -> ActorConfig:
         character_name=actor.scene_character_name,
         based_on_character=actor.based_on_character_name,
         source_corpus_id=actor.source_corpus_id,
+        llm_settings=actor.llm_settings,
     )
 
 
@@ -182,18 +187,43 @@ def build_preset_rehearsal_and_take_experiment(
         )
         actor_results.append(_actor_result(preset_actor, rehearsal))
 
-    take_result = TakeManager(
-        actor_service=ActorService(settings=resolved_settings)
-    ).run_take(
+    actor_llm_settings = {
+        actor.actor_id: actor.llm_settings
+        for actor in preset.actors
+        if actor.llm_settings is not None
+    }
+    actor_service = ActorService(settings=resolved_settings)
+    take_result = TakeManager(actor_service=actor_service).run_take(
         actors=actors,
         instructions=instructions,
         scene=_scene(preset),
         max_turns=preset.max_turns,
+        actor_llm_settings=actor_llm_settings,
     )
+    take_info = {
+        "llm": {
+            "actor_turn_default": build_llm_log_info(resolved_settings.actor_turn),
+            "actor_effective": build_actor_llm_settings_log(
+                actor_service=actor_service,
+                actors=actors,
+                actor_llm_settings=actor_llm_settings,
+                include_all_actors=True,
+            ),
+            "actor_overrides": build_actor_llm_settings_log(
+                actor_service=actor_service,
+                actors=actors,
+                actor_llm_settings=actor_llm_settings,
+            ),
+        },
+        "provider": {
+            "openrouter_base_url": resolved_settings.openrouter_base_url,
+        },
+    }
     return PresetRehearsalAndTakeExperiment(
         preset_info=_preset_info(preset),
         actor_results=actor_results,
         take_result=take_result,
+        take_info=take_info,
     )
 
 
@@ -204,6 +234,7 @@ def build_preset_rehearsal_and_take_log_payload(
         "run_type": "preset_rehearsal_and_take",
         "preset_info": experiment.preset_info,
         "actor_results": experiment.actor_results,
+        "take_info": experiment.take_info,
         "take_result": experiment.take_result,
     }
 

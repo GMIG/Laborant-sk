@@ -19,6 +19,7 @@ from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
+    LLMSettings,
     SourceReference,
 )
 from storylab.rag_lab.run_logger import jsonable, save_experiment_log
@@ -92,6 +93,20 @@ def parse_args() -> argparse.Namespace:
 
 def default_actor_turn_runs_dir(settings: Settings) -> Path:
     return settings.project_root / "runs" / DEFAULT_RUNS_SUBDIR
+
+
+def build_llm_log_info(llm_settings: LLMSettings) -> dict[str, Any]:
+    return {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_tokens": llm_settings.max_tokens,
+        "prompt_path": (
+            str(llm_settings.prompt_path)
+            if llm_settings.prompt_path is not None
+            else None
+        ),
+        "reasoning": llm_settings.reasoning,
+    }
 
 
 def _utc_now() -> str:
@@ -210,8 +225,10 @@ def load_actor_turn_input_from_instruction_log(
                 ),
                 "source_corpus_id",
             ),
-            model_name=model_name,
-            temperature=temperature,
+            llm_settings=LLMSettings(
+                model=model_name,
+                temperature=temperature,
+            ),
         ),
         instruction=instruction,
         input_mode=(
@@ -264,8 +281,10 @@ def build_actor_turn_input_from_cli(
                 based_on_character, "based_on_character"
             ),
             source_corpus_id=_required_text(source_corpus_id, "source_corpus_id"),
-            model_name=model_name,
-            temperature=temperature,
+            llm_settings=LLMSettings(
+                model=model_name,
+                temperature=temperature,
+            ),
         ),
         instruction=ActorRehearsalInstruction(
             instruction_id=instruction_id or "instruction-inline",
@@ -281,7 +300,7 @@ def build_actor_turn_info(
     *,
     actor_turn_input: ActorTurnInput,
     settings: Settings,
-    prompt_path: Path,
+    llm_settings: LLMSettings,
 ) -> dict[str, Any]:
     info: dict[str, Any] = {
         "input": {
@@ -294,20 +313,8 @@ def build_actor_turn_info(
             "scene_state": "",
             "recent_dialogue": "",
         },
-        "prompt": {
-            "path": str(prompt_path),
-        },
-        "model_names": {
-            "chat_model": settings.chat_model,
-            "actor_model": actor_turn_input.actor.model_name,
-        },
-        "configuration": {
-            "temperature": (
-                actor_turn_input.actor.temperature
-                if actor_turn_input.actor.temperature is not None
-                else settings.temperature
-            ),
-            "max_tokens": settings.max_tokens,
+        "llm": build_llm_log_info(llm_settings),
+        "provider": {
             "openrouter_base_url": settings.openrouter_base_url,
         },
     }
@@ -344,15 +351,17 @@ def build_actor_turn_experiment(
 ) -> ActorTurnExperiment:
     resolved_settings = settings or load_settings()
     service = ActorService(settings=resolved_settings)
+    llm_settings = service.resolve_turn_llm_settings(actor_turn_input.actor)
     actor_turn = service.generate_turn(
         actor_turn_input.actor,
         actor_turn_input.instruction,
+        llm_settings=llm_settings,
     )
     return ActorTurnExperiment(
         actor_turn_info=build_actor_turn_info(
             actor_turn_input=actor_turn_input,
             settings=resolved_settings,
-            prompt_path=service.prompt_path,
+            llm_settings=llm_settings,
         ),
         actor_turn=actor_turn,
     )

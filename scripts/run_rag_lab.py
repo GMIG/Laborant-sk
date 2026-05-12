@@ -13,7 +13,12 @@ if str(ROOT) not in sys.path:
 from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.config import load_settings
 from storylab.rag_lab.corpus_service import CorpusService
-from storylab.rag_lab.models import ActorConfig, ActorRehearsalInstruction, SourceReference
+from storylab.rag_lab.models import (
+    ActorConfig,
+    ActorRehearsalInstruction,
+    LLMSettings,
+    SourceReference,
+)
 from storylab.rag_lab.run_logger import save_experiment_log
 
 
@@ -44,6 +49,20 @@ def build_retrieval_query(
         cue,
     ]
     return " ".join(part for part in parts if part.strip())
+
+
+def build_llm_log_info(llm_settings: LLMSettings) -> dict[str, object]:
+    return {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_tokens": llm_settings.max_tokens,
+        "prompt_path": (
+            str(llm_settings.prompt_path)
+            if llm_settings.prompt_path is not None
+            else None
+        ),
+        "reasoning": llm_settings.reasoning,
+    }
 
 
 def main() -> None:
@@ -77,7 +96,13 @@ def main() -> None:
         ],
         created_at=datetime.now(timezone.utc).isoformat(),
     )
-    actor_turn = ActorService(settings=settings).generate_turn(actor, instruction)
+    actor_service = ActorService(settings=settings)
+    llm_settings = actor_service.resolve_turn_llm_settings(actor)
+    actor_turn = actor_service.generate_turn(
+        actor,
+        instruction,
+        llm_settings=llm_settings,
+    )
 
     log_path = save_experiment_log(
         {
@@ -103,9 +128,12 @@ def main() -> None:
             "actor_rehearsal_instruction": instruction,
             "actor_turn": actor_turn,
             "actor_output": actor_turn.raw_reply,
-            "model_names": {
-                "chat_model": settings.chat_model,
-                "embedding_model": settings.active_embedding_model,
+            "llm": build_llm_log_info(llm_settings),
+            "provider": {
+                "openrouter_base_url": settings.openrouter_base_url,
+            },
+            "embedding": {
+                "model": settings.active_embedding_model,
             },
             "configuration": {
                 "top_k": args.top_k,

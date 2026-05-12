@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from storylab.rag_lab.config import Settings, load_settings
-from storylab.rag_lab.models import ActorConfig, RehearsalQuery, Scene
+from storylab.rag_lab.models import ActorConfig, LLMSettings, RehearsalQuery, Scene
 from storylab.rag_lab.rehearsal import RehearsalService
 from storylab.rag_lab.run_logger import save_experiment_log
 
@@ -62,6 +62,20 @@ def default_pre_read_runs_dir(settings: Settings) -> Path:
     return settings.project_root / "runs" / DEFAULT_RUNS_SUBDIR
 
 
+def build_llm_log_info(llm_settings: LLMSettings) -> dict[str, Any]:
+    return {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_tokens": llm_settings.max_tokens,
+        "prompt_path": (
+            str(llm_settings.prompt_path)
+            if llm_settings.prompt_path is not None
+            else None
+        ),
+        "reasoning": llm_settings.reasoning,
+    }
+
+
 def build_pre_read_query_experiment(
     *,
     character_name: str,
@@ -109,7 +123,7 @@ def build_pre_read_query_info(
     source_corpus_id: str,
     scene_id: str,
     settings: Settings,
-    query_prompt_path: Path,
+    llm_settings: LLMSettings,
 ) -> dict[str, Any]:
     return {
         "input": {
@@ -120,16 +134,11 @@ def build_pre_read_query_info(
             "source_corpus_id": source_corpus_id,
             "scene_id": scene_id,
         },
-        "prompt": {
-            "path": str(query_prompt_path),
-        },
-        "model_names": {
-            "rehearsal_pre_read_query_model": settings.rehearsal_pre_read_query_model,
+        "llm": build_llm_log_info(llm_settings),
+        "provider": {
+            "openrouter_base_url": settings.openrouter_base_url,
         },
         "configuration": {
-            "temperature": 0,
-            "max_tokens": settings.max_tokens,
-            "openrouter_base_url": settings.openrouter_base_url,
             "rehearsal_pre_read_query_count": settings.rehearsal_pre_read_query_count,
         },
     }
@@ -158,7 +167,10 @@ def main() -> None:
         source_corpus_id=args.source_corpus_id,
     )
     scene = Scene(scene_id=args.scene_id, premise=args.scene)
-    query_plan = service.generate_pre_read_query(actor, scene)
+    llm_settings = service.resolve_pre_read_llm_settings()
+    query_plan = service.generate_pre_read_query(
+        actor, scene, llm_settings=llm_settings
+    )
     pre_read_info = build_pre_read_query_info(
         character_name=args.character_name,
         based_on_character=args.based_on_character,
@@ -167,7 +179,7 @@ def main() -> None:
         source_corpus_id=args.source_corpus_id,
         scene_id=args.scene_id,
         settings=settings,
-        query_prompt_path=service.query_prompt_path,
+        llm_settings=llm_settings,
     )
 
     if args.save_log:
