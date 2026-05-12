@@ -237,6 +237,11 @@ Accepted generated dialogue from a session. It must stay separate from the sourc
 
 ## Architecture principles
 
+### UML Usage
+
+Codebase always have precedence over The UML files. 
+
+
 ### Build Incrementally and Modularly
 
 The UML files describe target boundaries and future integration points. Do not scaffold the full application in one pass.

@@ -118,12 +118,6 @@ classDiagram
         +completed_at
     }
 
-    class RehearsalActorResult {
-        +query_plan
-        +instruction
-        +retrieved_chunk_previews
-    }
-
     class RehearsalQuery {
         +query_id
         +actor_id
@@ -184,6 +178,4 @@ classDiagram
     ActorConfig --> PromptTemplate
     DirectorConfig --> PromptTemplate
     ActorConfig --> ActorBehaviourMemory
-    RehearsalRun --> RehearsalActorResult
-    RehearsalActorResult --> RehearsalQuery
-    RehearsalActorResult --> ActorRehearsalInstruction
+    RehearsalRun --> ActorRehearsalInstruction

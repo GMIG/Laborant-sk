@@ -117,17 +117,11 @@ class ActorRehearsalInstruction(BaseModel):
     raw_response: str | None = None
 
 
-class RehearsalActorResult(BaseModel):
-    query_plan: RehearsalQuery
-    instruction: ActorRehearsalInstruction
-    retrieved_chunk_previews: list[dict[str, Any]] = Field(default_factory=list)
-
-
 class RehearsalRun(BaseModel):
     rehearsal_run_id: str
     session_id: str
     status: Literal["completed"]
-    actor_results: list[RehearsalActorResult] = Field(default_factory=list)
+    actor_results: list[ActorRehearsalInstruction] = Field(default_factory=list)
     model_names: dict[str, str | None] = Field(default_factory=dict)
     log_path: str | None = None
     created_at: str

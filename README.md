@@ -2,7 +2,7 @@
 
 StoryLab RAG Lab is the first reusable vertical slice for source-grounded literary scene experiments. It ingests a local text corpus, stores chunks in a persistent Chroma vector store, retrieves source fragments, generates post-read rehearsal instructions, injects those instructions into an actor prompt, and saves experiment logs.
 
-This is not the full StoryLab app. It does not implement sessions, takes, director orchestration, item inventory, prompt snapshots, or a UI.
+This is not the full StoryLab app. It does not implement persistent sessions, director orchestration, item inventory, prompt snapshots, or a UI. Current take support is a lightweight disposable runner for RAG Lab experiments.
 
 ## Setup
 
@@ -23,6 +23,7 @@ OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 STORYLAB_CHAT_MODEL=
 REHEARSAL_PRE_READ_QUERY_MODEL=
 REHEARSAL_POST_READ_MODEL=
+REHEARSAL_RETRIEVAL_TOP_K=3
 STORYLAB_EMBEDDING_MODEL=
 ```
 
@@ -77,6 +78,19 @@ Parameters:
 - `--max-chunks`: optional cap on chunks to store.
 - `--max-chars`: optional cap on source characters after cleaning.
 - `--no-clean`: optional flag to disable source cleaning.
+
+## Run Script Overview
+
+The `run_*.py` scripts are lightweight experiment entrypoints:
+
+- `scripts/run_pre_read.py`: generate a rehearsal pre-read query plan.
+- `scripts/run_retrieval.py`: retrieve chunks from one corpus using raw text or one saved pre-read query item.
+- `scripts/run_post_read.py`: turn retrieved fragments into actor rehearsal instructions.
+- `scripts/run_rehearsal_instruction.py`: run pre-read, per-query retrieval, and post-read in one command.
+- `scripts/run_actor_turn.py`: generate one actor turn from rehearsal instructions.
+- `scripts/run_take.py`: alternate two actors through a lightweight disposable take.
+- `scripts/run_preset_rehearsal_and_take.py`: run multi-actor rehearsal from a preset, then generate a take.
+- `scripts/run_rag_lab.py`: compact legacy smoke-test flow for retrieval plus actor turn generation.
 
 ### 2. Generate A Rehearsal Pre-Read Query
 
@@ -192,7 +206,7 @@ Parameters:
 
 ### 5. Generate Actor Instructions From A Scene And Source Corpus
 
-Use this when you want one CLI experiment to run the whole instruction path: pre-read query planning, retrieval with the merged query, and post-read actor instruction generation. The post-read prompt receives `character_name`, `new_scene_premise`, and `retrieved_fragments`; source ids stay outside the LLM prompt and are preserved in structured outputs.
+Use this when you want one CLI experiment to run the whole instruction path: pre-read query planning, per-query retrieval, and post-read actor instruction generation. Each generated `RehearsalQueryItem` is retrieved independently; the script selects the first unique chunk per query item and sends those selected fragments to post-read. The post-read prompt receives `character_name`, `new_scene_premise`, and `retrieved_fragments`; source ids stay outside the LLM prompt and are preserved in structured outputs.
 
 ```powershell
 python scripts/run_rehearsal_instruction.py `
@@ -208,6 +222,16 @@ python scripts/run_rehearsal_instruction.py `
 
 By default, stdout contains only the generated instruction object. Add `--show-info` to print the full nested stage payload. With `--save-log`, the full experiment payload is saved to `runs/rehearsal_instruction/`.
 
+Preset mode uses the same JSON shape as `preset/sample_rehearsal_and_take.json`. It runs rehearsal for each actor and emits one `rehearsal_post_read` payload per actor:
+
+```powershell
+python scripts/run_rehearsal_instruction.py `
+  --preset preset\sample_rehearsal_and_take.json `
+  --save-log
+```
+
+Without `--save-log`, stdout is an aggregate `preset_rehearsal_post_read` object containing each actor id and post-read payload. With `--save-log`, one actor-specific file is written to `runs/rehearsal_post_read/`, and each result includes its `log_path`. Add `--show-info` to include each actor's pre-read and retrieval payloads in stdout.
+
 Parameters:
 
 - `--character-name` / `--scene-character-name`: required active actor character name, sent to pre-read as `scene_character_name`.
@@ -216,12 +240,119 @@ Parameters:
 - `--source-corpus-id`: required actor source corpus id to retrieve from. `--source-id` is also accepted.
 - `--actor-id`: optional actor id, default `actor-experiment`.
 - `--scene-id`: optional scene id, default `scene-experiment`.
-- `--top-k`: number of chunks to retrieve, default `3`.
+- `--top-k`: optional chunks to retrieve per query item. If omitted, uses `REHEARSAL_RETRIEVAL_TOP_K`, default `3`.
+- `--preset`: optional preset JSON path for multi-actor post-read generation. Mutually exclusive with single-actor inputs.
 - `--show-info`: optional flag to print the nested pre-read, retrieval, and post-read payload.
 - `--save-log`: optional flag to save the run to disk.
-- `--log-dir`: optional log directory, default `runs/rehearsal_instruction/`.
+- `--log-dir`: optional log directory, default `runs/rehearsal_instruction/` in single-actor mode and `runs/rehearsal_post_read/` in preset mode.
 
-## Run The Full RAG Lab Flow
+### 6. Generate One Actor Turn
+
+Use this after post-read has produced `ActorRehearsalInstruction`. The actor prompt receives the active `character_name`, the actor rehearsal instructions, and empty `scene_state` / `recent_dialogue` fields for now. The model must return:
+
+```text
+ACTION: ...
+LINE: ...
+```
+
+Use a full rehearsal-instruction log:
+
+```powershell
+python scripts/run_actor_turn.py `
+  --rehearsal-instruction-log runs\rehearsal_instruction\20260511T140000Z_abcdef12.json `
+  --save-log
+```
+
+Use a direct post-read log:
+
+```powershell
+python scripts/run_actor_turn.py `
+  --post-read-log runs\rehearsal_post_read\20260511T140000Z_abcdef12.json `
+  --save-log
+```
+
+For older post-read logs that do not include `based_on_character`, pass it explicitly:
+
+```powershell
+python scripts/run_actor_turn.py `
+  --post-read-log runs\rehearsal_post_read\20260511T140000Z_abcdef12.json `
+  --based-on-character "Olenka" `
+  --save-log
+```
+
+Use inline instructions for quick manual experiments:
+
+```powershell
+python scripts/run_actor_turn.py `
+  --character-name "Olenka" `
+  --based-on-character "Olenka" `
+  --source-corpus-id chekhov-darling `
+  --actor-instructions "1. Lived past: carry old dependence as pressure. 2. Objective: keep control. 3. Obstacle: shame blocks direct speech. 4. Actions: deflect, test. 5. Do not play: do not explain the source." `
+  --save-log
+```
+
+By default, stdout contains only the generated actor turn. Add `--show-info` to print prompt metadata and input provenance. With `--save-log`, the full payload is saved to `runs/actor_turn/`.
+
+Parameters:
+
+- `--rehearsal-instruction-log` / `--post-read-log`: saved instruction-producing JSON log. Mutually exclusive with `--actor-instructions`.
+- `--actor-instructions`: inline rehearsal instruction text. Mutually exclusive with log input.
+- `--character-name` / `--scene-character-name`: active actor character name; required for inline mode and can override log metadata.
+- `--based-on-character` / `--based-on-character-name`: source character name; required for inline mode and for older post-read logs without this metadata.
+- `--source-corpus-id`: source corpus id; required for inline mode and can override log metadata.
+- `--actor-id`: optional actor id, default `actor-experiment` or log metadata when available.
+- `--instruction-id`: optional inline instruction id, default `instruction-inline`.
+- `--supporting-sources-json`: optional inline JSON list of source references.
+- `--model-name`: optional actor model override for this actor.
+- `--temperature`: optional actor temperature override.
+- `--show-info`: optional flag to print the full actor-turn payload.
+- `--save-log`: optional flag to save the run to disk.
+- `--log-dir`: optional log directory, default `runs/actor_turn/`.
+
+### 7. Run A Lightweight Take From Two Post-Read Logs
+
+Use this after generating two `rehearsal_post_read` files for the same `scene_id`. The runner alternates actors, sends each turn the accumulated recent dialogue, and returns a disposable `TakeResult`.
+
+```powershell
+python scripts/run_take.py `
+  runs\rehearsal_post_read\act1.json `
+  runs\rehearsal_post_read\act2.json `
+  --max-turns 10 `
+  --save-log
+```
+
+Parameters:
+
+- `POST_READ_LOG`: exactly two saved `rehearsal_post_read` JSON files.
+- `--scene`: optional scene text override. If omitted, the scene text is loaded from the post-read logs.
+- `--max-turns`: maximum actor turns to generate, default `4`.
+- `--save-log`: optional flag to save the take payload to disk.
+- `--log-dir`: optional log directory, default `runs/take/`.
+
+### 8. Run Preset Rehearsal And Take
+
+Use this when a preset owns the actors, scene, retrieval count, and take length. The sample preset lives at `preset/sample_rehearsal_and_take.json`.
+
+```powershell
+python scripts/run_preset_rehearsal_and_take.py `
+  preset\sample_rehearsal_and_take.json `
+  --save-log
+```
+
+The preset contains `preset_id`, `top_k`, `max_turns`, one `scene`, and an `actors` list. Each actor entry includes `actor_id`, `scene_character_name`, `based_on_character_name`, and `source_corpus_id`.
+
+By default, stdout contains `run_type`, `preset_id`, and `take_result`. Add `--show-info` to print the full nested rehearsal and take payload. With `--save-log`, the full payload is saved to `runs/preset_rehearsal_and_take/`.
+
+Parameters:
+
+- `preset`: required path to the preset JSON file.
+- `--show-info`: optional flag to print full pre-read, retrieval, post-read, and take details.
+- `--save-log`: optional flag to save the full payload to disk.
+- `--log-dir`: optional log directory, default `runs/preset_rehearsal_and_take/`.
+
+### 9. Run The Compact RAG Lab Flow
+
+`run_rag_lab.py` is a compact smoke-test flow. It retrieves chunks from one corpus, wraps the provided `--director-instruction` as an `ActorRehearsalInstruction`, generates one `ActorTurn`, and saves a log to `runs/rag_lab/`.
 
 ```powershell
 python scripts/run_rag_lab.py `
@@ -234,7 +365,17 @@ python scripts/run_rag_lab.py `
   --director-instruction "Let Anna answer with restrained tension."
 ```
 
-Run logs are saved to `runs/rag_lab/`.
+Parameters:
+
+- `--corpus-id`: required corpus id to retrieve from.
+- `--actor-name`: required active actor character name.
+- `--cue`: required retrieval cue.
+- `--target-actor-name`: optional target/partner name included in retrieval query.
+- `--pressure-type`: optional pressure label included in retrieval query.
+- `--top-k`: number of chunks to retrieve, default `3`.
+- `--scene-setup`: required scene setup text, kept for legacy CLI compatibility.
+- `--director-instruction`: required actor instruction text used for the generated turn.
+- `--recent-dialogue`: optional legacy field, currently not sent by `ActorService`.
 
 ## Tests
 

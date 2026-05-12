@@ -149,6 +149,7 @@ def test_post_read_log_payload_keeps_primary_data_nested(tmp_path):
     assert payload["run_type"] == "rehearsal_post_read"
     assert "retrieved_chunk_ids" not in payload
     assert "generated_instruction" not in payload
+    assert payload["post_read_info"]["input"]["based_on_character"] == "Anna Karenina"
     assert "source_corpus_id" not in payload["post_read_info"]["input"]
     assert "query_used" not in payload["post_read_info"]["input"]
     assert "retrieval_log_path" not in payload["post_read_info"]["input"]

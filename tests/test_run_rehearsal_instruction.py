@@ -5,12 +5,20 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
+from pydantic import ValidationError
+
 from scripts import run_rehearsal_instruction
 from scripts.run_rehearsal_instruction import (
+    build_preset_rehearsal_post_read_experiment,
+    build_preset_rehearsal_post_read_output,
     build_rehearsal_instruction_experiment,
     build_rehearsal_instruction_log_payload,
     build_rehearsal_instruction_output,
     default_rehearsal_instruction_runs_dir,
+    default_rehearsal_post_read_runs_dir,
+    load_rehearsal_preset,
+    save_preset_rehearsal_post_read_logs,
 )
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import CorpusInfo, RehearsalQuery, RetrievedChunk
@@ -41,6 +49,41 @@ def _write_prompts(tmp_path: Path) -> None:
     )
 
 
+def _preset_payload() -> dict[str, Any]:
+    return {
+        "preset_id": "room-clearout-two-actors",
+        "max_turns": 4,
+        "top_k": 2,
+        "scene": {
+            "scene_id": "room",
+            "description": "Two actors clear a room after a death.",
+        },
+        "actors": [
+            {
+                "actor_id": "anna",
+                "scene_character_name": "Actor Anna",
+                "based_on_character_name": "Anna",
+                "source_corpus_id": "corpus-a",
+            },
+            {
+                "actor_id": "vronsky",
+                "scene_character_name": "Actor Vronsky",
+                "based_on_character_name": "Vronsky",
+                "source_corpus_id": "corpus-b",
+            },
+        ],
+    }
+
+
+def _write_preset(tmp_path: Path, payload: dict[str, Any] | None = None) -> Path:
+    path = tmp_path / "preset.json"
+    path.write_text(
+        json.dumps(payload or _preset_payload()),
+        encoding="utf-8",
+    )
+    return path
+
+
 def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
     class FakeResponse:
         def __init__(self, content: str) -> None:
@@ -53,6 +96,11 @@ def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
         def invoke(self, messages: object) -> FakeResponse:
             captured.setdefault(self.model, []).append(messages)
             if self.model == "query-model":
+                based_on_character = (
+                    "Vronsky"
+                    if "based_on_character_name: Vronsky" in str(messages)
+                    else "Anna"
+                )
                 return FakeResponse(
                     json.dumps(
                         {
@@ -60,17 +108,23 @@ def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
                                 {
                                     "selected_category": "relationships",
                                     "why_this_category": "first",
-                                    "query": "Anna relationships pressure",
+                                    "query": (
+                                        f"{based_on_character} relationships pressure"
+                                    ),
                                 },
                                 {
                                     "selected_category": "objective_or_need",
                                     "why_this_category": "second",
-                                    "query": "Anna wants composure",
+                                    "query": (
+                                        f"{based_on_character} wants composure"
+                                    ),
                                 },
                                 {
                                     "selected_category": "obstacle_or_pressure",
                                     "why_this_category": "third",
-                                    "query": "Anna public shame pressure",
+                                    "query": (
+                                        f"{based_on_character} public shame pressure"
+                                    ),
                                 },
                             ]
                         }
@@ -267,3 +321,104 @@ def test_rehearsal_instruction_outputs_instruction_and_nested_stage_payload(
     assert "retrieval" not in log_payload["post_read"]["post_read_info"]
     assert [call["top_k"] for call in retrieval_calls] == [5, 5, 5]
     assert log_payload["retrieval"]["retrieval_info"]["query"]["top_k"] == 5
+
+
+def test_rehearsal_preset_loads_scene_and_actor_fields(tmp_path):
+    preset = load_rehearsal_preset(_write_preset(tmp_path))
+
+    assert preset.preset_id == "room-clearout-two-actors"
+    assert preset.top_k == 2
+    assert preset.scene.scene_id == "room"
+    assert preset.scene.description == "Two actors clear a room after a death."
+    assert preset.actors[0].actor_id == "anna"
+    assert preset.actors[0].scene_character_name == "Actor Anna"
+    assert preset.actors[0].based_on_character_name == "Anna"
+    assert preset.actors[0].source_corpus_id == "corpus-a"
+
+
+def test_rehearsal_preset_runs_all_actors_and_outputs_post_read_payloads(
+    tmp_path, monkeypatch
+):
+    _write_prompts(tmp_path)
+    captured: dict[str, list[Any]] = {}
+    _install_chat(monkeypatch, captured)
+    retrieval_calls = _install_corpus_service(monkeypatch)
+
+    experiment = build_preset_rehearsal_post_read_experiment(
+        preset=load_rehearsal_preset(_write_preset(tmp_path)),
+        settings=_settings(tmp_path),
+    )
+    output = build_preset_rehearsal_post_read_output(experiment)
+    detailed_output = build_preset_rehearsal_post_read_output(
+        experiment,
+        show_info=True,
+    )
+
+    assert default_rehearsal_post_read_runs_dir(_settings(tmp_path)) == (
+        tmp_path / "runs" / "rehearsal_post_read"
+    )
+    assert len(captured["query-model"]) == 2
+    assert len(captured["post-model"]) == 2
+    assert len(retrieval_calls) == 6
+    assert {call["top_k"] for call in retrieval_calls} == {2}
+    assert output["run_type"] == "preset_rehearsal_post_read"
+    assert output["preset_id"] == "room-clearout-two-actors"
+    assert [result["actor_id"] for result in output["results"]] == [
+        "anna",
+        "vronsky",
+    ]
+    assert output["results"][0]["post_read"]["run_type"] == "rehearsal_post_read"
+    assert "pre_read" not in output["results"][0]
+    assert "retrieval" not in output["results"][0]
+    assert detailed_output["results"][0]["pre_read"]["run_type"] == (
+        "rehearsal_pre_read_query"
+    )
+    assert detailed_output["results"][0]["retrieval"]["run_type"] == "retrieval"
+    assert detailed_output["results"][0]["post_read"]["run_type"] == (
+        "rehearsal_post_read"
+    )
+
+
+def test_preset_rehearsal_post_read_save_logs_use_actor_ids(tmp_path, monkeypatch):
+    _write_prompts(tmp_path)
+    captured: dict[str, list[Any]] = {}
+    _install_chat(monkeypatch, captured)
+    _install_corpus_service(monkeypatch)
+
+    experiment = build_preset_rehearsal_post_read_experiment(
+        preset=load_rehearsal_preset(_write_preset(tmp_path)),
+        settings=_settings(tmp_path),
+    )
+    output = build_preset_rehearsal_post_read_output(experiment)
+    paths = save_preset_rehearsal_post_read_logs(
+        experiment,
+        runs_dir=tmp_path / "runs",
+    )
+
+    assert len(paths) == 2
+    assert "anna" in paths[0].name
+    assert "vronsky" in paths[1].name
+    assert output["results"][0].get("log_path") is None
+
+    saved = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    assert saved[0]["run_type"] == "rehearsal_post_read"
+    assert saved[0]["post_read_info"]["input"]["actor_id"] == "anna"
+    assert saved[1]["run_type"] == "rehearsal_post_read"
+    assert saved[1]["post_read_info"]["input"]["actor_id"] == "vronsky"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda payload: payload.update({"actors": []}),
+        lambda payload: payload["scene"].pop("description"),
+        lambda payload: payload["actors"][0].pop("source_corpus_id"),
+        lambda payload: payload.update({"top_k": 0}),
+    ],
+)
+def test_rehearsal_preset_validation_rejects_invalid_payloads(tmp_path, mutate):
+    payload = _preset_payload()
+    mutate(payload)
+
+    with pytest.raises(ValidationError):
+        load_rehearsal_preset(_write_preset(tmp_path, payload))

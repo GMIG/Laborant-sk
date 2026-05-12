@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, cast
+import uuid
+
+from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -35,6 +40,7 @@ from storylab.rag_lab.rehearsal import RehearsalService
 from storylab.rag_lab.run_logger import jsonable, save_experiment_log
 
 DEFAULT_RUNS_SUBDIR = "rehearsal_instruction"
+POST_READ_RUNS_SUBDIR = "rehearsal_post_read"
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,61 @@ class RehearsalInstructionExperiment:
     post_read_payload: dict[str, Any]
 
 
+class RehearsalPresetActor(BaseModel):
+    actor_id: str
+    scene_character_name: str
+    based_on_character_name: str
+    source_corpus_id: str
+
+    @field_validator(
+        "actor_id",
+        "scene_character_name",
+        "based_on_character_name",
+        "source_corpus_id",
+    )
+    @classmethod
+    def _require_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("field must be non-empty")
+        return value
+
+
+class RehearsalPresetScene(BaseModel):
+    scene_id: str
+    description: str
+
+    @field_validator("scene_id", "description")
+    @classmethod
+    def _require_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("field must be non-empty")
+        return value
+
+
+class RehearsalPreset(BaseModel):
+    preset_id: str
+    max_turns: int = Field(gt=0)
+    top_k: int = Field(gt=0)
+    scene: RehearsalPresetScene
+    actors: list[RehearsalPresetActor] = Field(min_length=1)
+
+    @field_validator("preset_id")
+    @classmethod
+    def _require_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("field must be non-empty")
+        return value
+
+
+@dataclass(frozen=True)
+class PresetRehearsalPostReadExperiment:
+    preset_info: dict[str, Any]
+    results: list[dict[str, Any]]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -51,35 +112,37 @@ def parse_args() -> argparse.Namespace:
             "instruction generation for one actor."
         )
     )
-    parser.add_argument("--character-name", "--scene-character-name", required=True)
+    parser.add_argument(
+        "--preset",
+        type=Path,
+        help="Path to a preset JSON file for multi-actor rehearsal.",
+    )
+    parser.add_argument("--character-name", "--scene-character-name")
     parser.add_argument(
         "--based-on-character",
         "--based-on-character-name",
         dest="based_on_character",
-        required=True,
     )
     parser.add_argument(
         "--new-scene-premise",
         "--scene",
         dest="new_scene_premise",
-        required=True,
         help="Scene premise or stage text.",
     )
     parser.add_argument(
         "--source-corpus-id",
         "--source-id",
         dest="source_corpus_id",
-        required=True,
         help="Corpus id to retrieve from for this actor.",
     )
     parser.add_argument(
         "--actor-id",
-        default=DEFAULT_ACTOR_ID,
+        default=None,
         help=f"Optional actor id. Default: {DEFAULT_ACTOR_ID}.",
     )
     parser.add_argument(
         "--scene-id",
-        default=DEFAULT_SCENE_ID,
+        default=None,
         help=f"Optional scene id. Default: {DEFAULT_SCENE_ID}.",
     )
     parser.add_argument("--top-k", type=int, default=None)
@@ -98,11 +161,46 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional log directory. Defaults to runs/rehearsal_instruction.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    single_actor_values = [
+        args.character_name,
+        args.based_on_character,
+        args.new_scene_premise,
+        args.source_corpus_id,
+        args.actor_id,
+        args.scene_id,
+        args.top_k,
+    ]
+    if args.preset is not None:
+        if any(value is not None for value in single_actor_values):
+            parser.error("--preset cannot be combined with single-actor inputs")
+        return args
+
+    required_single_actor = {
+        "--character-name": args.character_name,
+        "--based-on-character": args.based_on_character,
+        "--scene": args.new_scene_premise,
+        "--source-corpus-id": args.source_corpus_id,
+    }
+    missing = [name for name, value in required_single_actor.items() if not value]
+    if missing:
+        parser.error(
+            "single-actor mode requires: " + ", ".join(missing)
+        )
+    return args
 
 
 def default_rehearsal_instruction_runs_dir(settings: Settings) -> Path:
     return settings.project_root / "runs" / DEFAULT_RUNS_SUBDIR
+
+
+def default_rehearsal_post_read_runs_dir(settings: Settings) -> Path:
+    return settings.project_root / "runs" / POST_READ_RUNS_SUBDIR
+
+
+def load_rehearsal_preset(path: Path | str) -> RehearsalPreset:
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    return RehearsalPreset.model_validate(payload)
 
 
 def build_rehearsal_query_source(
@@ -273,16 +371,143 @@ def build_rehearsal_instruction_experiment(
     )
 
 
+def build_preset_rehearsal_post_read_experiment(
+    *,
+    preset: RehearsalPreset,
+    settings: Settings | None = None,
+) -> PresetRehearsalPostReadExperiment:
+    resolved_settings = settings or load_settings()
+    results: list[dict[str, Any]] = []
+    for actor in preset.actors:
+        experiment = build_rehearsal_instruction_experiment(
+            character_name=actor.scene_character_name,
+            based_on_character=actor.based_on_character_name,
+            new_scene_premise=preset.scene.description,
+            source_corpus_id=actor.source_corpus_id,
+            actor_id=actor.actor_id,
+            scene_id=preset.scene.scene_id,
+            top_k=preset.top_k,
+            settings=resolved_settings,
+        )
+        results.append(
+            {
+                "actor_id": actor.actor_id,
+                "pre_read": experiment.pre_read_payload,
+                "retrieval": experiment.retrieval_payload,
+                "post_read": experiment.post_read_payload,
+            }
+        )
+
+    return PresetRehearsalPostReadExperiment(
+        preset_info=preset.model_dump(mode="json"),
+        results=results,
+    )
+
+
+def build_preset_rehearsal_post_read_output(
+    experiment: PresetRehearsalPostReadExperiment,
+    *,
+    show_info: bool = False,
+    log_paths: list[Path] | None = None,
+) -> dict[str, Any]:
+    results: list[dict[str, Any]] = []
+    for index, result in enumerate(experiment.results):
+        output_result: dict[str, Any] = {
+            "actor_id": result["actor_id"],
+            "post_read": result["post_read"],
+        }
+        if show_info:
+            output_result["pre_read"] = result["pre_read"]
+            output_result["retrieval"] = result["retrieval"]
+        if log_paths is not None:
+            output_result["log_path"] = str(log_paths[index])
+        results.append(output_result)
+
+    return cast(
+        dict[str, Any],
+        jsonable(
+            {
+                "run_type": "preset_rehearsal_post_read",
+                "preset_id": experiment.preset_info["preset_id"],
+                "results": results,
+            }
+        ),
+    )
+
+
+def _safe_filename_part(value: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-_.")
+    return safe or "actor"
+
+
+def save_preset_rehearsal_post_read_logs(
+    experiment: PresetRehearsalPostReadExperiment,
+    *,
+    runs_dir: Path | str,
+) -> list[Path]:
+    target_dir = Path(runs_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    paths: list[Path] = []
+    for result in experiment.results:
+        actor_id = str(result["actor_id"])
+        path = (
+            target_dir
+            / f"{timestamp}_{_safe_filename_part(actor_id)}_{uuid.uuid4().hex[:8]}.json"
+        )
+        payload = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            **cast(dict[str, Any], result["post_read"]),
+        }
+        path.write_text(
+            json.dumps(jsonable(payload), indent=2, ensure_ascii=True),
+            encoding="utf-8",
+        )
+        paths.append(path)
+    return paths
+
+
 def main() -> None:
     args = parse_args()
     settings = load_settings()
+    if args.preset is not None:
+        experiment = build_preset_rehearsal_post_read_experiment(
+            preset=load_rehearsal_preset(args.preset),
+            settings=settings,
+        )
+        log_paths = None
+        if args.save_log:
+            log_paths = save_preset_rehearsal_post_read_logs(
+                experiment,
+                runs_dir=(
+                    Path(args.log_dir)
+                    if args.log_dir
+                    else default_rehearsal_post_read_runs_dir(settings)
+                ),
+            )
+            for path in log_paths:
+                print(f"Rehearsal post-read log saved to {path}", file=sys.stderr)
+
+        print(
+            json.dumps(
+                build_preset_rehearsal_post_read_output(
+                    experiment,
+                    show_info=args.show_info,
+                    log_paths=log_paths,
+                ),
+                indent=2,
+                ensure_ascii=True,
+            )
+        )
+        return
+
     experiment = build_rehearsal_instruction_experiment(
-        character_name=args.character_name,
-        based_on_character=args.based_on_character,
-        new_scene_premise=args.new_scene_premise,
-        source_corpus_id=args.source_corpus_id,
-        actor_id=args.actor_id,
-        scene_id=args.scene_id,
+        character_name=cast(str, args.character_name),
+        based_on_character=cast(str, args.based_on_character),
+        new_scene_premise=cast(str, args.new_scene_premise),
+        source_corpus_id=cast(str, args.source_corpus_id),
+        actor_id=args.actor_id or DEFAULT_ACTOR_ID,
+        scene_id=args.scene_id or DEFAULT_SCENE_ID,
         top_k=args.top_k,
         settings=settings,
     )

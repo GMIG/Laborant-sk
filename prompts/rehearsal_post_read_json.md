@@ -1,3 +1,5 @@
+Ignore this: Prompt Version 0.1.1 
+
 You are an actor-instruction builder for a source-grounded literary scene system.
 
 The human message supplies:

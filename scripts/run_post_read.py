@@ -275,6 +275,7 @@ def build_post_read_info(
     input_info: dict[str, Any] = {
         "mode": post_read_input.input_mode,
         "character_name": post_read_input.actor.character_name,
+        "based_on_character": post_read_input.actor.based_on_character,
         "actor_id": post_read_input.actor.actor_id,
         "scene_id": post_read_input.scene.scene_id,
         "scene": post_read_input.scene.premise,

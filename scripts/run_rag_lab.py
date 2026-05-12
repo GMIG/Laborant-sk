@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 import sys
 from pathlib import Path
@@ -9,10 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.actor_prompt import generate_actor_response
+from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.config import load_settings
 from storylab.rag_lab.corpus_service import CorpusService
-from storylab.rag_lab.models import ActorPromptInput
+from storylab.rag_lab.models import ActorConfig, ActorRehearsalInstruction, SourceReference
 from storylab.rag_lab.run_logger import save_experiment_log
 
 
@@ -57,14 +58,26 @@ def main() -> None:
     )
     fragments = corpus_service.retrieve(args.corpus_id, query=query_used, top_k=args.top_k)
 
-    actor_input = ActorPromptInput(
-        actor_name=args.actor_name,
-        scene_setup=args.scene_setup,
-        director_instruction=args.director_instruction,
-        recent_dialogue=args.recent_dialogue,
-        source_fragments=fragments,
+    actor = ActorConfig(
+        actor_id="actor-experiment",
+        character_name=args.actor_name,
+        based_on_character=args.actor_name,
+        source_corpus_id=args.corpus_id,
     )
-    actor_output, actor_prompt = generate_actor_response(actor_input, settings=settings)
+    instruction = ActorRehearsalInstruction(
+        instruction_id="instruction-experiment",
+        instruction=args.director_instruction,
+        supporting_sources=[
+            SourceReference(
+                actor_id=actor.actor_id,
+                corpus_id=fragment.corpus_id,
+                chunk_id=fragment.chunk_id,
+            )
+            for fragment in fragments
+        ],
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    actor_turn = ActorService(settings=settings).generate_turn(actor, instruction)
 
     log_path = save_experiment_log(
         {
@@ -86,9 +99,10 @@ def main() -> None:
                 }
                 for fragment in fragments
             ],
-            "actor_prompt_input": actor_input,
-            "actor_prompt": actor_prompt,
-            "actor_output": actor_output,
+            "actor": actor,
+            "actor_rehearsal_instruction": instruction,
+            "actor_turn": actor_turn,
+            "actor_output": actor_turn.raw_reply,
             "model_names": {
                 "chat_model": settings.chat_model,
                 "embedding_model": settings.active_embedding_model,
@@ -105,7 +119,7 @@ def main() -> None:
             {
                 "log_path": str(log_path),
                 "query_used": query_used,
-                "actor_output": actor_output,
+                "actor_output": actor_turn.raw_reply,
             },
             indent=2,
         )
