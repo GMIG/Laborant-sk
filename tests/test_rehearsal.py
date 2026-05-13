@@ -17,7 +17,6 @@ from storylab.rag_lab.models import (
     RehearsalRun,
     RetrievedChunk,
     Scene,
-    SessionState,
     SourceReference,
 )
 from storylab.rag_lab.rehearsal import RehearsalService
@@ -493,26 +492,23 @@ def test_run_read_rehearsal_retrieves_only_the_passed_actor(
         post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
         runs_dir=tmp_path / "runs",
     )
-    session = SessionState(
-        session_id="session-1",
-        scene=_scene(),
-        actors=[
-            ActorConfig(
-                actor_id="actor-anna",
-                character_name="Anna",
-                based_on_character="Anna",
-                source_corpus_id="corpus-a",
-            ),
-            ActorConfig(
-                actor_id="actor-vronsky",
-                character_name="Vronsky",
-                based_on_character="Vronsky",
-                source_corpus_id="corpus-b",
-            ),
-        ],
-    )
+    scene = _scene()
+    actors = [
+        ActorConfig(
+            actor_id="actor-anna",
+            character_name="Anna",
+            based_on_character="Anna",
+            source_corpus_id="corpus-a",
+        ),
+        ActorConfig(
+            actor_id="actor-vronsky",
+            character_name="Vronsky",
+            based_on_character="Vronsky",
+            source_corpus_id="corpus-b",
+        ),
+    ]
 
-    instruction = service.run_read_rehearsal(session.actors[0], session)
+    instruction = service.run_read_rehearsal(actors[0], scene)
 
     assert isinstance(instruction, ActorRehearsalInstruction)
     assert len(fake_corpus_service.calls) == 3
@@ -529,7 +525,6 @@ def test_run_read_rehearsal_retrieves_only_the_passed_actor(
             chunk_id="chunk_00001",
         )
     ]
-    assert session.rehearsal_runs == []
     assert not (tmp_path / "runs").exists()
 
 
@@ -686,27 +681,24 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
         post_read_prompt_path=_write_prompt(tmp_path / "post_read.md"),
         runs_dir=tmp_path / "runs",
     )
-    session = SessionState(
-        session_id="session-1",
-        scene=_scene(),
-        actors=[
-            ActorConfig(
-                actor_id="actor-anna",
-                character_name="Anna",
-                based_on_character="Anna",
-                source_corpus_id="corpus-a",
-            ),
-            ActorConfig(
-                actor_id="actor-vronsky",
-                character_name="Vronsky",
-                based_on_character="Vronsky",
-                source_corpus_id="corpus-b",
-            ),
-        ],
-    )
+    scene = _scene()
+    actors = [
+        ActorConfig(
+            actor_id="actor-anna",
+            character_name="Anna",
+            based_on_character="Anna",
+            source_corpus_id="corpus-a",
+        ),
+        ActorConfig(
+            actor_id="actor-vronsky",
+            character_name="Vronsky",
+            based_on_character="Vronsky",
+            source_corpus_id="corpus-b",
+        ),
+    ]
 
-    anna_instruction = service.run_read_rehearsal(session.actors[0], session)
-    vronsky_instruction = service.run_read_rehearsal(session.actors[1], session)
+    anna_instruction = service.run_read_rehearsal(actors[0], scene)
+    vronsky_instruction = service.run_read_rehearsal(actors[1], scene)
 
     assert [call["corpus_id"] for call in fake_corpus_service.calls] == [
         "corpus-a",

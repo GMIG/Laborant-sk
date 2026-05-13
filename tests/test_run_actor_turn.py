@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from scripts.run_actor_turn import (
+    ActorTurnArgs,
     ActorTurnExperiment,
     build_actor_turn_info,
     build_actor_turn_experiment,
@@ -14,6 +15,7 @@ from scripts.run_actor_turn import (
     default_actor_turn_runs_dir,
     load_actor_turn_input_from_instruction_log,
     load_actor_turn_input_from_rehearsal_instruction_log,
+    parse_args,
 )
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
@@ -51,16 +53,47 @@ def _write_prompt(tmp_path: Path) -> None:
 def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
     class FakeResponse:
         content = "ACTION: folds the letter\nLINE: I will answer later."
+        tool_calls = [
+            {
+                "name": "propose_conversation_item",
+                "args": {"proposed_conversation_item": "the sealed letter"},
+            }
+        ]
 
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             self.model = str(kwargs["model"])
+
+        def bind_tools(self, tools: object) -> object:
+            return self
 
         def invoke(self, messages: object) -> FakeResponse:
             captured.setdefault(self.model, []).append(messages)
             return FakeResponse()
 
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+
+
+def test_parse_args_returns_typed_actor_turn_args_for_conversation_item():
+    args = parse_args(
+        [
+            "--actor-instructions",
+            "Stay contained.",
+            "--character-name",
+            "Actor Anna",
+            "--based-on-character",
+            "Anna",
+            "--source-corpus-id",
+            "corpus-a",
+            "--proposed-conversation-item",
+            "the old photograph",
+        ]
+    )
+
+    assert isinstance(args, ActorTurnArgs)
+    assert args.actor_instructions == "Stay contained."
+    assert args.instruction_log is None
+    assert args.proposed_conversation_item == "the old photograph"
 
 
 def test_actor_turn_experiment_supports_inline_inputs(tmp_path, monkeypatch):
@@ -73,6 +106,7 @@ def test_actor_turn_experiment_supports_inline_inputs(tmp_path, monkeypatch):
         source_corpus_id="corpus-a",
         actor_instructions="Use restraint as pressure.",
         actor_id="actor-anna",
+        proposed_conversation_item="the old photograph",
         supporting_sources_json=json.dumps(
             [
                 {
@@ -101,14 +135,20 @@ def test_actor_turn_experiment_supports_inline_inputs(tmp_path, monkeypatch):
             "raw_reply": "ACTION: folds the letter\nLINE: I will answer later.",
             "action": "folds the letter",
             "line": "I will answer later.",
+            "proposed_conversation_item": "the sealed letter",
         },
     }
     assert detailed_output["actor_turn_info"]["input"]["mode"] == "inline"
     assert detailed_output["actor_turn_info"]["input"]["scene_state"] == ""
     assert detailed_output["actor_turn_info"]["input"]["recent_dialogue"] == ""
+    assert detailed_output["actor_turn_info"]["input"][
+        "proposed_conversation_item"
+    ] == "the old photograph"
     assert messages[0].content == "ACTOR SYSTEM PROMPT"
     assert "character_name: Actor Anna" in messages[1].content
     assert "Use restraint as pressure." in messages[1].content
+    assert "proposed_conversation_item:" in messages[1].content
+    assert "the old photograph" in messages[1].content
 
 
 def test_actor_turn_loads_rehearsal_instruction_log(tmp_path):
@@ -221,6 +261,7 @@ def test_actor_turn_log_payload_keeps_turn_nested():
                 raw_reply="ACTION: [none]\nLINE: [silence]",
                 action="[none]",
                 line="[silence]",
+                proposed_conversation_item="the old photograph",
             ),
         )
     )
@@ -228,6 +269,7 @@ def test_actor_turn_log_payload_keeps_turn_nested():
     assert payload["run_type"] == "actor_turn"
     assert "raw_reply" not in payload
     assert payload["actor_turn_info"]["input"]["mode"] == "inline"
+    assert payload["actor_turn"].proposed_conversation_item == "the old photograph"
 
 
 def test_actor_turn_cli_model_and_temperature_become_llm_override(tmp_path):
@@ -252,6 +294,7 @@ def test_actor_turn_cli_model_and_temperature_become_llm_override(tmp_path):
         actor_id="actor",
         model_name="override-model",
         temperature=0.9,
+        proposed_conversation_item="the ledger",
     )
 
     assert actor_turn_input.actor.llm_settings == LLMSettings(
@@ -271,3 +314,4 @@ def test_actor_turn_cli_model_and_temperature_become_llm_override(tmp_path):
 
     assert info["llm"]["model"] == "override-model"
     assert info["llm"]["temperature"] == 0.9
+    assert info["input"]["proposed_conversation_item"] == "the ledger"

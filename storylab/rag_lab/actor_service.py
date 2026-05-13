@@ -3,7 +3,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from langchain_core.messages import ToolMessage
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.tools import tool
 from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
@@ -25,8 +27,16 @@ def _actor_human_input() -> str:
         "scene_state:\n"
         "{scene_state}\n\n"
         "recent_dialogue:\n"
-        "{recent_dialogue}"
+        "{recent_dialogue}\n\n"
+        "proposed_conversation_item:\n"
+        "{proposed_conversation_item}"
     )
+
+
+@tool
+def propose_conversation_item(proposed_conversation_item: str) -> str:
+    """Propose one dramatic conversation item for later turns in this take."""
+    return proposed_conversation_item
 
 
 def _format_scene_state(scene: Scene | None) -> str:
@@ -120,6 +130,7 @@ class ActorService:
         scene: Scene | None = None,
         recent_dialogue: list[RecentDialogueEntry] | None = None,
         llm_settings: LLMSettings | None = None,
+        proposed_conversation_item: str = "",
     ) -> ActorTurn:
         settings = self.resolve_turn_llm_settings(actor, llm_settings)
         model = settings.model
@@ -141,6 +152,7 @@ class ActorService:
             actor_instructions=instruction.instruction,
             scene_state=_format_scene_state(scene),
             recent_dialogue=_format_recent_dialogue(recent_dialogue),
+            proposed_conversation_item=proposed_conversation_item,
         )
 
         from langchain_openai import ChatOpenAI
@@ -156,12 +168,44 @@ class ActorService:
             chat_kwargs["reasoning"] = settings.reasoning
 
         chat = ChatOpenAI(**chat_kwargs)
-        response = chat.invoke(messages)
+        chat_with_tools = chat.bind_tools([propose_conversation_item])
+        response = chat_with_tools.invoke(messages)
         raw_reply = str(response.content).strip()
-        return self._parse_actor_turn(raw_reply)
+        proposed_conversation_item = ""
+        tool_messages: list[ToolMessage] = []
+        for tool_call in getattr(response, "tool_calls", []):
+            if tool_call["name"] != "propose_conversation_item":
+                continue
+            proposed = propose_conversation_item.invoke(tool_call["args"])
+            if isinstance(proposed, str) and proposed.strip():
+                proposed_conversation_item = proposed.strip()
+                tool_messages.append(
+                    ToolMessage(
+                        content=proposed_conversation_item,
+                        name=tool_call["name"],
+                        tool_call_id=str(tool_call.get("id") or tool_call["name"]),
+                    )
+                )
+            break
+
+        has_actor_turn = re.search(
+            r"^\s*ACTION:\s*.+?\s*$", raw_reply, re.MULTILINE
+        ) and re.search(r"^\s*LINE:\s*.+?\s*$", raw_reply, re.MULTILINE)
+        if tool_messages and not has_actor_turn:
+            response = chat_with_tools.invoke([*messages, response, *tool_messages])
+            raw_reply = str(response.content).strip()
+
+        return self._parse_actor_turn(
+            raw_reply,
+            proposed_conversation_item=proposed_conversation_item,
+        )
 
     @staticmethod
-    def _parse_actor_turn(raw_reply: str) -> ActorTurn:
+    def _parse_actor_turn(
+        raw_reply: str,
+        *,
+        proposed_conversation_item: str = "",
+    ) -> ActorTurn:
         action_match = re.search(r"^\s*ACTION:\s*(.+?)\s*$", raw_reply, re.MULTILINE)
         line_match = re.search(r"^\s*LINE:\s*(.+?)\s*$", raw_reply, re.MULTILINE)
         if not action_match or not line_match:
@@ -172,4 +216,9 @@ class ActorService:
         if not action or not line:
             raise ValueError("actor turn ACTION and LINE must be non-empty")
 
-        return ActorTurn(raw_reply=raw_reply, action=action, line=line)
+        return ActorTurn(
+            raw_reply=raw_reply,
+            action=action,
+            line=line,
+            proposed_conversation_item=proposed_conversation_item,
+        )

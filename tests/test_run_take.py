@@ -96,22 +96,48 @@ def _post_read_log(
 
 def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
     replies = [
-        "ACTION: touches the trunk\nLINE: We cannot throw that away.",
-        "ACTION: checks his watch\nLINE: We have until evening.",
-        "ACTION: [none]\nLINE: Then give me one minute.",
+        (
+            "ACTION: touches the trunk\nLINE: We cannot throw that away.",
+            "the locked trunk",
+        ),
+        (
+            "ACTION: checks his watch\nLINE: We have until evening.",
+            "the pocket watch",
+        ),
+        ("ACTION: [none]\nLINE: Then give me one minute.", ""),
     ]
 
     class FakeResponse:
-        def __init__(self, content: str) -> None:
+        def __init__(self, content: str, proposed_conversation_item: str) -> None:
             self.content = content
+            self.tool_calls = (
+                [
+                    {
+                        "name": "propose_conversation_item",
+                        "args": {
+                            "proposed_conversation_item": (
+                                proposed_conversation_item
+                            )
+                        },
+                    }
+                ]
+                if proposed_conversation_item
+                else []
+            )
 
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             self.model = str(kwargs["model"])
 
+        def bind_tools(self, tools: object) -> object:
+            return self
+
         def invoke(self, messages: object) -> FakeResponse:
             captured.setdefault(self.model, []).append(messages)
-            return FakeResponse(replies[len(captured[self.model]) - 1])
+            content, proposed_conversation_item = replies[
+                len(captured[self.model]) - 1
+            ]
+            return FakeResponse(content, proposed_conversation_item)
 
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
 
@@ -214,10 +240,28 @@ def test_take_experiment_runs_take_from_post_read_logs(tmp_path, monkeypatch):
     assert output["take_result"]["recent_dialogue"][2]["turn"]["line"] == (
         "Then give me one minute."
     )
+    assert [
+        entry["proposed_conversation_item"]
+        for entry in output["take_result"]["recent_dialogue"]
+    ] == [
+        "the locked trunk",
+        "the pocket watch",
+        "",
+    ]
+    assert [
+        turn["proposed_conversation_item"]
+        for turn in output["take_result"]["turns"]
+    ] == [
+        "the locked trunk",
+        "the pocket watch",
+        "",
+    ]
     assert "1. Fekla" in messages[1].content
     assert "premise: A fresh scene supplied to the take runner." in (
         messages[1].content
     )
+    assert "proposed_conversation_item:" in messages[1].content
+    assert "the pocket watch" in messages[1].content
     assert "LINE: We cannot throw that away." in messages[1].content
     assert "2. Papa Molo" in messages[1].content
     assert "ACTION: checks his watch" in messages[1].content

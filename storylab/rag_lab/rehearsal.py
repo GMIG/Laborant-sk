@@ -20,7 +20,6 @@ from storylab.rag_lab.models import (
     RehearsalQueryItem,
     RetrievedChunk,
     Scene,
-    SessionState,
     SourceReference,
 )
 
@@ -226,13 +225,13 @@ class RehearsalService:
         )
 
     def run_read_rehearsal(
-        self, actor: ActorConfig, session_state: SessionState
+        self, actor: ActorConfig, scene: Scene
     ) -> ActorRehearsalInstruction:
-        query_plan = self.generate_pre_read_query(actor, session_state.scene)
+        query_plan = self.generate_pre_read_query(actor, scene)
         fragments = self.retrieve_rehearsal_fragments(actor, query_plan)
         return self.generate_post_read_instruction(
             actor=actor,
-            scene=session_state.scene,
+            scene=scene,
             fragments=fragments,
         )
 

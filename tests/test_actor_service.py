@@ -72,6 +72,10 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
+        def bind_tools(self, tools: object) -> object:
+            captured["tools"] = tools
+            return self
+
         def invoke(self, messages: object) -> object:
             captured["messages"] = messages
 
@@ -99,7 +103,139 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
     assert "Use restraint as pressure, not exposition." in messages[1].content
     assert "scene_state:" in messages[1].content
     assert "recent_dialogue:" in messages[1].content
+    assert "proposed_conversation_item:" in messages[1].content
+    assert "propose_conversation_item" in str(captured["tools"])
     assert captured["kwargs"]["model"] == "actor-model"
+
+
+def test_actor_service_sends_proposed_conversation_item_and_binds_tool(
+    tmp_path, monkeypatch
+):
+    captured: dict[str, Any] = {}
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def bind_tools(self, tools: object) -> object:
+            captured["tools"] = tools
+            return self
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = "ACTION: [none]\nLINE: Say it."
+                tool_calls: list[dict[str, Any]] = []
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    service = ActorService(
+        settings=_settings(tmp_path),
+        prompt_path=_prompt_path(tmp_path),
+    )
+
+    turn = service.generate_turn(
+        _actor(),
+        _instruction(),
+        proposed_conversation_item="the old photograph",
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert "proposed_conversation_item:" in messages[1].content
+    assert "the old photograph" in messages[1].content
+    assert "propose_conversation_item" in str(captured["tools"])
+    assert turn.proposed_conversation_item == ""
+
+
+def test_actor_service_extracts_proposed_conversation_item_tool_call(
+    tmp_path, monkeypatch
+):
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def bind_tools(self, tools: object) -> object:
+            return self
+
+        def invoke(self, messages: object) -> object:
+            class Response:
+                content = "ACTION: lifts the photograph\nLINE: Look at this."
+                tool_calls = [
+                    {
+                        "name": "propose_conversation_item",
+                        "args": {
+                            "proposed_conversation_item": "the old photograph"
+                        },
+                    }
+                ]
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    service = ActorService(
+        settings=_settings(tmp_path),
+        prompt_path=_prompt_path(tmp_path),
+    )
+
+    turn = service.generate_turn(_actor(), _instruction())
+
+    assert turn.action == "lifts the photograph"
+    assert turn.line == "Look at this."
+    assert turn.proposed_conversation_item == "the old photograph"
+
+
+def test_actor_service_invokes_tool_then_requests_actor_turn_when_content_empty(
+    tmp_path, monkeypatch
+):
+    captured: dict[str, Any] = {}
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def bind_tools(self, tools: object) -> object:
+            return self
+
+        def invoke(self, messages: object) -> object:
+            captured.setdefault("messages", []).append(messages)
+
+            class ToolCallResponse:
+                content = ""
+                tool_calls = [
+                    {
+                        "name": "propose_conversation_item",
+                        "args": {
+                            "proposed_conversation_item": "the old photograph"
+                        },
+                        "id": "call_1",
+                    }
+                ]
+
+            class ActorTurnResponse:
+                content = "ACTION: lifts the photograph\nLINE: Look at this."
+                tool_calls: list[dict[str, Any]] = []
+
+            if len(captured["messages"]) == 1:
+                return ToolCallResponse()
+            return ActorTurnResponse()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    service = ActorService(
+        settings=_settings(tmp_path),
+        prompt_path=_prompt_path(tmp_path),
+    )
+
+    turn = service.generate_turn(_actor(), _instruction())
+
+    followup_messages = cast(list[Any], captured["messages"][1])
+    assert len(captured["messages"]) == 2
+    assert followup_messages[-1].content == "the old photograph"
+    assert followup_messages[-1].tool_call_id == "call_1"
+    assert turn.action == "lifts the photograph"
+    assert turn.line == "Look at this."
+    assert turn.proposed_conversation_item == "the old photograph"
 
 
 def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings(
@@ -110,6 +246,9 @@ def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
+
+        def bind_tools(self, tools: object) -> object:
+            return self
 
         def invoke(self, messages: object) -> object:
             captured["messages"] = messages
@@ -160,6 +299,9 @@ def test_actor_service_reads_effective_prompt_path_at_invocation_time(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
+        def bind_tools(self, tools: object) -> object:
+            return self
+
         def invoke(self, messages: object) -> object:
             captured["messages"] = messages
 
@@ -186,6 +328,9 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
+        def bind_tools(self, tools: object) -> object:
+            return self
+
         def invoke(self, messages: object) -> object:
             class Response:
                 content = "ACTION: [none]\nLINE: [silence]"
@@ -211,6 +356,9 @@ def test_actor_service_sends_scene_and_recent_dialogue_context(
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
+
+        def bind_tools(self, tools: object) -> object:
+            return self
 
         def invoke(self, messages: object) -> object:
             captured["messages"] = messages
@@ -277,6 +425,9 @@ def test_actor_service_rejects_malformed_actor_output(tmp_path, monkeypatch):
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             pass
+
+        def bind_tools(self, tools: object) -> object:
+            return self
 
         def invoke(self, messages: object) -> object:
             class Response:

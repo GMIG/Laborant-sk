@@ -41,18 +41,11 @@ class RetrievedChunk(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ActorPromptInput(BaseModel):
-    actor_name: str
-    scene_setup: str
-    director_instruction: str
-    source_fragments: list[RetrievedChunk] = Field(default_factory=list)
-    recent_dialogue: str | None = None
-
-
 class ActorTurn(BaseModel):
     raw_reply: str
     action: str
     line: str
+    proposed_conversation_item: str = ""
 
 
 class RecentDialogueEntry(BaseModel):
@@ -60,6 +53,11 @@ class RecentDialogueEntry(BaseModel):
     actor_id: str
     character_name: str
     turn: ActorTurn
+    proposed_conversation_item: str = ""
+
+
+class TakeState(BaseModel):
+    latest_proposed_conversation_item: str = ""
 
 
 class TakeResult(BaseModel):

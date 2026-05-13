@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -27,12 +28,30 @@ from storylab.rag_lab.run_logger import jsonable, save_experiment_log
 DEFAULT_RUNS_SUBDIR = "actor_turn"
 
 
+class ActorTurnArgs(argparse.Namespace):
+    instruction_log: Path | None
+    actor_instructions: str | None
+    character_name: str | None
+    based_on_character: str | None
+    source_corpus_id: str | None
+    actor_id: str | None
+    instruction_id: str | None
+    supporting_sources_json: str | None
+    model_name: str | None
+    temperature: float | None
+    proposed_conversation_item: str
+    show_info: bool
+    save_log: bool
+    log_dir: str | None
+
+
 @dataclass(frozen=True)
 class ActorTurnInput:
     actor: ActorConfig
     instruction: ActorRehearsalInstruction
     input_mode: str
     instruction_log_path: str | None = None
+    proposed_conversation_item: str = ""
 
 
 @dataclass(frozen=True)
@@ -41,7 +60,7 @@ class ActorTurnExperiment:
     actor_turn: ActorTurn
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None) -> ActorTurnArgs:
     parser = argparse.ArgumentParser(description="Generate one actor turn.")
     input_group = parser.add_mutually_exclusive_group(required=True)
     input_group.add_argument(
@@ -73,6 +92,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model-name", default=None)
     parser.add_argument("--temperature", type=float, default=None)
+    parser.add_argument("--proposed-conversation-item", default="")
     parser.add_argument(
         "--show-info",
         action="store_true",
@@ -88,7 +108,7 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional log directory. Defaults to runs/actor_turn.",
     )
-    return parser.parse_args()
+    return cast(ActorTurnArgs, parser.parse_args(argv, namespace=ActorTurnArgs()))
 
 
 def default_actor_turn_runs_dir(settings: Settings) -> Path:
@@ -152,6 +172,7 @@ def load_actor_turn_input_from_instruction_log(
     actor_id: str | None = None,
     model_name: str | None = None,
     temperature: float | None = None,
+    proposed_conversation_item: str = "",
 ) -> ActorTurnInput:
     log_path = Path(path)
     payload = json.loads(log_path.read_text(encoding="utf-8"))
@@ -237,6 +258,7 @@ def load_actor_turn_input_from_instruction_log(
             else "rehearsal_instruction_log"
         ),
         instruction_log_path=str(log_path),
+        proposed_conversation_item=proposed_conversation_item,
     )
 
 
@@ -249,6 +271,7 @@ def load_actor_turn_input_from_rehearsal_instruction_log(
     actor_id: str | None = None,
     model_name: str | None = None,
     temperature: float | None = None,
+    proposed_conversation_item: str = "",
 ) -> ActorTurnInput:
     return load_actor_turn_input_from_instruction_log(
         path,
@@ -258,6 +281,7 @@ def load_actor_turn_input_from_rehearsal_instruction_log(
         actor_id=actor_id,
         model_name=model_name,
         temperature=temperature,
+        proposed_conversation_item=proposed_conversation_item,
     )
 
 
@@ -272,6 +296,7 @@ def build_actor_turn_input_from_cli(
     supporting_sources_json: str | None = None,
     model_name: str | None = None,
     temperature: float | None = None,
+    proposed_conversation_item: str = "",
 ) -> ActorTurnInput:
     return ActorTurnInput(
         actor=ActorConfig(
@@ -293,6 +318,7 @@ def build_actor_turn_input_from_cli(
             created_at=_utc_now(),
         ),
         input_mode="inline",
+        proposed_conversation_item=proposed_conversation_item,
     )
 
 
@@ -312,6 +338,9 @@ def build_actor_turn_info(
             "instruction_id": actor_turn_input.instruction.instruction_id,
             "scene_state": "",
             "recent_dialogue": "",
+            "proposed_conversation_item": (
+                actor_turn_input.proposed_conversation_item
+            ),
         },
         "llm": build_llm_log_info(llm_settings),
         "provider": {
@@ -356,6 +385,7 @@ def build_actor_turn_experiment(
         actor_turn_input.actor,
         actor_turn_input.instruction,
         llm_settings=llm_settings,
+        proposed_conversation_item=actor_turn_input.proposed_conversation_item,
     )
     return ActorTurnExperiment(
         actor_turn_info=build_actor_turn_info(
@@ -380,6 +410,7 @@ def main() -> None:
             actor_id=args.actor_id,
             model_name=args.model_name,
             temperature=args.temperature,
+            proposed_conversation_item=args.proposed_conversation_item,
         )
     else:
         actor_turn_input = build_actor_turn_input_from_cli(
@@ -392,6 +423,7 @@ def main() -> None:
             supporting_sources_json=args.supporting_sources_json,
             model_name=args.model_name,
             temperature=args.temperature,
+            proposed_conversation_item=args.proposed_conversation_item,
         )
 
     experiment = build_actor_turn_experiment(

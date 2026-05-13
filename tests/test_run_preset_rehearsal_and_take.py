@@ -111,18 +111,45 @@ def _write_preset(tmp_path: Path, payload: dict[str, Any] | None = None) -> Path
 
 def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
     actor_replies = [
-        "ACTION: touches the trunk\nLINE: We cannot throw that away.",
-        "ACTION: checks his watch\nLINE: We have until evening.",
-        "ACTION: [none]\nLINE: Then give me one minute.",
+        (
+            "ACTION: touches the trunk\nLINE: We cannot throw that away.",
+            "the locked trunk",
+        ),
+        (
+            "ACTION: checks his watch\nLINE: We have until evening.",
+            "the pocket watch",
+        ),
+        ("ACTION: [none]\nLINE: Then give me one minute.", ""),
     ]
 
     class FakeResponse:
-        def __init__(self, content: str) -> None:
+        def __init__(
+            self,
+            content: str,
+            proposed_conversation_item: str = "",
+        ) -> None:
             self.content = content
+            self.tool_calls = (
+                [
+                    {
+                        "name": "propose_conversation_item",
+                        "args": {
+                            "proposed_conversation_item": (
+                                proposed_conversation_item
+                            )
+                        },
+                    }
+                ]
+                if proposed_conversation_item
+                else []
+            )
 
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
             self.model = str(kwargs["model"])
+
+        def bind_tools(self, tools: object) -> object:
+            return self
 
         def invoke(self, messages: object) -> FakeResponse:
             captured.setdefault(self.model, []).append(messages)
@@ -174,7 +201,10 @@ def _install_chat(monkeypatch, captured: dict[str, list[Any]]) -> None:
                     "5. Do not play\n"
                     "Do not quote the source."
                 )
-            return FakeResponse(actor_replies[len(captured[self.model]) - 1])
+            content, proposed_conversation_item = actor_replies[
+                len(captured[self.model]) - 1
+            ]
+            return FakeResponse(content, proposed_conversation_item)
 
     monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
 
@@ -284,6 +314,22 @@ def test_preset_experiment_runs_rehearsal_for_each_actor_then_take(
         output["take_result"]["recent_dialogue"][2]["turn"]["line"]
         == "Then give me one minute."
     )
+    assert [
+        entry["proposed_conversation_item"]
+        for entry in output["take_result"]["recent_dialogue"]
+    ] == [
+        "the locked trunk",
+        "the pocket watch",
+        "",
+    ]
+    assert [
+        turn["proposed_conversation_item"]
+        for turn in output["take_result"]["turns"]
+    ] == [
+        "the locked trunk",
+        "the pocket watch",
+        "",
+    ]
     assert full_payload["actor_results"][0]["actor"]["actor_id"] == "olenka"
     assert full_payload["actor_results"][0]["pre_read"]["run_type"] == (
         "rehearsal_pre_read_query"
