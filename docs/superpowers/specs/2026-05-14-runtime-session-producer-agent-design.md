@@ -22,6 +22,8 @@ evaluation, or accepted-dialogue memory.
 - Add a deterministic `SessionService` that owns session operations.
 - Add a separate `ProducerAgent` LangChain agent that routes user requests to
   three tools only: `start_rehearsal`, `run_take`, and `save_take_results`.
+- Support a future Perspective UI chat surface that sends user control messages
+  to ProducerAgent and receives structured results for display.
 - Keep rehearsal save/load functions available on `SessionService` for CLI,
   setup, and future UI use, without exposing them to ProducerAgent.
 - Pass per-take director instruction explicitly into take generation.
@@ -220,6 +222,8 @@ Add `storylab/rag_lab/producer_agent.py`.
 
 ProducerAgent is a LangChain tool-calling agent over an active runtime session.
 It should not own session logic directly.
+Use LangChain's tool-calling agent pattern with `create_tool_calling_agent` and
+`AgentExecutor`; do not implement a custom agent loop for the first version.
 
 ```python
 class ProducerAgent:
@@ -234,6 +238,16 @@ class ProducerAgent:
 
     def invoke(self, user_input: str) -> ProducerAgentResult:
         ...
+```
+
+The active `CoreSession` is provided by the caller. ProducerAgent does not
+create, discover, or persist sessions. A CLI, script, or Perspective UI prepares
+the runtime session and passes it into ProducerAgent.
+
+```python
+session_service = SessionService()
+session = session_service.create_from_json_file("preset/sample_runtime_session.json")
+producer_agent = ProducerAgent(session=session, session_service=session_service)
 ```
 
 ProducerAgent exposes only three tools:
@@ -263,6 +277,75 @@ It calls `SessionService.run_take()` and returns a short summary.
 Tool functions should update the held runtime `CoreSession` and return concise
 control-plane messages. They should not return actor dialogue or retrieved source
 fragments.
+
+### LangChain Construction
+
+ProducerAgent should build a normal LangChain tool-calling agent executor:
+
+```python
+prompt = ChatPromptTemplate.from_messages(
+    [
+        ("system", system_prompt),
+        MessagesPlaceholder("chat_history"),
+        ("human", "{input}"),
+        MessagesPlaceholder("agent_scratchpad"),
+    ]
+)
+
+agent = create_tool_calling_agent(
+    llm=chat_model,
+    tools=tools,
+    prompt=prompt,
+)
+
+agent_executor = AgentExecutor(
+    agent=agent,
+    tools=tools,
+    return_intermediate_steps=True,
+    max_iterations=2,
+)
+```
+
+`max_iterations=2` gives the agent one tool call and one final response. After
+execution, ProducerAgent should inspect intermediate steps and reject or report
+an error if more than one tool was called.
+
+## Perspective UI Chat Boundary
+
+Perspective UI is a caller of ProducerAgent, not a replacement for it. The UI
+owns the active runtime objects and passes user chat text to the agent:
+
+```text
+Perspective UI
+  -> active CoreSession
+  -> ProducerAgent.invoke(user_message)
+  -> ProducerAgentResult
+  -> render assistant message and session status
+```
+
+Add a small result model for UI and tests:
+
+```python
+class ProducerAgentResult(BaseModel):
+    message: str
+    session: CoreSession
+    tool_name: str | None = None
+    tool_error: str | None = None
+```
+
+The UI should use `ProducerAgentResult.session` as the updated runtime session
+after each chat turn. It can render saved paths, status, and high-level take
+metadata from the session, but it should not receive actor dialogue through
+ProducerAgent chat history.
+
+ProducerAgent should expose a simple synchronous chat method first:
+
+```python
+def invoke(self, user_input: str) -> ProducerAgentResult: ...
+```
+
+Streaming can be added later for Perspective UI, but it is out of scope for the
+first implementation.
 
 ## ProducerAgent Memory
 
