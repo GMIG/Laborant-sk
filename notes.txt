@@ -50,3 +50,29 @@ LINE: one spoken line, or [silence].
 - implement the tool calling from generate_turn chat.invoke. It should be able to call "change conversation_item"  with a new  conversation_item
  - the new conversation_item should be sent to at take_actor_prompt as scene_state (already implemented, check that)
 - conversation_item should be saved while running run_'s to 
+
+
+
+
+
+
+Let's plan the next feature. DirectorService. It receives:
+- SessionState
+- number of turns in Take 
+for each actor:
+- ActorConfig
+- optional ActorInstruction 
+
+it runs an LLM agent that does the following:
+1 if ActorInstruction are given runs a take. 
+2 if not, runs rehearsal, then a take.
+3 Using a take_premise_prompt generates director_instruction for the take
+4 runs a take and gets it's results
+5 Using an evaluate_take, invokes one of the following tools:
+    - if the take grades 7-10, go to 4, modifying director_instruction for each actor
+    - if not .  
+
+
+[$brainstorming](C:\\Users\\Ivan\\.codex\\skills\\brainstorming\\SKILL.md) I am adding a feature. lets brainstorm this, vaguely base on uml
+
+Create a ProducerAgent langchain agent. It has a user input and dialog memory. It is intended for executing 3 tools: run take with take director instruction ( for example more emotion) and n turns,     restart rehearsal with new scene description and save take results. 

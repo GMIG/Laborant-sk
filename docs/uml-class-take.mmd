@@ -1,6 +1,6 @@
 classDiagram
     class TakeManager {
-        +prepare_take(session_state) Take
+        +prepare_take(session_id) Take
         +run_take(take_id) Take
         +complete_take(take_id) void
         +restart_take(take_id) Take
@@ -15,7 +15,7 @@ classDiagram
     }
 
     class DirectorService {
-        +plan_take(session_state, prompt_snapshots) DirectorInstruction
+        +plan_take(session_id, prompt_snapshots) DirectorInstruction
         +evaluate_take(take_state, prompt_snapshots) DirectorEvaluation
     }
 

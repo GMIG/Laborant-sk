@@ -1,7 +1,7 @@
 classDiagram
     class SessionService {
-        +create_draft_session(request) SessionState
-        +load_session(session_id) SessionState
+        +create_draft_session(request) SessionRecord
+        +load_session_record(session_id) SessionRecord
         +save_session(state) void
         +run_read_rehearsal(session_id, actor_id) ActorRehearsalInstruction
         +list_sessions(filters) List~SessionSummary~
@@ -10,7 +10,7 @@ classDiagram
     }
 
     class RehearsalService {
-        +run_read_rehearsal(actor, session_state) ActorRehearsalInstruction
+        +run_read_rehearsal(actor, scene) ActorRehearsalInstruction
         +generate_pre_read_query(actor, scene) RehearsalQuery
         +generate_post_read_instruction(actor, scene, fragments) ActorRehearsalInstruction
     }
@@ -39,18 +39,6 @@ classDiagram
         +status
         +created_at
         +updated_at
-    }
-
-    class SessionState {
-        +session_id
-        +status
-        +scene
-        +actors
-        +director
-        +rehearsal_runs
-        +actor_session_memory
-        +current_prompt_templates
-        +latest_accepted_take_id
     }
 
     class SessionSummary {
@@ -149,7 +137,7 @@ classDiagram
     }
 
     SessionService --> SessionStore
-    SessionService --> SessionState
+    SessionService --> SessionRecord
     SessionService --> RehearsalService
 
     RehearsalService --> RehearsalQuery
@@ -164,14 +152,6 @@ classDiagram
     SessionStore --> RehearsalRun
     SessionStore --> ActorRehearsalInstruction
     SessionStore --> ActorSessionMemory
-
-    SessionState --> Scene
-    SessionState --> ActorConfig
-    SessionState --> DirectorConfig
-    SessionState --> PromptTemplate
-    SessionState --> RehearsalRun
-    SessionState --> ActorSessionMemory
-    SessionState --> TakeSummary
 
     ActorConfig --> PromptTemplate
     DirectorConfig --> PromptTemplate

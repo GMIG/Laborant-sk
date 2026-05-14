@@ -135,14 +135,3 @@ class RehearsalRun(BaseModel):
     created_at: str
     completed_at: str | None = None
 
-
-class SessionState(BaseModel):
-    session_id: str
-    status: str = "draft"
-    scene: Scene
-    actors: list[ActorConfig]
-    director: DirectorConfig | None = None
-    rehearsal_runs: list[RehearsalRun] = Field(default_factory=list)
-    actor_session_memory: list[dict[str, Any]] = Field(default_factory=list)
-    current_prompt_templates: list[dict[str, Any]] = Field(default_factory=list)
-    latest_accepted_take_id: str | None = None
