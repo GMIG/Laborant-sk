@@ -31,6 +31,13 @@
       "max_tokens": 800,
       "prompt_path": "prompts/take_actor_prompt.md",
       "reasoning": null
+    },
+    "producer_agent": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0,
+      "max_tokens": 800,
+      "prompt_path": "prompts/producer_agent_prompt.md",
+      "reasoning": null
     }
   },
   "rehearsal": {

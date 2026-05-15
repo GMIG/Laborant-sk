@@ -56,13 +56,12 @@ class ActorCall:
     scene: Scene | None
     recent_dialogue: list[RecentDialogueEntry]
     llm_settings: LLMSettings | None
-    proposed_conversation_item: str
+    director_instruction: str
 
 
 class FakeActorService:
     def __init__(self) -> None:
         self.calls: list[ActorCall] = []
-        self.proposed_items: dict[int, str] = {}
 
     def generate_turn(
         self,
@@ -71,7 +70,7 @@ class FakeActorService:
         scene: Scene | None = None,
         recent_dialogue: list[RecentDialogueEntry] | None = None,
         llm_settings: LLMSettings | None = None,
-        proposed_conversation_item: str = "",
+        director_instruction: str = "",
     ) -> ActorTurn:
         self.calls.append(
             ActorCall(
@@ -80,7 +79,7 @@ class FakeActorService:
                 scene=scene,
                 recent_dialogue=list(recent_dialogue or []),
                 llm_settings=llm_settings,
-                proposed_conversation_item=proposed_conversation_item,
+                director_instruction=director_instruction,
             )
         )
         turn_number = len(self.calls)
@@ -88,16 +87,11 @@ class FakeActorService:
             raw_reply=f"ACTION: action {turn_number}\nLINE: line {turn_number}",
             action=f"action {turn_number}",
             line=f"line {turn_number}",
-            proposed_conversation_item=self.proposed_items.get(turn_number, ""),
         )
 
 
 def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
     actor_service = FakeActorService()
-    actor_service.proposed_items = {
-        1: "the old photograph",
-        2: "the dinner insult",
-    }
     manager = TakeManager(actor_service=cast(ActorService, actor_service))
     actors = [
         _actor("actor-anna", "Actor Anna"),
@@ -114,6 +108,7 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
         instructions=instructions,
         scene=scene,
         max_turns=3,
+        director_instruction="tighten the room pressure",
     )
 
     assert [call.actor.actor_id for call in actor_service.calls] == [
@@ -127,12 +122,10 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
         "actor-anna-instruction",
     ]
     assert all(call.scene == scene for call in actor_service.calls)
-    assert [
-        call.proposed_conversation_item for call in actor_service.calls
-    ] == [
-        "",
-        "the old photograph",
-        "the dinner insult",
+    assert [call.director_instruction for call in actor_service.calls] == [
+        "tighten the room pressure",
+        "tighten the room pressure",
+        "tighten the room pressure",
     ]
     assert actor_service.calls[0].recent_dialogue == []
     assert [
@@ -152,7 +145,6 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
 
     assert result.scene_id == "scene-1"
     assert result.max_turns == 3
-    assert [turn.line for turn in result.turns] == ["line 1", "line 2", "line 3"]
     assert [entry.dialogue_number for entry in result.recent_dialogue] == [
         1,
         2,
@@ -172,13 +164,6 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
         "line 1",
         "line 2",
         "line 3",
-    ]
-    assert [
-        entry.proposed_conversation_item for entry in result.recent_dialogue
-    ] == [
-        "the old photograph",
-        "the dinner insult",
-        "",
     ]
 
 

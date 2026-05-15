@@ -45,7 +45,6 @@ class ActorTurn(BaseModel):
     raw_reply: str
     action: str
     line: str
-    proposed_conversation_item: str = ""
 
 
 class RecentDialogueEntry(BaseModel):
@@ -53,17 +52,11 @@ class RecentDialogueEntry(BaseModel):
     actor_id: str
     character_name: str
     turn: ActorTurn
-    proposed_conversation_item: str = ""
-
-
-class TakeState(BaseModel):
-    latest_proposed_conversation_item: str = ""
 
 
 class TakeResult(BaseModel):
     scene_id: str
     max_turns: int
-    turns: list[ActorTurn] = Field(default_factory=list)
     recent_dialogue: list[RecentDialogueEntry] = Field(default_factory=list)
 
 
@@ -125,13 +118,34 @@ class ActorRehearsalInstruction(BaseModel):
     raw_response: str | None = None
 
 
-class RehearsalRun(BaseModel):
-    rehearsal_run_id: str
-    session_id: str
-    status: Literal["completed"]
-    actor_results: list[ActorRehearsalInstruction] = Field(default_factory=list)
-    model_names: dict[str, str | None] = Field(default_factory=dict)
-    log_path: str | None = None
-    created_at: str
-    completed_at: str | None = None
+SessionStatus = Literal["draft", "ready", "take_completed"]
 
+
+class CoreSession(BaseModel):
+    session_id: str
+    status: SessionStatus = "draft"
+
+    scene: Scene
+    actors: list[ActorConfig]
+    director: DirectorConfig | None = None
+
+    default_max_turns: int | None = None
+    rehearsal_top_k: int | None = None
+
+    rehearsal_instructions: list[ActorRehearsalInstruction] = Field(
+        default_factory=list
+    )
+    rehearsal_save_paths: list[str] = Field(default_factory=list)
+
+    latest_director_instruction: str = ""
+    latest_take_result: TakeResult | None = None
+
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
+class ProducerAgentResult(BaseModel):
+    message: str
+    session: CoreSession
+    tool_name: str | None = None
+    tool_error: str | None = None

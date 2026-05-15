@@ -76,3 +76,30 @@ it runs an LLM agent that does the following:
 [$brainstorming](C:\\Users\\Ivan\\.codex\\skills\\brainstorming\\SKILL.md) I am adding a feature. lets brainstorm this, vaguely base on uml
 
 Create a ProducerAgent langchain agent. It has a user input and dialog memory. It is intended for executing 3 tools: run take with take director instruction ( for example more emotion) and n turns,     restart rehearsal with new scene description and save take results. 
+
+
+
+
+[$brainstorming](C:\\Users\\Ivan\\.codex\\skills\\disabled\\brainstorming\\SKILL.md) all run_ procedures are stale. I want to remove them, their tests and create a new universal runner for RehearsalService generate_pre_read_query, retrieve_rehearsal_fragments,
+generate_post_read_instruction, ActorService generate_turn and TakeManager run_take.
+
+all objects on input (like 
+
+I am ok with loosing backward compatibility 
+
+
+the runner should receive the minimum data 
+
+
+
+
+[$brainstorming](C:\\Users\\Ivan\\.codex\\skills\\disabled\\brainstorming\\SKILL.md) all run_ procedures are stale. I want to remove them, their tests and create a new universal runner for RehearsalService generate_pre_read_query, retrieve_rehearsal_fragments,
+generate_post_read_instruction. ActorService generate_turn and TakeManager run_take. 
+
+all objects on input have to be json file or command line references to required object jsons.
+ (like generate_post_read_instruction should accept an ActorConfig, Scene, LLMSettings and a list 
+of RetrievedChunks)
+
+on the output a new json file has to be created with result object. naming convention: datetime_id_
+
+I am ok with loosing backward compatibility 

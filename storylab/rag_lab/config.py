@@ -110,6 +110,13 @@ class Settings(BaseModel):
             prompt_path=Path("prompts") / "take_actor_prompt.md",
         )
     )
+    producer_agent: LLMSettings = Field(
+        default_factory=lambda: LLMSettings(
+            temperature=0,
+            max_tokens=800,
+            prompt_path=Path("prompts") / "producer_agent_prompt.md",
+        )
+    )
     rehearsal_pre_read_query_count: int = Field(default=3, ge=1, le=12)
     rehearsal_retrieval_top_k: int = Field(default=3, ge=1)
 
@@ -178,6 +185,9 @@ class Settings(BaseModel):
             self.project_root, self.rehearsal_post_read
         )
         self.actor_turn = _resolve_llm_paths(self.project_root, self.actor_turn)
+        self.producer_agent = _resolve_llm_paths(
+            self.project_root, self.producer_agent
+        )
 
     @property
     def rag_runs_dir(self) -> Path:
@@ -285,6 +295,9 @@ def load_settings(project_root: Path | None = None) -> Settings:
             llm, "rehearsal_post_read", defaults.rehearsal_post_read
         ),
         actor_turn=_llm_settings(llm, "actor_turn", defaults.actor_turn),
+        producer_agent=_llm_settings(
+            llm, "producer_agent", defaults.producer_agent
+        ),
         rehearsal_pre_read_query_count=(
             rehearsal["pre_read_query_count"]
             if "pre_read_query_count" in rehearsal

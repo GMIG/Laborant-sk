@@ -1,0 +1,178 @@
+classDiagram
+    class BaseModel {
+        <<Pydantic>>
+    }
+
+    class SessionStatus {
+        <<Literal>>
+        draft
+        ready
+        take_completed
+    }
+
+    class LLMSettings {
+        +model
+        +temperature
+        +max_tokens
+        +prompt_path
+        +reasoning
+    }
+
+    class CorpusInfo {
+        +corpus_id
+        +title
+        +author
+        +language
+        +source_path
+        +vector_store_path
+        +embedding_model
+        +splitter_config
+        +chunk_count
+        +created_at
+        +status
+    }
+
+    class ValidationResult {
+        +success
+        +errors
+    }
+
+    class RetrievedChunk {
+        +corpus_id
+        +chunk_id
+        +text
+        +score
+        +metadata
+    }
+
+    class ActorTurn {
+        +raw_reply
+        +action
+        +line
+    }
+
+    class RecentDialogueEntry {
+        +dialogue_number
+        +actor_id
+        +character_name
+        +turn
+    }
+
+    class TakeResult {
+        +scene_id
+        +max_turns
+        +turns
+        +recent_dialogue
+    }
+
+    class Scene {
+        +scene_id
+        +description
+        +stage_description
+        +surroundings
+        +premise
+        +initial_conversation_item
+        +constraints
+    }
+
+    class ActorConfig {
+        +actor_id
+        +character_name
+        +based_on_character
+        +source_corpus_id
+        +llm_settings
+    }
+
+    class DirectorConfig {
+        +director_id
+        +model_name
+        +temperature
+    }
+
+    class RehearsalQueryItem {
+        +selected_category
+        +why_this_category
+        +query
+    }
+
+    class RehearsalQuery {
+        +query_id
+        +actor_id
+        +source_corpus_id
+        +scene_id
+        +items
+        +raw_response
+        +created_at
+    }
+
+    class SourceReference {
+        +actor_id
+        +corpus_id
+        +chunk_id
+    }
+
+    class ActorRehearsalInstruction {
+        +instruction_id
+        +instruction
+        +supporting_sources
+        +created_at
+        +raw_response
+    }
+
+    class CoreSession {
+        +session_id
+        +status
+        +scene
+        +actors
+        +director
+        +default_max_turns
+        +rehearsal_top_k
+        +rehearsal_instructions
+        +rehearsal_save_paths
+        +latest_director_instruction
+        +latest_take_result
+        +latest_take_save_path
+        +created_at
+        +updated_at
+    }
+
+    class ProducerAgentResult {
+        +message
+        +session
+        +tool_name
+        +tool_error
+    }
+
+    BaseModel <|-- LLMSettings
+    BaseModel <|-- CorpusInfo
+    BaseModel <|-- ValidationResult
+    BaseModel <|-- RetrievedChunk
+    BaseModel <|-- ActorTurn
+    BaseModel <|-- RecentDialogueEntry
+    BaseModel <|-- TakeResult
+    BaseModel <|-- Scene
+    BaseModel <|-- ActorConfig
+    BaseModel <|-- DirectorConfig
+    BaseModel <|-- RehearsalQueryItem
+    BaseModel <|-- RehearsalQuery
+    BaseModel <|-- SourceReference
+    BaseModel <|-- ActorRehearsalInstruction
+    BaseModel <|-- CoreSession
+    BaseModel <|-- ProducerAgentResult
+
+    RecentDialogueEntry --> ActorTurn
+    TakeResult --> ActorTurn
+    TakeResult --> RecentDialogueEntry
+
+    ActorConfig --> LLMSettings
+
+    RehearsalQuery --> RehearsalQueryItem
+    ActorRehearsalInstruction --> SourceReference
+    CoreSession --> SessionStatus
+    CoreSession --> Scene
+    CoreSession --> ActorConfig
+    CoreSession --> DirectorConfig
+    CoreSession --> ActorRehearsalInstruction
+    CoreSession --> TakeResult
+
+    ProducerAgentResult --> CoreSession

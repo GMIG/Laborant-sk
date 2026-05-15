@@ -146,11 +146,6 @@ classDiagram
         +errors
     }
 
-    class ConversationItemTool {
-        +get_conversation_item(take_id) ConversationItem
-        +propose_conversation_item(request) ConversationItemResult
-    }
-
     class UiOnlyToolA {
         <<FutureUIOnly>>
         +signal_ui(request) UiToolResult
@@ -159,12 +154,6 @@ classDiagram
     class UiOnlyToolB {
         <<FutureUIOnly>>
         +signal_ui(request) UiToolResult
-    }
-
-    class ConversationItemResult {
-        +success
-        +conversation_item
-        +reason
     }
 
     class UiToolResult {
@@ -236,12 +225,9 @@ classDiagram
     ToolRegistry --> ToolCall
     ToolRegistry --> ToolResult
     ToolRegistry --> ValidationResult
-    ToolRegistry --> ConversationItemTool
     ToolRegistry --> UiOnlyToolA
     ToolRegistry --> UiOnlyToolB
 
-    ConversationItemTool --> ConversationItem
-    ConversationItemTool --> ConversationItemResult
     UiOnlyToolA --> UiToolResult
     UiOnlyToolB --> UiToolResult
 

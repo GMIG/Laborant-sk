@@ -50,6 +50,13 @@ def test_load_settings_reads_json_defaults_and_env_key(
                         "prompt_path": "prompts/actor.md",
                         "reasoning": {"effort": "medium"},
                     },
+                    "producer_agent": {
+                        "model": "producer-model",
+                        "temperature": 0,
+                        "max_tokens": 444,
+                        "prompt_path": "prompts/producer.md",
+                        "reasoning": None,
+                    },
                 },
                 "rehearsal": {
                     "pre_read_query_count": 4,
@@ -81,6 +88,13 @@ def test_load_settings_reads_json_defaults_and_env_key(
         tmp_path / "prompts" / "post.md"
     )
     assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
+    assert settings.producer_agent == LLMSettings(
+        model="producer-model",
+        temperature=0,
+        max_tokens=444,
+        prompt_path=tmp_path / "prompts" / "producer.md",
+        reasoning=None,
+    )
     assert settings.rehearsal_pre_read_query_count == 4
     assert settings.rehearsal_retrieval_top_k == 5
 
@@ -106,6 +120,9 @@ def test_load_settings_uses_safe_defaults_without_settings_json(
     )
     assert settings.actor_turn.prompt_path == (
         tmp_path / "prompts" / "take_actor_prompt.md"
+    )
+    assert settings.producer_agent.prompt_path == (
+        tmp_path / "prompts" / "producer_agent_prompt.md"
     )
     assert settings.rehearsal_pre_read.max_tokens == 800
     assert settings.rehearsal_post_read.temperature == 0.2
@@ -167,6 +184,7 @@ def test_settings_constructor_resolves_relative_paths(tmp_path: Path) -> None:
         rehearsal_pre_read=LLMSettings(prompt_path=Path("prompts/pre.md")),
         rehearsal_post_read=LLMSettings(prompt_path=Path("prompts/post.md")),
         actor_turn=LLMSettings(prompt_path=Path("prompts/actor.md")),
+        producer_agent=LLMSettings(prompt_path=Path("prompts/producer.md")),
     )
 
     assert settings.corpora_dir == tmp_path / "local-corpora"
@@ -174,6 +192,7 @@ def test_settings_constructor_resolves_relative_paths(tmp_path: Path) -> None:
     assert settings.rehearsal_pre_read.prompt_path == tmp_path / "prompts" / "pre.md"
     assert settings.rehearsal_post_read.prompt_path == tmp_path / "prompts" / "post.md"
     assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
+    assert settings.producer_agent.prompt_path == tmp_path / "prompts" / "producer.md"
 
 
 def test_actor_config_rejects_removed_legacy_llm_fields() -> None:

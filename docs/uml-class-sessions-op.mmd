@@ -27,7 +27,6 @@ classDiagram
         +save_actor_configs(actor_configs) void
         +save_director_config(director_config) void
         +save_prompt_template(prompt_template) void
-        +save_rehearsal_run(run) void
         +save_actor_session_memory(memory) void
         +load_actor_session_memory(session_id) List~ActorSessionMemory~
         +list_sessions(filters) List~SessionSummary~
@@ -93,17 +92,6 @@ classDiagram
         +confidence
     }
 
-    class RehearsalRun {
-        +rehearsal_run_id
-        +session_id
-        +status
-        +actor_results
-        +model_names
-        +log_path
-        +created_at
-        +completed_at
-    }
-
     class RehearsalQuery {
         +query_id
         +actor_id
@@ -149,11 +137,9 @@ classDiagram
     SessionStore --> ActorConfig
     SessionStore --> DirectorConfig
     SessionStore --> PromptTemplate
-    SessionStore --> RehearsalRun
     SessionStore --> ActorRehearsalInstruction
     SessionStore --> ActorSessionMemory
 
     ActorConfig --> PromptTemplate
     DirectorConfig --> PromptTemplate
     ActorConfig --> ActorBehaviourMemory
-    RehearsalRun --> ActorRehearsalInstruction

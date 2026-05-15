@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from pydantic import ValidationError
 
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
@@ -14,7 +13,6 @@ from storylab.rag_lab.models import (
     LLMSettings,
     RehearsalQuery,
     RehearsalQueryItem,
-    RehearsalRun,
     RetrievedChunk,
     Scene,
     SourceReference,
@@ -623,45 +621,6 @@ def test_rehearsal_retrieval_uses_settings_top_k_when_omitted(tmp_path):
     service.retrieve_rehearsal_fragments(actor, query_plan)
 
     assert [call["top_k"] for call in corpus_service.calls] == [4, 4]
-
-
-def test_rehearsal_run_status_is_completed_only():
-    with pytest.raises(ValidationError):
-        RehearsalRun(
-            rehearsal_run_id="rehearsal-1",
-            session_id="session-1",
-            status=cast(Any, "failed"),
-            created_at="2026-05-08T00:00:00+00:00",
-        )
-
-
-def test_rehearsal_run_actor_results_store_instructions_directly():
-    instruction = ActorRehearsalInstruction(
-        instruction_id="instruction-1",
-        instruction="Use restraint under pressure.",
-        supporting_sources=[
-            SourceReference(
-                actor_id="actor-anna",
-                corpus_id="corpus-a",
-                chunk_id="chunk-1",
-            )
-        ],
-        created_at="2026-05-08T00:00:00+00:00",
-    )
-
-    run = RehearsalRun(
-        rehearsal_run_id="rehearsal-1",
-        session_id="session-1",
-        status="completed",
-        actor_results=[instruction],
-        created_at="2026-05-08T00:00:00+00:00",
-    )
-
-    payload = run.model_dump(mode="json")
-
-    assert run.actor_results == [instruction]
-    assert payload["actor_results"][0]["instruction_id"] == "instruction-1"
-    assert "query_plan" not in payload["actor_results"][0]
 
 
 def test_rehearsal_instructions_preserve_actor_corpus_boundaries(

@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from storylab.rag_lab.config import Settings
+from storylab.rag_lab.models import (
+    ActorConfig,
+    ActorRehearsalInstruction,
+    ActorTurn,
+    CoreSession,
+    LLMSettings,
+    ProducerAgentResult,
+    RecentDialogueEntry,
+    Scene,
+    SourceReference,
+    TakeResult,
+)
+from storylab.rag_lab.producer_agent import ProducerAgent
+
+
+def _settings(tmp_path) -> Settings:
+    prompt_path = tmp_path / "prompts" / "producer_agent_prompt.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("PRODUCER SYSTEM PROMPT", encoding="utf-8")
+    return Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        runs_dir=tmp_path / "runs",
+        openrouter_api_key="test-key",
+        producer_agent=LLMSettings(
+            model="producer-model",
+            temperature=0,
+            max_tokens=200,
+            prompt_path=prompt_path,
+        ),
+    )
+
+
+def _session() -> CoreSession:
+    return CoreSession(
+        session_id="session-room",
+        scene=Scene(scene_id="room", description="Clear the room."),
+        actors=[
+            ActorConfig(
+                actor_id="fekla",
+                character_name="Fekla",
+                based_on_character="Olenka",
+                source_corpus_id="chekhov",
+            )
+        ],
+    )
+
+
+def _instruction() -> ActorRehearsalInstruction:
+    return ActorRehearsalInstruction(
+        instruction_id="instruction-fekla",
+        instruction="Use pressure from the room.",
+        supporting_sources=[
+            SourceReference(
+                actor_id="fekla",
+                corpus_id="chekhov",
+                chunk_id="chunk_00001",
+            )
+        ],
+        created_at="2026-05-14T00:00:00+00:00",
+    )
+
+
+class FakeSessionService:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def start_rehearsal(self, session: CoreSession) -> CoreSession:
+        self.calls.append(("start_rehearsal", {}))
+        return session.model_copy(
+            update={"status": "ready", "rehearsal_instructions": [_instruction()]}
+        )
+
+    def run_take(
+        self,
+        session: CoreSession,
+        director_instruction: str,
+        max_turns: int | None = None,
+    ) -> CoreSession:
+        self.calls.append(
+            (
+                "run_take",
+                {
+                    "director_instruction": director_instruction,
+                    "max_turns": max_turns,
+                },
+            )
+        )
+        turn = ActorTurn(
+            raw_reply="ACTION: touches the trunk\nLINE: We cannot throw that away.",
+            action="touches the trunk",
+            line="We cannot throw that away.",
+        )
+        take_result = TakeResult(
+            scene_id=session.scene.scene_id,
+            max_turns=max_turns or 1,
+            recent_dialogue=[
+                RecentDialogueEntry(
+                    dialogue_number=1,
+                    actor_id="fekla",
+                    character_name="Fekla",
+                    turn=turn,
+                )
+            ],
+        )
+        return session.model_copy(
+            update={
+                "status": "take_completed",
+                "latest_director_instruction": director_instruction,
+                "latest_take_result": take_result,
+            }
+        )
+
+
+class FakeAgentApp:
+    def __init__(self, response: dict[str, Any]) -> None:
+        self.response = response
+        self.seen_inputs: list[dict[str, Any]] = []
+
+    def invoke(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.seen_inputs.append(payload)
+        return self.response
+
+
+def test_producer_agent_exposes_runtime_session_tools(tmp_path):
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=FakeAgentApp({"messages": [AIMessage(content="No action.")]}),
+    )
+
+    assert agent.tool_names == ["start_rehearsal", "run_take"]
+
+
+def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+                ToolMessage(
+                    content=(
+                        "Generated a 2-turn take with director instruction: "
+                        "make it quieter."
+                    ),
+                    name="run_take",
+                    tool_call_id="call_1",
+                ),
+                AIMessage(content="Generated a 2-turn take."),
+            ]
+        }
+    )
+    service = FakeSessionService()
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=service,
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("run two turns, quieter")
+
+    assert isinstance(result, ProducerAgentResult)
+    assert result.tool_name == "run_take"
+    assert result.session.status == "take_completed"
+    assert service.calls == [
+        (
+            "run_take",
+            {
+                "director_instruction": "make it quieter",
+                "max_turns": 2,
+            },
+        )
+    ]
+    history_text = "\n".join(
+        str(message.content) for message in agent.chat_history.messages
+    )
+    assert "run two turns, quieter" in history_text
+    assert (
+        "Generated a 2-turn take with director instruction: make it quieter."
+        in history_text
+    )
+    assert "We cannot throw that away" not in history_text
+    assert isinstance(app.seen_inputs[0]["messages"][0], HumanMessage)
+
+
+def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "start_rehearsal", "args": {}, "id": "call_1"},
+                    ],
+                ),
+                ToolMessage(
+                    content="Started rehearsal for 1 actor.",
+                    name="start_rehearsal",
+                    tool_call_id="call_1",
+                ),
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it smaller",
+                                "max_turns": 1,
+                            },
+                            "id": "call_2",
+                        }
+                    ],
+                ),
+                ToolMessage(
+                    content=(
+                        "Generated a 1-turn take with director instruction: "
+                        "make it smaller."
+                    ),
+                    name="run_take",
+                    tool_call_id="call_2",
+                ),
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("do both")
+
+    assert result.tool_error == "ProducerAgent called more than one tool."
+    assert result.tool_name is None
+
+
+def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_path):
+    class ErrorSessionService(FakeSessionService):
+        def run_take(
+            self,
+            session: CoreSession,
+            director_instruction: str,
+            max_turns: int | None = None,
+        ) -> CoreSession:
+            raise ValueError("take failed")
+
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {"director_instruction": "try again"},
+                            "id": "call_1",
+                        }
+                    ],
+                )
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=ErrorSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("save this")
+
+    assert result.tool_error == "take failed"
+    history_text = "\n".join(
+        str(message.content) for message in agent.chat_history.messages
+    )
+    assert "take failed" in history_text
+    assert "ACTION:" not in history_text

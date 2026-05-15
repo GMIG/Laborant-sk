@@ -281,11 +281,8 @@ Prefer:
 - typed tool registry
 - clear validation before execution
 
-Actors may invoke only three approved actor tools:
-
-- `ConversationItemTool` for reading or proposing the current take's conversation item.
-- `UiOnlyToolA`, a future UI-only tool left unspecified until its UI behavior is designed.
-- `UiOnlyToolB`, a future UI-only tool left unspecified until its UI behavior is designed.
+The current RAG Lab actor turn path must not bind actor tools. Future UI-only
+actor tools are out of scope until their behavior is explicitly designed.
 
 Do not implement item inventory, item ownership, item location, or actor `use_item` tooling.
 
@@ -396,7 +393,6 @@ Add reasonable limits:
 - max retrieved chunks
 - max tokens per LLM call
 - max one rehearsal RAG operation per actor per rehearsal run unless explicitly requested
-- max one conversation item tool call per actor turn unless explicitly requested
 
 ## Code quality expectations
 

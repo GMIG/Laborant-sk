@@ -1,20 +1,19 @@
 from __future__ import annotations
 
-from storylab.rag_lab.models import ActorTurn, RecentDialogueEntry, TakeState
+from storylab.rag_lab.models import ActorTurn, RecentDialogueEntry
 
 
-def test_actor_turn_defaults_proposed_conversation_item_to_empty_string():
+def test_actor_turn_serialization_excludes_proposed_conversation_item():
     turn = ActorTurn(
         raw_reply="ACTION: [none]\nLINE: [silence]",
         action="[none]",
         line="[silence]",
     )
 
-    assert turn.proposed_conversation_item == ""
-    assert turn.model_dump(mode="json")["proposed_conversation_item"] == ""
+    assert "proposed_conversation_item" not in turn.model_dump(mode="json")
 
 
-def test_recent_dialogue_entry_defaults_proposed_conversation_item_to_empty_string():
+def test_recent_dialogue_entry_serialization_excludes_proposed_conversation_item():
     entry = RecentDialogueEntry(
         dialogue_number=1,
         actor_id="actor-fekla",
@@ -26,14 +25,4 @@ def test_recent_dialogue_entry_defaults_proposed_conversation_item_to_empty_stri
         ),
     )
 
-    assert entry.proposed_conversation_item == ""
-    assert entry.model_dump(mode="json")["proposed_conversation_item"] == ""
-
-
-def test_take_state_tracks_latest_proposed_conversation_item():
-    state = TakeState()
-
-    assert state.latest_proposed_conversation_item == ""
-    assert state.model_dump(mode="json") == {
-        "latest_proposed_conversation_item": ""
-    }
+    assert "proposed_conversation_item" not in entry.model_dump(mode="json")

@@ -17,11 +17,9 @@ stateDiagram-v2
     ActorGenerating --> ToolUse: actor requests tool
     ActorGenerating --> TurnStoredInTake: no tool call
 
-    ToolUse --> ConversationItemTool: conversation item
     ToolUse --> UiOnlyTool: future UI-only tool
     ToolUse --> ToolRejected: invalid tool call
 
-    ConversationItemTool --> TurnStoredInTake: conversation item returned or proposed
     UiOnlyTool --> TurnStoredInTake: UI signal stored
     ToolRejected --> TurnStoredInTake: error stored or repaired
 
