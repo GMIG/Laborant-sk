@@ -1,0 +1,270 @@
+# Char Lab Streamlit Design
+
+## Summary
+
+Add a lightweight Streamlit app for interactive character rehearsal and take
+generation on top of the existing StoryLab RAG Lab services.
+
+The app is named `char_lab_streamlit` and lives in its own directory. It is a
+thin UI shell over the existing runtime session, rehearsal, take, and
+ProducerAgent code. It does not replace `scripts/run_experiment.py`, does not
+add session persistence, and does not introduce save/load behavior.
+
+## Goals
+
+- Provide a small UI for two characters, a scene description, resulting
+  dialogue, and ProducerAgent interaction.
+- Keep the active session in Streamlit memory only.
+- Use ProducerAgent as the primary control surface for actions such as starting
+  rehearsal and running takes.
+- Make ProducerAgent action results understandable to the user after each tool
+  action.
+- Keep setup edits explicit by locking actor and scene fields by default.
+- Keep UI code split across small modules instead of one large Streamlit file.
+
+## Non-Goals
+
+- No persisted UI sessions.
+- No save/load session UI.
+- No database.
+- No replacement for the approved experiment runner.
+- No new Session / Take / Director lifecycle beyond existing runtime services.
+- No actor tools, item inventory, ownership, or location logic.
+- No automatic mutation of an active ProducerAgent conversation when setup
+  fields change.
+
+## Directory Structure
+
+Create a new package-style directory:
+
+```text
+char_lab_streamlit/
+  __init__.py
+  app.py
+  components.py
+  constants.py
+  session_builder.py
+  state.py
+```
+
+Responsibilities:
+
+- `app.py`: Streamlit entrypoint, page layout, top-level orchestration.
+- `components.py`: setup fields, dialogue view, and producer chat rendering.
+- `constants.py`: hardcoded model dropdown options.
+- `session_builder.py`: convert UI setup values into `CoreSession`.
+- `state.py`: Streamlit session-state keys, initialization, lock/reset helpers.
+
+Add `streamlit` to `requirements.txt`.
+
+## UI Layout
+
+The app has three principal areas.
+
+### Setup
+
+The setup section contains two fixed character positions.
+
+Each character has:
+
+- character name
+- based on character
+- corpus id dropdown
+- LLM model dropdown
+
+Corpus options come from `CorpusRegistry.list_infos()`. The visible label may
+include title and corpus id, but the stored value is `corpus_id`.
+
+Model options are hardcoded in `char_lab_streamlit/constants.py`. The default
+model should match `settings.actor_turn.model` when it appears in the list;
+otherwise use the first configured option.
+
+The setup section also contains:
+
+- scene description textarea
+- max turns numeric input
+
+### Dialogue Window
+
+The dialogue window renders `session.latest_take_result.recent_dialogue`.
+
+For each entry, show:
+
+- dialogue number
+- character name
+- action, if present
+- line
+
+The dialogue window reads from session state only. ProducerAgent chat messages
+must not be used as the source of actor dialogue.
+
+When no take exists, show a short empty-state message.
+
+### ProducerAgent Chat
+
+The ProducerAgent chat window appears underneath the dialogue window.
+
+The user sends natural-language control messages such as:
+
+- "start rehearsal"
+- "run a six-turn take with more pressure"
+- "try again, quieter"
+
+The app passes the message to `ProducerAgent.invoke()` and displays the returned
+assistant message.
+
+If the agent calls a tool, the displayed message should explain the completed
+action after it happens. It must remain a control-plane explanation and must not
+copy actor dialogue into ProducerAgent memory.
+
+## Locking Behavior
+
+Setup fields are locked by default.
+
+### Unlock Setup
+
+An `Unlock setup` button switches the app into setup editing mode.
+
+In setup editing mode:
+
+- actor and scene fields are editable
+- ProducerAgent chat input is disabled
+- dialogue display remains visible but read-only
+- the active runtime session is treated as stale until setup is locked again
+
+This avoids silently changing the context underneath an active ProducerAgent
+conversation.
+
+### Lock Setup And Reset Session
+
+A `Lock setup and reset session` button validates the edited setup and creates a
+fresh in-memory runtime session.
+
+On success:
+
+- build a new `CoreSession`
+- build a new `SessionService`
+- build a new `ProducerAgent`
+- clear ProducerAgent chat UI history
+- clear latest dialogue and take result
+- lock setup fields again
+
+The reset is intentional and visible. Changing actors or scene always starts a
+new UI runtime session.
+
+## Runtime Session Construction
+
+`session_builder.py` builds a `CoreSession` from current setup values.
+
+Use two stable actor ids:
+
+```text
+actor_1
+actor_2
+```
+
+Each actor maps to `ActorConfig`:
+
+- `actor_id`
+- `character_name`
+- `based_on_character`
+- `source_corpus_id`
+- `llm_settings` with the selected actor model
+
+The scene maps to `Scene`:
+
+- `scene_id`: a stable value such as `char-lab-scene`
+- `description`: the scene description textarea value
+
+The session maps to `CoreSession`:
+
+- `session_id`: a stable value such as `char-lab-runtime-session`
+- `scene`
+- two actors
+- `default_max_turns`
+- `rehearsal_top_k` from settings
+
+The app does not write this session to disk.
+
+## ProducerAgent Integration
+
+The app owns the active `CoreSession`, `SessionService`, and `ProducerAgent` in
+Streamlit session state.
+
+Normal flow:
+
+```text
+user chat message
+  -> ProducerAgent.invoke(message)
+  -> ProducerAgentResult
+  -> update active session from result.session
+  -> append assistant control message to UI chat history
+  -> rerender dialogue from session.latest_take_result
+```
+
+ProducerAgent remains responsible for choosing whether to call exactly one
+approved tool. The UI does not directly run rehearsal or takes through separate
+action buttons in the first version.
+
+## Error Handling
+
+Setup validation should fail before resetting the session when:
+
+- either character name is empty
+- either based-on character is empty
+- either corpus id is empty
+- scene description is empty
+- max turns is less than one
+
+When ProducerAgent returns `tool_error`, display the error in the chat window and
+keep the previous session state.
+
+If no corpora are registered, show a clear setup message and disable session
+reset until at least one corpus exists.
+
+If ProducerAgent cannot be created because model settings or API keys are
+missing, keep setup available and show the failure in the chat area.
+
+## Testing
+
+Add focused tests for non-Streamlit logic where practical:
+
+- `session_builder.py` creates two actors with stable actor ids.
+- selected model ids become actor-specific `LLMSettings`.
+- selected corpus ids are preserved per actor.
+- scene description becomes `Scene.description`.
+- invalid setup values are rejected before session reset.
+
+If ProducerAgent explanation behavior changes, update existing
+`tests/test_producer_agent.py` to verify:
+
+- tool summaries remain control-plane text
+- actor dialogue is not stored in ProducerAgent chat history
+- tool action messages are understandable enough for UI display
+
+Manual verification for the UI:
+
+```powershell
+streamlit run char_lab_streamlit/app.py
+```
+
+Then verify:
+
+- setup starts locked
+- unlocking disables ProducerAgent chat
+- locking setup resets dialogue and chat
+- corpus dropdown is populated from registered corpora
+- ProducerAgent chat appears underneath the dialogue window
+- running a take updates only the dialogue window with actor dialogue
+
+## Implementation Order
+
+1. Add `streamlit` to `requirements.txt`.
+2. Add `char_lab_streamlit/constants.py`.
+3. Add `char_lab_streamlit/session_builder.py` with tests.
+4. Add `char_lab_streamlit/state.py`.
+5. Add `char_lab_streamlit/components.py`.
+6. Add `char_lab_streamlit/app.py`.
+7. Adjust ProducerAgent result wording only if the current tool summaries are
+   too terse for the UI.
+8. Run `pytest -q`, `ruff check .`, and `pyright`.
