@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import logging
+
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from storylab.rag_lab.config import Settings
@@ -50,6 +52,12 @@ def _session() -> CoreSession:
                 source_corpus_id="chekhov",
             )
         ],
+    )
+
+
+def _ready_session() -> CoreSession:
+    return _session().model_copy(
+        update={"status": "ready", "rehearsal_instructions": [_instruction()]}
     )
 
 
@@ -171,7 +179,7 @@ def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path
     )
     service = FakeSessionService()
     agent = ProducerAgent(
-        session=_session(),
+        session=_ready_session(),
         session_service=service,
         settings=_settings(tmp_path),
         agent_app=app,
@@ -201,6 +209,100 @@ def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path
     )
     assert "We cannot throw that away" not in history_text
     assert isinstance(app.seen_inputs[0]["messages"][0], HumanMessage)
+
+
+def test_producer_agent_logs_tool_invocation(tmp_path, caplog):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.producer_agent"):
+        result = agent.invoke("run two turns, quieter")
+
+    assert result.tool_name == "run_take"
+    assert "ProducerAgent invoking tool run_take" in caplog.text
+
+
+def test_producer_agent_sends_active_session_state_to_model(tmp_path):
+    app = FakeAgentApp({"messages": [AIMessage(content="No action.")]})
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    agent.invoke("what can we do next?")
+
+    message_text = "\n".join(
+        str(message.content) for message in app.seen_inputs[0]["messages"]
+    )
+    assert "Active session state:" in message_text
+    assert "session_id: session-room" in message_text
+    assert "status: draft" in message_text
+    assert "actor_count: 1" in message_text
+    assert "rehearsal_instruction_count: 0" in message_text
+
+
+def test_producer_agent_blocks_take_when_rehearsal_is_missing(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    service = FakeSessionService()
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=service,
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("run two turns, quieter")
+
+    assert result.tool_name == "run_take"
+    assert result.tool_error is None
+    assert result.message == (
+        "Cannot run a take before rehearsal instructions exist for every actor. "
+        "Start rehearsal first."
+    )
+    assert service.calls == []
 
 
 def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
@@ -282,7 +384,7 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
         }
     )
     agent = ProducerAgent(
-        session=_session(),
+        session=_ready_session(),
         session_service=ErrorSessionService(),
         settings=_settings(tmp_path),
         agent_app=app,

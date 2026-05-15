@@ -349,6 +349,53 @@ The RAG Lab should support the following pipeline:
 12. Save experiment logs
 ```
 
+## Experiment runner
+
+Use `scripts/run_experiment.py` as the only RAG Lab experiment runner. Keep
+`scripts/ingest_corpus.py` separate for corpus setup.
+
+Approved experiment operations are:
+
+- `generate_pre_read_query`
+- `retrieve_rehearsal_fragments`
+- `generate_post_read_instruction`
+- `generate_turn`
+- `run_take`
+
+The runner must use an explicit operation registry. Do not use unrestricted
+`getattr` dispatch against service objects.
+
+Experiment inputs live only as complete operation envelopes in
+`experiment_input_templates/`:
+
+- `generate_pre_read_query_input.json`
+- `retrieve_rehearsal_fragments_input.json`
+- `generate_post_read_instruction_input.json`
+- `generate_turn_input.json`
+- `run_take_input.json`
+
+Do not add separate object templates such as `actor_config.json`, `scene.json`,
+or `llm_settings.json`. Objects inside input envelopes should be raw JSON forms
+of models from `storylab/rag_lab/models.py`, primitive JSON values, or lists and
+dictionaries containing those values.
+
+Experiment input fields may reference previous experiment outputs:
+
+- Plain JSON path strings load the referenced experiment output and use only its
+  `result` field.
+- Explicit references may select only `result` or `input.<field_name>`.
+- There is no inherit-all mechanism.
+
+Experiment outputs are written to `runs/experiments/` with filenames ending in
+`_output.json`. The output wrapper contains `experiment_version`,
+`experiment_id`, `operation`, `timestamp`, resolved `input`, raw `result`, and
+sanitized `settings`. Never write secrets to experiment outputs; save
+`openrouter_api_key` as `null`.
+
+Do not reintroduce the old `scripts/run_*.py` experiment runners. If a new
+experiment operation is required, add it to the explicit runner registry, create
+one complete input envelope, and add focused tests.
+
 ## Evaluation principles
 
 Use multiple evaluation layers.

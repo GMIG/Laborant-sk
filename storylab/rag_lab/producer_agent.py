@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -11,6 +12,13 @@ from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
 from storylab.rag_lab.models import CoreSession, LLMSettings, ProducerAgentResult
+
+
+logger = logging.getLogger(__name__)
+MISSING_REHEARSAL_MESSAGE = (
+    "Cannot run a take before rehearsal instructions exist for every actor. "
+    "Start rehearsal first."
+)
 
 
 class ProducerSessionService(Protocol):
@@ -51,7 +59,11 @@ class ProducerAgent:
         return [tool_item.name for tool_item in self.tools]
 
     def invoke(self, user_input: str) -> ProducerAgentResult:
-        messages = [*self.chat_history.messages, HumanMessage(content=user_input)]
+        messages = [
+            *self.chat_history.messages,
+            HumanMessage(content=self._session_state_text()),
+            HumanMessage(content=user_input),
+        ]
         self._tool_events = []
         try:
             output = self.agent_app.invoke({"messages": messages})
@@ -83,6 +95,7 @@ class ProducerAgent:
             )
         except Exception as exc:
             message = str(exc)
+            logger.warning("ProducerAgent invocation error: %s", message)
             self._record_history(user_input, message)
             return ProducerAgentResult(
                 message=message,
@@ -94,6 +107,7 @@ class ProducerAgent:
         @tool("start_rehearsal")
         def start_rehearsal() -> str:
             """Start rehearsal for all actors in the active runtime session."""
+            logger.info("ProducerAgent invoking tool start_rehearsal")
             self.session = self.session_service.start_rehearsal(self.session)
             count = len(self.session.rehearsal_instructions)
             summary = f"Started rehearsal for {count} actor(s)."
@@ -106,6 +120,10 @@ class ProducerAgent:
             max_turns: int | None = None,
         ) -> str:
             """Generate a take using an explicit director instruction."""
+            logger.info("ProducerAgent invoking tool run_take")
+            if not self._has_rehearsal_for_all_actors():
+                self._tool_events.append(("run_take", MISSING_REHEARSAL_MESSAGE))
+                return MISSING_REHEARSAL_MESSAGE
             self.session = self.session_service.run_take(
                 self.session,
                 director_instruction=director_instruction,
@@ -124,6 +142,30 @@ class ProducerAgent:
             return summary
 
         return [start_rehearsal, run_take]
+
+    def _session_state_text(self) -> str:
+        return "\n".join(
+            [
+                "Active session state:",
+                f"session_id: {self.session.session_id}",
+                f"status: {self.session.status}",
+                f"actor_count: {len(self.session.actors)}",
+                "rehearsal_instruction_count: "
+                f"{len(self.session.rehearsal_instructions)}",
+                f"has_latest_take: {self.session.latest_take_result is not None}",
+            ]
+        )
+
+    def _has_rehearsal_for_all_actors(self) -> bool:
+        if len(self.session.rehearsal_instructions) != len(self.session.actors):
+            return False
+        actor_ids = {actor.actor_id for actor in self.session.actors}
+        instruction_actor_ids: set[str] = set()
+        for instruction in self.session.rehearsal_instructions:
+            if not instruction.supporting_sources:
+                return False
+            instruction_actor_ids.add(instruction.supporting_sources[0].actor_id)
+        return instruction_actor_ids == actor_ids
 
     def _build_agent_app(self) -> Any:
         settings = self._resolve_llm_settings()

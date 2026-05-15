@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from storylab.rag_lab.models import ProducerAgentResult
+from storylab.rag_lab.producer_agent import ProducerAgent
+from storylab.rag_lab.session_service import SessionService
+
+
+DEFAULT_SESSION_PATH = Path("preset") / "sample_runtime_session.json"
+EXIT_COMMANDS = {"exit", "quit"}
+
+
+class ProducerAgentLike(Protocol):
+    def invoke(self, user_input: str) -> ProducerAgentResult: ...
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run the StoryLab producer agent.")
+    parser.add_argument(
+        "--session",
+        type=Path,
+        default=DEFAULT_SESSION_PATH,
+        help="Path to a CoreSession seed JSON file.",
+    )
+    parser.add_argument(
+        "--log-level",
+        default="INFO",
+        help="Python logging level for producer-agent tool calls.",
+    )
+    return parser.parse_args(argv)
+
+
+def run_loop(
+    agent: ProducerAgentLike,
+    *,
+    input_func: Callable[[str], str] = input,
+    print_func: Callable[[str], None] = print,
+) -> None:
+    while True:
+        try:
+            user_input = input_func("> ")
+        except EOFError:
+            break
+
+        command = user_input.strip()
+        if command.lower() in EXIT_COMMANDS:
+            break
+        if not command:
+            continue
+
+        result = agent.invoke(command)
+        print_func(f"Producer: {result.message}")
+        if result.tool_name is not None:
+            print_func(f"[tool] {result.tool_name}")
+        if result.tool_error is not None:
+            print_func(f"[tool_error] {result.tool_error}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    logging.basicConfig(level=args.log_level.upper(), format="%(levelname)s:%(message)s")
+
+    service = SessionService()
+    session = service.create_from_json_file(args.session)
+    agent = ProducerAgent(session=session, session_service=service)
+    run_loop(agent)
+
+
+if __name__ == "__main__":
+    main()
+

@@ -1,0 +1,12 @@
+{
+  "actor": {
+    "from_experiment_output": "runs/experiments/20260515T134107Z_173f1769_retrieve_rehearsal_fragments_output.json",
+    "select": "input.actor"
+  },
+  "scene": {
+    "from_experiment_output": "runs/experiments/20260515T133548Z_50ef83c7_generate_pre_read_query_output.json",
+    "select": "input.scene"
+  },
+  "fragments": "runs/experiments/20260515T134107Z_173f1769_retrieve_rehearsal_fragments_output.json",
+  "llm_settings": null
+}

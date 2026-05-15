@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+from storylab.rag_lab.models import CoreSession, ProducerAgentResult, Scene
+
+from scripts.run_producer_agent import run_loop
+
+
+class FakeAgent:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.session = CoreSession(
+            session_id="session-room",
+            scene=Scene(scene_id="room", description="Clear the room."),
+            actors=[],
+        )
+
+    def invoke(self, user_input: str) -> ProducerAgentResult:
+        self.calls.append(user_input)
+        return ProducerAgentResult(
+            message="Generated a take.",
+            session=self.session,
+            tool_name="run_take",
+        )
+
+
+def test_run_loop_invokes_agent_until_exit_and_prints_tool_summary():
+    agent = FakeAgent()
+    inputs = iter(["run a take", "exit"])
+    output: list[str] = []
+
+    run_loop(
+        agent,
+        input_func=lambda prompt: next(inputs),
+        print_func=output.append,
+    )
+
+    assert agent.calls == ["run a take"]
+    assert output == [
+        "Producer: Generated a take.",
+        "[tool] run_take",
+    ]
+

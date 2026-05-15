@@ -1,0 +1,14 @@
+{
+  "actor": {
+    "from_experiment_output": "runs/experiments/previous_generate_post_read_instruction_output.json",
+    "select": "input.actor"
+  },
+  "instruction": "runs/experiments/previous_generate_post_read_instruction_output.json",
+  "scene": {
+    "from_experiment_output": "runs/experiments/previous_generate_post_read_instruction_output.json",
+    "select": "input.scene"
+  },
+  "recent_dialogue": [],
+  "llm_settings": null,
+  "director_instruction": ""
+}
