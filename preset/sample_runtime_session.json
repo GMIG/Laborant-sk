@@ -1,5 +1,6 @@
 {
   "session_id": "room-clearout-runtime-session",
+  "status": "draft",
   "scene": {
     "scene_id": "room",
     "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening."

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from storylab.rag_lab.models import (
 from storylab.rag_lab.session_service import SessionService
 
 
-def _session_payload(status: str = "take_completed") -> dict[str, Any]:
+def _session_payload(status: str = "draft") -> dict[str, Any]:
     return {
         "session_id": "session-room",
         "status": status,
@@ -43,6 +44,17 @@ def _session_payload(status: str = "take_completed") -> dict[str, Any]:
         "default_max_turns": 4,
         "rehearsal_top_k": 2,
     }
+
+
+def _ready_session_payload() -> dict[str, Any]:
+    payload = _session_payload(status="ready")
+    payload["rehearsal_instructions"] = [
+        _instruction("fekla", "chekhov").model_dump(mode="json"),
+        _instruction("papa", "doyle").model_dump(mode="json"),
+    ]
+    payload["created_at"] = "2026-05-14T00:00:00+00:00"
+    payload["updated_at"] = "2026-05-14T01:00:00+00:00"
+    return payload
 
 
 def _write_session_seed(tmp_path: Path, payload: dict[str, Any] | None = None) -> Path:
@@ -172,24 +184,59 @@ def _service(
     )
 
 
-def test_create_from_json_file_forces_draft_and_timestamps(tmp_path):
+def test_create_from_json_file_requires_explicit_phase_and_imports_full_session(
+    tmp_path,
+):
     service, _, _ = _service(tmp_path)
 
-    session = service.create_from_json_file(_write_session_seed(tmp_path))
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path, _ready_session_payload()),
+        phase="ready",
+    )
 
     assert session.session_id == "session-room"
-    assert session.status == "draft"
+    assert session.status == "ready"
     assert session.scene.scene_id == "room"
     assert [actor.actor_id for actor in session.actors] == ["fekla", "papa"]
     assert session.default_max_turns == 4
     assert session.rehearsal_top_k == 2
-    assert session.created_at is not None
-    assert session.updated_at is not None
+    assert [
+        instruction.instruction_id for instruction in session.rehearsal_instructions
+    ] == ["fekla-instruction", "papa-instruction"]
+    assert session.created_at == "2026-05-14T00:00:00+00:00"
+    assert session.updated_at == "2026-05-14T01:00:00+00:00"
+
+
+def test_create_from_json_file_rejects_wrong_phase(tmp_path):
+    service, _, _ = _service(tmp_path)
+
+    with pytest.raises(ValueError, match="session status must be ready"):
+        service.create_from_json_file(
+            _write_session_seed(tmp_path, _session_payload(status="draft")),
+            phase="ready",
+        )
+
+
+def test_create_from_json_file_rejects_ready_session_without_complete_rehearsal(
+    tmp_path,
+):
+    payload = _ready_session_payload()
+    payload["rehearsal_instructions"] = [
+        _instruction("fekla", "chekhov").model_dump(mode="json")
+    ]
+    service, _, _ = _service(tmp_path)
+
+    with pytest.raises(ValueError, match="one rehearsal instruction per actor"):
+        service.create_from_json_file(
+            _write_session_seed(tmp_path, payload),
+            phase="ready",
+        )
 
 
 @pytest.mark.parametrize(
     "mutate,match",
     [
+        (lambda payload: payload.pop("status"), "status is required"),
         (lambda payload: payload.pop("scene"), "scene is required"),
         (lambda payload: payload.update({"actors": []}), "at least one actor"),
     ],
@@ -204,14 +251,20 @@ def test_create_from_json_file_rejects_missing_required_runtime_state(
     service, _, _ = _service(tmp_path)
 
     with pytest.raises(ValueError, match=match):
-        service.create_from_json_file(_write_session_seed(tmp_path, payload))
+        service.create_from_json_file(
+            _write_session_seed(tmp_path, payload),
+            phase="draft",
+        )
 
 
 def test_start_rehearsal_runs_all_actors_replaces_instructions_and_clears_take(
     tmp_path,
 ):
     service, rehearsal_service, _ = _service(tmp_path)
-    session = service.create_from_json_file(_write_session_seed(tmp_path))
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path),
+        phase="draft",
+    )
     session.latest_director_instruction = "old pressure"
     session.latest_take_result = TakeResult(scene_id="old", max_turns=1)
 
@@ -235,63 +288,58 @@ def test_start_rehearsal_runs_all_actors_replaces_instructions_and_clears_take(
     assert ready.latest_director_instruction == ""
 
 
-def test_save_rehearsal_writes_one_compatible_log_per_actor(tmp_path):
+def test_save_to_json_file_writes_complete_session_object(tmp_path):
     service, _, _ = _service(tmp_path)
-    session = service.create_from_json_file(_write_session_seed(tmp_path))
-    session.rehearsal_instructions = [
-        _instruction("fekla", "chekhov"),
-        _instruction("papa", "doyle"),
-    ]
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path, _ready_session_payload()),
+        phase="ready",
+    )
+    output_path = tmp_path / "saved" / "session.json"
 
-    saved = service.save_rehearsal(session)
+    saved_path = service.save_to_json_file(session, output_path)
 
-    assert len(saved.rehearsal_save_paths) == 2
-    payloads = [
-        json.loads(Path(path).read_text(encoding="utf-8"))
-        for path in saved.rehearsal_save_paths
-    ]
-    assert {payload["run_type"] for payload in payloads} == {"rehearsal_post_read"}
-    assert {
-        payload["post_read_info"]["input"]["actor_id"] for payload in payloads
-    } == {"fekla", "papa"}
-    assert {payload["instruction"]["instruction_id"] for payload in payloads} == {
-        "fekla-instruction",
-        "papa-instruction",
-    }
+    payload = json.loads(saved_path.read_text(encoding="utf-8"))
+    assert payload == session.model_dump(mode="json")
+    loaded = service.create_from_json_file(saved_path, phase="ready")
+    assert loaded == session
 
 
-def test_load_rehearsal_builds_ready_session_from_compatible_logs(tmp_path):
+@pytest.mark.parametrize(
+    "status,expected_suffix",
+    [
+        ("ready", "ready"),
+        ("take_completed", "take"),
+    ],
+)
+def test_save_to_json_file_defaults_to_runs_sessions_timestamped_name(
+    tmp_path,
+    status,
+    expected_suffix,
+):
     service, _, _ = _service(tmp_path)
-    source = service.create_from_json_file(_write_session_seed(tmp_path))
-    source.rehearsal_instructions = [
-        _instruction("fekla", "chekhov"),
-        _instruction("papa", "doyle"),
-    ]
-    saved = service.save_rehearsal(source)
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path, _ready_session_payload()),
+        phase="ready",
+    )
+    session.status = status
 
-    loaded = service.load_rehearsal(saved.rehearsal_save_paths)
+    saved_path = service.save_to_json_file(session)
 
-    assert loaded.status == "ready"
-    assert loaded.scene.scene_id == "room"
-    assert [actor.actor_id for actor in loaded.actors] == ["fekla", "papa"]
-    assert [actor.source_corpus_id for actor in loaded.actors] == [
-        "chekhov",
-        "doyle",
-    ]
-    assert [
-        instruction.instruction_id for instruction in loaded.rehearsal_instructions
-    ] == ["fekla-instruction", "papa-instruction"]
-    assert loaded.latest_take_result is None
-    assert loaded.rehearsal_save_paths == saved.rehearsal_save_paths
+    assert saved_path.parent == tmp_path / "runs" / "sessions"
+    assert re.fullmatch(
+        rf"\d{{8}}T\d{{6}}Z_session-room_{expected_suffix}\.json",
+        saved_path.name,
+    )
+    payload = json.loads(saved_path.read_text(encoding="utf-8"))
+    assert payload == session.model_dump(mode="json")
 
 
 def test_run_take_stores_explicit_director_instruction(tmp_path):
     service, _, take_manager = _service(tmp_path)
-    session = service.create_from_json_file(_write_session_seed(tmp_path))
-    session.rehearsal_instructions = [
-        _instruction("fekla", "chekhov"),
-        _instruction("papa", "doyle"),
-    ]
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path, _ready_session_payload()),
+        phase="ready",
+    )
 
     completed = service.run_take(
         session,
@@ -313,7 +361,10 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
 
 def test_run_take_rejects_missing_rehearsal_instruction_for_actor(tmp_path):
     service, _, _ = _service(tmp_path)
-    session = service.create_from_json_file(_write_session_seed(tmp_path))
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path),
+        phase="draft",
+    )
     session.rehearsal_instructions = [_instruction("fekla", "chekhov")]
 
     with pytest.raises(ValueError, match="one rehearsal instruction per actor"):

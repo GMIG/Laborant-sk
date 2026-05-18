@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol
 
 from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.config import Settings, load_settings
@@ -12,11 +13,10 @@ from storylab.rag_lab.models import (
     ActorRehearsalInstruction,
     CoreSession,
     Scene,
-    SourceReference,
+    SessionStatus,
     TakeResult,
 )
 from storylab.rag_lab.rehearsal import RehearsalService
-from storylab.rag_lab.run_logger import save_experiment_log
 from storylab.rag_lab.take_manager import TakeManager
 
 
@@ -58,19 +58,18 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _scene_text(scene: Scene) -> str:
-    return scene.description or scene.premise or scene.stage_description or ""
+def _filename_timestamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _first_source(
-    instruction: ActorRehearsalInstruction,
-) -> SourceReference | None:
-    return instruction.supporting_sources[0] if instruction.supporting_sources else None
+def _filename_part(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_") or "session"
 
 
 def _instruction_actor_id(instruction: ActorRehearsalInstruction) -> str | None:
-    first_source = _first_source(instruction)
-    return first_source.actor_id if first_source is not None else None
+    if not instruction.supporting_sources:
+        return None
+    return instruction.supporting_sources[0].actor_id
 
 
 class SessionService:
@@ -95,25 +94,54 @@ class SessionService:
         )
         self.runs_dir = Path(runs_dir) if runs_dir is not None else self.settings.runs_dir
 
-    def create_from_json_file(self, path: Path | str) -> CoreSession:
+    def create_from_json_file(
+        self,
+        path: Path | str,
+        *,
+        phase: SessionStatus,
+    ) -> CoreSession:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
-            raise ValueError("runtime session seed must be a JSON object")
+            raise ValueError("session file must be a JSON object")
+        if "status" not in payload:
+            raise ValueError("status is required")
         if "scene" not in payload:
             raise ValueError("scene is required")
         if not payload.get("actors"):
             raise ValueError("at least one actor is required")
 
-        now = _utc_now()
-        session = CoreSession.model_validate(
-            {
-                **payload,
-                "status": "draft",
-                "created_at": payload.get("created_at") or now,
-                "updated_at": payload.get("updated_at") or now,
-            }
-        )
+        session = CoreSession.model_validate(payload)
+        if session.status != phase:
+            raise ValueError(f"session status must be {phase}")
+        if phase == "ready":
+            self._instructions_by_actor(session)
         return session
+
+    def save_to_json_file(
+        self,
+        session: CoreSession,
+        path: Path | str | None = None,
+    ) -> Path:
+        output_path = Path(path) if path is not None else self._default_save_path(session)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(
+            json.dumps(
+                session.model_dump(mode="json"),
+                indent=2,
+                ensure_ascii=True,
+            ),
+            encoding="utf-8",
+        )
+        return output_path
+
+    def _default_save_path(self, session: CoreSession) -> Path:
+        suffix = "take" if session.status == "take_completed" else session.status
+        filename = (
+            f"{_filename_timestamp()}_"
+            f"{_filename_part(session.session_id)}_"
+            f"{suffix}.json"
+        )
+        return self.runs_dir / "sessions" / filename
 
     def start_rehearsal(self, session: CoreSession) -> CoreSession:
         instructions: list[ActorRehearsalInstruction] = []
@@ -140,47 +168,6 @@ class SessionService:
         session.status = "ready"
         session.updated_at = _utc_now()
         return session
-
-    def save_rehearsal(self, session: CoreSession) -> CoreSession:
-        instructions_by_actor = self._instructions_by_actor(session)
-        paths: list[str] = []
-        for actor in session.actors:
-            instruction = instructions_by_actor[actor.actor_id]
-            path = save_experiment_log(
-                self._build_rehearsal_log_payload(session, actor, instruction),
-                runs_dir=self.runs_dir / "rehearsal_post_read",
-            )
-            paths.append(str(path))
-        session.rehearsal_save_paths = paths
-        session.updated_at = _utc_now()
-        return session
-
-    def load_rehearsal(
-        self,
-        paths: Sequence[Path | str],
-        session: CoreSession | None = None,
-    ) -> CoreSession:
-        if not paths:
-            raise ValueError("at least one rehearsal save path is required")
-
-        loaded = [self._load_rehearsal_log(path) for path in paths]
-        scene = loaded[0]["scene"]
-        actors = [item["actor"] for item in loaded]
-        instructions = [item["instruction"] for item in loaded]
-        target = session or CoreSession(
-            session_id=f"{scene.scene_id}-runtime-session",
-            scene=scene,
-            actors=actors,
-            created_at=_utc_now(),
-        )
-        target.scene = scene
-        target.actors = actors
-        target.rehearsal_instructions = instructions
-        target.rehearsal_save_paths = [str(Path(path)) for path in paths]
-        self._clear_latest_take(target)
-        target.status = "ready"
-        target.updated_at = _utc_now()
-        return target
 
     def run_take(
         self,
@@ -238,66 +225,3 @@ class SessionService:
         if set(instructions_by_actor) != actor_ids:
             raise ValueError("one rehearsal instruction per actor is required")
         return instructions_by_actor
-
-    @staticmethod
-    def _build_rehearsal_log_payload(
-        session: CoreSession,
-        actor: ActorConfig,
-        instruction: ActorRehearsalInstruction,
-    ) -> dict[str, Any]:
-        return {
-            "run_type": "rehearsal_post_read",
-            "post_read_info": {
-                "input": {
-                    "mode": "runtime_session",
-                    "session_id": session.session_id,
-                    "character_name": actor.character_name,
-                    "based_on_character": actor.based_on_character,
-                    "actor_id": actor.actor_id,
-                    "source_corpus_id": actor.source_corpus_id,
-                    "scene_id": session.scene.scene_id,
-                    "scene": _scene_text(session.scene),
-                }
-            },
-            "instruction": instruction,
-        }
-
-    @staticmethod
-    def _load_rehearsal_log(path: Path | str) -> dict[str, Any]:
-        log_path = Path(path)
-        payload = json.loads(log_path.read_text(encoding="utf-8"))
-        if payload.get("run_type") != "rehearsal_post_read":
-            raise ValueError("rehearsal save must have run_type rehearsal_post_read")
-        input_info = payload.get("post_read_info", {}).get("input", {})
-        if not isinstance(input_info, dict):
-            raise ValueError("rehearsal save input must be an object")
-        instruction_payload = payload.get("instruction")
-        if not isinstance(instruction_payload, dict):
-            raise ValueError("rehearsal save must contain an instruction")
-        instruction = ActorRehearsalInstruction.model_validate(instruction_payload)
-        first_source = _first_source(instruction)
-        actor_id = input_info.get("actor_id") or (
-            first_source.actor_id if first_source is not None else None
-        )
-        source_corpus_id = input_info.get("source_corpus_id") or (
-            first_source.corpus_id if first_source is not None else None
-        )
-        character_name = input_info.get("character_name")
-        if not actor_id or not source_corpus_id or not character_name:
-            raise ValueError("rehearsal save is missing actor metadata")
-        scene_text = input_info.get("scene") or ""
-        return {
-            "actor": ActorConfig(
-                actor_id=str(actor_id),
-                character_name=str(character_name),
-                based_on_character=str(
-                    input_info.get("based_on_character") or character_name
-                ),
-                source_corpus_id=str(source_corpus_id),
-            ),
-            "scene": Scene(
-                scene_id=str(input_info.get("scene_id") or "runtime-scene"),
-                description=str(scene_text),
-            ),
-            "instruction": instruction,
-        }

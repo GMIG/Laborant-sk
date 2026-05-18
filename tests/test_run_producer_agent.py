@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from storylab.rag_lab.models import CoreSession, ProducerAgentResult, Scene
 
-from scripts.run_producer_agent import run_loop
+from scripts.run_producer_agent import DEFAULT_SESSION_PATH, parse_args, run_loop
 
 
 class FakeAgent:
@@ -40,3 +40,15 @@ def test_run_loop_invokes_agent_until_exit_and_prints_tool_summary():
         "[tool] run_take",
     ]
 
+
+def test_parse_args_defaults_session_phase_to_draft():
+    args = parse_args([])
+
+    assert args.session == DEFAULT_SESSION_PATH
+    assert args.phase == "draft"
+
+
+def test_parse_args_accepts_session_phase():
+    args = parse_args(["--phase", "ready"])
+
+    assert args.phase == "ready"

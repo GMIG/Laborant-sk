@@ -11,13 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.models import ProducerAgentResult
+from storylab.rag_lab.models import ProducerAgentResult, SessionStatus
 from storylab.rag_lab.producer_agent import ProducerAgent
 from storylab.rag_lab.session_service import SessionService
 
 
 DEFAULT_SESSION_PATH = Path("preset") / "sample_runtime_session.json"
 EXIT_COMMANDS = {"exit", "quit"}
+SESSION_PHASES: tuple[SessionStatus, ...] = ("draft", "ready", "take_completed")
 
 
 class ProducerAgentLike(Protocol):
@@ -36,6 +37,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--log-level",
         default="INFO",
         help="Python logging level for producer-agent tool calls.",
+    )
+    parser.add_argument(
+        "--phase",
+        choices=SESSION_PHASES,
+        default="draft",
+        help="Expected status of the session seed JSON file.",
     )
     return parser.parse_args(argv)
 
@@ -71,11 +78,10 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=args.log_level.upper(), format="%(levelname)s:%(message)s")
 
     service = SessionService()
-    session = service.create_from_json_file(args.session)
+    session = service.create_from_json_file(args.session, phase=args.phase)
     agent = ProducerAgent(session=session, session_service=service)
     run_loop(agent)
 
 
 if __name__ == "__main__":
     main()
-
