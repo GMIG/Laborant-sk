@@ -26,11 +26,12 @@ MISSING_REHEARSAL_MESSAGE = (
     "Cannot run a take before rehearsal instructions exist for every actor. "
     "Start rehearsal first."
 )
-ToolEventCallback = Callable[[ProducerToolEvent], None]
 
 
 class RuntimeEventSink(Protocol):
-    def producer_tool_event(self, event: ProducerToolEvent) -> None: ...
+    def producer_tool_started_event(self, event: ProducerToolEvent) -> None: ...
+
+    def producer_tool_ended_event(self, event: ProducerToolEvent) -> None: ...
 
     def actor_turn(self, entry: RecentDialogueEntry) -> None: ...
 
@@ -66,7 +67,6 @@ class ProducerAgent:
         )
         self.chat_history = InMemoryChatMessageHistory()
         self._tool_events: list[ProducerToolEvent] = []
-        self._tool_event_callback: ToolEventCallback | None = None
         self._event_sink: RuntimeEventSink | None = None
         self.tools = self._build_tools()
         self.agent_app = agent_app
@@ -78,7 +78,6 @@ class ProducerAgent:
     def invoke(
         self,
         user_input: str,
-        on_tool_event: ToolEventCallback | None = None,
         event_sink: RuntimeEventSink | None = None,
     ) -> ProducerAgentResult:
         messages = [
@@ -87,7 +86,6 @@ class ProducerAgent:
             HumanMessage(content=user_input),
         ]
         self._tool_events = []
-        self._tool_event_callback = on_tool_event
         self._event_sink = event_sink
         try:
             if self.agent_app is None:
@@ -134,7 +132,6 @@ class ProducerAgent:
                 tool_events=list(self._tool_events),
             )
         finally:
-            self._tool_event_callback = None
             self._event_sink = None
 
     def _build_tools(self) -> list[BaseTool]:
@@ -153,7 +150,7 @@ class ProducerAgent:
                 "director_instruction": director_instruction,
                 "max_turns": max_turns,
             }
-            self._emit_tool_event(
+            self._emit_started_event(
                 ProducerToolEvent(
                     phase="started",
                     tool_name="run_take",
@@ -166,7 +163,7 @@ class ProducerAgent:
             )
             logger.info("ProducerAgent invoking tool run_take with args: %s", args)
             if not self._has_rehearsal_for_all_actors():
-                self._emit_tool_event(
+                self._emit_ended_event(
                     ProducerToolEvent(
                         phase="completed",
                         tool_name="run_take",
@@ -195,7 +192,7 @@ class ProducerAgent:
                     f"Generated a {turns}-turn take with director instruction: "
                     f"{director_instruction}."
                 )
-                self._emit_tool_event(
+                self._emit_ended_event(
                     ProducerToolEvent(
                         phase="completed",
                         tool_name="run_take",
@@ -205,7 +202,7 @@ class ProducerAgent:
                 )
                 return summary
             except Exception as exc:
-                self._emit_tool_event(
+                self._emit_ended_event(
                     ProducerToolEvent(
                         phase="error",
                         tool_name="run_take",
@@ -219,7 +216,7 @@ class ProducerAgent:
 
     def _run_start_rehearsal_tool(self) -> str:
         args = self._safe_session_args()
-        self._emit_tool_event(
+        self._emit_started_event(
             ProducerToolEvent(
                 phase="started",
                 tool_name="start_rehearsal",
@@ -239,7 +236,7 @@ class ProducerAgent:
             self.session = self.session_service.start_rehearsal(self.session)
             count = len(self.session.rehearsal_instructions)
             summary = f"Started rehearsal for {count} actor(s)."
-            self._emit_tool_event(
+            self._emit_ended_event(
                 ProducerToolEvent(
                     phase="completed",
                     tool_name="start_rehearsal",
@@ -249,7 +246,7 @@ class ProducerAgent:
             )
             return summary
         except Exception as exc:
-            self._emit_tool_event(
+            self._emit_ended_event(
                 ProducerToolEvent(
                     phase="error",
                     tool_name="start_rehearsal",
@@ -259,21 +256,23 @@ class ProducerAgent:
             )
             raise
 
-    def _emit_tool_event(self, event: ProducerToolEvent) -> None:
+    def _emit_started_event(self, event: ProducerToolEvent) -> None:
         self._tool_events.append(event)
-        if self._tool_event_callback is None:
-            pass
-        else:
-            try:
-                self._tool_event_callback(event)
-            except Exception as exc:
-                logger.warning("ProducerAgent tool event callback error: %s", exc)
         if self._event_sink is None:
             return
         try:
-            self._event_sink.producer_tool_event(event)
+            self._event_sink.producer_tool_started_event(event)
         except Exception as exc:
-            logger.warning("ProducerAgent event sink tool event error: %s", exc)
+            logger.warning("ProducerAgent event sink start event error: %s", exc)
+
+    def _emit_ended_event(self, event: ProducerToolEvent) -> None:
+        self._tool_events.append(event)
+        if self._event_sink is None:
+            return
+        try:
+            self._event_sink.producer_tool_ended_event(event)
+        except Exception as exc:
+            logger.warning("ProducerAgent event sink end event error: %s", exc)
 
     def _emit_actor_turn(self, entry: RecentDialogueEntry) -> None:
         if self._event_sink is None:

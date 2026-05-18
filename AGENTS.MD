@@ -51,6 +51,7 @@ Not allowed:
 
 - Do not change existing behavior unless asked.
 - If behavior changes, make it explicit.
+- Do not infer backend tool execution or state transitions from user message text when the correct fix is to expose a real runtime callback or event.
 
 ---
 
@@ -100,23 +101,6 @@ The long-term application goal is to let a user select public-domain literary co
 
 The current implementation priority is narrower:
 
-```text
-Build the RAG Lab first.
-```
-
-The RAG Lab should prove corpus ingestion, retrieval, RAG response generation, RAG evaluation, rehearsal-phase instruction generation, and actor-prompt injection before the full Session / Take / Director system is built.
-
-## Repository bootstrap
-
-If starting from an empty repository, keep setup simple and conventional.
-
-- Use a local Python virtual environment named `.venv`.
-- Keep dependency management in `requirements.txt` for the first milestone.
-- Create `.env.example` with placeholders, but never overwrite or commit `.env`.
-- Initialize Git if needed and create a `.gitignore` before generating corpora or run logs.
-- Do not commit `.venv`, `.env`, generated vector stores, cache folders, or large experiment logs.
-- Track lightweight placeholders such as `corpora/.gitkeep` and `runs/rag_lab/.gitkeep`.
-- Do not introduce Poetry, Pipenv, Hatch, Docker, CI, or deployment setup unless explicitly requested.
 
 Suggested first dependencies for RAG Lab:
 
@@ -137,22 +121,6 @@ ruff
 pyright
 ```
 
-## Current RAG Lab Scope
-
-Focus on reusable RAG infrastructure:
-
-- corpus ingestion
-- corpus registry
-- persistent vector store per corpus or clearly separated namespace
-- retrieval from corpus
-- rehearsal source note generation
-- actor-specific rehearsal query generation
-- actor-specific rehearsal instruction generation
-- RAG evaluation
-- actor prompt injection
-- actor output evaluation
-- run logging for experiments
-
 ## Project terminology
 
 Use these terms consistently.
@@ -169,7 +137,7 @@ The canonical literary source material.
 
 ### Session
 
-A persistent rehearsal container used in the future full app.
+A rehearsal container used in the future full app.
 
 A session will store:
 
@@ -181,8 +149,6 @@ A session will store:
 - editable actor and director prompts
 - accepted dialogue memory
 - saved takes
-
-The RAG Lab may use a minimal draft session record for rehearsal experiments, but it does not need full session logic yet.
 
 ### Scene
 
@@ -242,33 +208,11 @@ Accepted generated dialogue from a session. It must stay separate from the sourc
 Codebase always have precedence over The UML files. 
 
 
-### Build Incrementally and Modularly
-
-The UML files describe target boundaries and future integration points. Do not scaffold the full application in one pass.
-
-Build small reusable vertical slices first. For the current milestone, prioritize modules that can later become:
-
-- `CorpusService`
-- `CorpusRegistry`
-- direct retrieval through `CorpusService`
-- rehearsal query and instruction generation
-- actor prompt injection logic
-- evaluation utilities
-
-Add Session / Take / Director modules only when the current task requires them or when explicitly requested. When adding them, keep them narrow, testable, and aligned with the UML boundaries instead of creating broad boilerplate.
-
 ### Keep state ownership clear
 
 Do not create a broad `ContextManager` or heavy `ContextBuilder`.
 
 Context assembly should stay close to the service that uses it. A thin prompt/message formatting helper is acceptable, but it must not load state, retrieve source data, call LLMs, or own lifecycle logic.
-
-### LLMs propose, the application executes
-
-For the future full app:
-
-- director may recommend accept/restart/stop
-- the application orchestrator validates and applies state transitions
 
 ### Prefer clean dispatch patterns
 
@@ -301,57 +245,9 @@ Use LangChain where it is useful, especially for:
 
 Do not force LangChain to own the whole domain model. StoryLab owns Session, Scene, Take, prompt snapshot, and memory semantics.
 
-## Corpus storage rules
-
-Each corpus should have a durable identity and metadata.
-
-Recommended corpus artifacts:
-
-```text
-corpora/
-  <corpus_id>/
-    corpus_info.json
-    source.txt
-    chunks.jsonl
-    vector_store/
-```
-
-`corpus_info.json` should include at least:
-
-- corpus id
-- title
-- author, if known
-- language
-- source path
-- vector store path
-- embedding model
-- chunking configuration
-- chunk count
-- creation timestamp
-- status
-
-## RAG Lab requirements
-
-The RAG Lab should support the following pipeline:
-
-```text
-1. Ingest corpus
-2. Create or load a draft session record
-3. Capture actor names, actor source corpus selections, and scene or stage
-4. For each actor, generate a Director pre-read RAG query
-5. Retrieve chunks from that actor's selected corpus
-6. Generate a rehearsal source note for that actor
-7. Evaluate the rehearsal source note
-8. Generate Director post-read rehearsal instructions for that actor
-9. Inject rehearsal instructions into the actor prompt
-10. Generate actor response
-11. Evaluate actor response
-12. Save experiment logs
-```
-
 ## Experiment runner
 
-Use `scripts/run_experiment.py` as the only RAG Lab experiment runner. Keep
+Use `scripts/run_experiment.py` as the experiment runner. Keep
 `scripts/ingest_corpus.py` separate for corpus setup.
 
 Approved experiment operations are:
@@ -392,20 +288,6 @@ Experiment outputs are written to `runs/experiments/` with filenames ending in
 sanitized `settings`. Never write secrets to experiment outputs; save
 `openrouter_api_key` as `null`.
 
-Do not reintroduce the old `scripts/run_*.py` experiment runners. If a new
-experiment operation is required, add it to the explicit runner registry, create
-one complete input envelope, and add focused tests.
-
-## Evaluation principles
-
-Use multiple evaluation layers.
-
-- Manual retrieval inspection is allowed and encouraged at first.
-- Use RAGAS for narrow RAG evaluation such as context relevance, faithfulness, response relevancy, and context recall when reference answers exist.
-- Do not use RAGAS to claim that a scene is dramatically good.
-- Use a structured LLM judge for actor response qualities such as source grounding, instruction following, source note use without copying, avoiding both sides of dialogue, avoiding over-explanation, and genericness risk.
-- Evaluate rehearsal instructions for whether they preserve source ids, stay actor-specific, and avoid copying source fragments into actor-ready prose.
-- Future app feedback can include human ratings, but the RAG Lab may start with saved JSON logs and manual review.
 
 ## Prompting rules
 
@@ -447,37 +329,15 @@ Prefer small, testable units.
 
 Use typed data structures where practical:
 
-- dataclasses
 - Pydantic models
+- dataclasses
 - typed dictionaries
 
 Favor explicit function boundaries over hidden global state.
 
-Log important intermediate artifacts:
-
-- retrieval query
-- actor id and actor source corpus id
-- retrieved chunk ids
-- retrieved text previews
-- generated rehearsal source note
-- generated rehearsal instructions
-- actor prompt input
-- actor output
-- evaluation scores
-
 ## Testing expectations
 
-Create tests or runnable checks for:
-
-- corpus registry writes and reads metadata
-- corpus can be loaded after process restart
-- retrieval returns chunks with corpus ids and chunk ids
-- rehearsal source note preserves source ids
-- rehearsal query generation preserves actor ids and actor source corpus ids
-- rehearsal instructions preserve source ids and remain actor-specific
-- actor prompt does not receive unlabelled source text
-- actor prompt does not receive source text from the wrong actor corpus
-- generated dialogue is not stored in corpus vector DB
+Create tests or runnable checks for newly created code
 
 ## Normal verification workflow
 

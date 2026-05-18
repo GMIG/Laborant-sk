@@ -103,3 +103,13 @@ of RetrievedChunks)
 on the output a new json file has to be created with result object. naming convention: datetime_id_
 
 I am ok with loosing backward compatibility 
+
+
+
+
+i need another minimal helper function to run session functions. same principle - input session object, but output pure json session object again. also 
+
+
+
+
+[$brainstorming](C:\\Users\\Ivan\\.codex\\skills\\brainstorming\\SKILL.md) producer_agent should be able to receive the result of the take and help with evaluation. check propt and 

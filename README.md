@@ -2,7 +2,7 @@
 
 StoryLab RAG Lab is the first reusable vertical slice for source-grounded literary scene experiments. It ingests a local text corpus, stores chunks in a persistent Chroma vector store, retrieves source fragments, generates post-read rehearsal instructions, injects those instructions into an actor prompt, and saves experiment logs.
 
-This is not the full StoryLab app. It does not implement persistent sessions, director orchestration, item inventory, prompt snapshots, or a UI. Current take support is a lightweight disposable runner for RAG Lab experiments.
+This is not the full StoryLab app. It does not implement item inventory, prompt snapshots, or durable application-level project management. Current take support is a lightweight disposable runner for RAG Lab experiments, and `char_lab_streamlit` provides a small local UI over the runtime session services.
 
 ## Setup
 
@@ -54,6 +54,44 @@ Non-secret model, prompt, path, embedding, and rehearsal defaults live in
 ```
 
 Text generation steps require the relevant model settings and fail fast when they are missing. Corpus ingestion and retrieval still support deterministic local embeddings for smoke tests and offline development.
+
+## Char Lab Streamlit UI
+
+Run the local Streamlit UI from the repository root:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run char_lab_streamlit\app.py
+```
+
+Streamlit prints a local URL, usually:
+
+```text
+http://localhost:8501
+```
+
+The UI starts with settings unlocked and no active runtime session. Edit the
+left-panel settings, then click `Start session`. Starting a session creates a
+fresh draft `CoreSession`, creates a new `ProducerAgent`, locks settings, and
+clears any previous ProducerAgent chat or dialogue.
+
+The left panel exposes the editable session configuration:
+
+- session id, max turns, and rehearsal retrieval top-k
+- two actor configs: actor id, character name, based-on character, corpus id, model, temperature, max tokens, prompt path, and reasoning JSON
+- scene fields: scene id, description, stage description, surroundings, premise, initial conversation item, and constraints JSON
+- optional director config
+
+While settings are unlocked, the saved-session dropdown loads JSON files from
+`runs/sessions/`. Selecting a saved session imports its editable values into the
+form using `SessionService.create_from_json_file`. Saved runtime artifacts such
+as rehearsal instruction counts, save-path counts, latest take turn count, and
+timestamps are shown read-only. They are not carried into the next session:
+`Start session` always creates a clean draft runtime session from the current
+form values.
+
+After the session is started, use the ProducerAgent chat to start rehearsal and
+run takes. Actor turns stream into the Dialogue panel, and ProducerAgent tool
+status appears in the ProducerAgent chat.
 
 ## Experiment Scenarios
 
@@ -182,7 +220,7 @@ Use an explicit selector when you need a value from the previous run's resolved 
 
 Supported selectors are `result` and `input.<field_name>`. The runner rejects missing files, unsupported selectors, missing selected fields, and values that do not validate for the operation argument.
 
-### Typical Flow
+### Experiment flow
 
 Run pre-read query generation:
 
@@ -213,6 +251,49 @@ Use two actor instruction outputs to run a disposable take:
 ```powershell
 python scripts/run_experiment.py run_take --input experiment_input_templates/run_take_input.json
 ```
+
+## Session Runner
+
+Use `scripts/run_session.py` for file-based runtime session operations. The
+runner currently starts rehearsal from a saved `CoreSession` JSON file, writes
+the updated session JSON, and prints the output path.
+
+Start rehearsal from a draft session:
+
+```powershell
+python scripts/run_session.py start_rehearsal_from_draft `
+  --input preset/sample_runtime_session.json `
+  --output runs/sessions/room-clearout-ready.json
+```
+
+Start rehearsal again from an already ready session:
+
+```powershell
+python scripts/run_session.py start_rehearsal_from_ready `
+  --input runs/sessions/room-clearout-ready.json `
+  --output runs/sessions/room-clearout-refreshed.json
+```
+
+Omit `--output` to use the default save path under `runs/sessions/`:
+
+```powershell
+python scripts/run_session.py start_rehearsal_from_draft --input preset/sample_runtime_session.json
+```
+
+Operations:
+
+- `start_rehearsal_from_draft`: loads an input session whose `status` is
+  `draft`, runs rehearsal for each actor, and saves the session with `status`
+  `ready`.
+- `start_rehearsal_from_ready`: loads an input session whose `status` is
+  `ready`, regenerates rehearsal instructions, clears any latest take, and saves
+  the refreshed `ready` session.
+
+The input file must be a complete `CoreSession` JSON object with `status`,
+`scene`, and at least one actor. For ready-session inputs, one rehearsal
+instruction per actor is required before the runner can refresh rehearsal.
+
+
 
 ## Tests
 

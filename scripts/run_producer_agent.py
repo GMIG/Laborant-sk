@@ -11,7 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.models import ProducerAgentResult, ProducerToolEvent, SessionStatus
+from storylab.rag_lab.models import (
+    ProducerAgentResult,
+    ProducerToolEvent,
+    RecentDialogueEntry,
+    SessionStatus,
+)
 from storylab.rag_lab.producer_agent import ProducerAgent
 from storylab.rag_lab.session_service import SessionService
 
@@ -25,8 +30,16 @@ class ProducerAgentLike(Protocol):
     def invoke(
         self,
         user_input: str,
-        on_tool_event: Callable[[ProducerToolEvent], None] | None = None,
+        event_sink: "RuntimeEventSinkLike | None" = None,
     ) -> ProducerAgentResult: ...
+
+
+class RuntimeEventSinkLike(Protocol):
+    def producer_tool_started_event(self, event: ProducerToolEvent) -> None: ...
+
+    def producer_tool_ended_event(self, event: ProducerToolEvent) -> None: ...
+
+    def actor_turn(self, entry: RecentDialogueEntry) -> None: ...
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -57,6 +70,17 @@ def run_loop(
     input_func: Callable[[str], str] = input,
     print_func: Callable[[str], None] = print,
 ) -> None:
+    class PrintEventSink:
+        def producer_tool_started_event(self, event: ProducerToolEvent) -> None:
+            print_func(f"Producer: {event.message}")
+
+        def producer_tool_ended_event(self, event: ProducerToolEvent) -> None:
+            return None
+
+        def actor_turn(self, entry: RecentDialogueEntry) -> None:
+            return None
+
+    sink = PrintEventSink()
     while True:
         try:
             user_input = input_func("> ")
@@ -69,11 +93,7 @@ def run_loop(
         if not command:
             continue
 
-        def print_tool_event(event: ProducerToolEvent) -> None:
-            if event.phase == "started":
-                print_func(f"Producer: {event.message}")
-
-        result = agent.invoke(command, on_tool_event=print_tool_event)
+        result = agent.invoke(command, event_sink=sink)
         print_func(f"Producer: {result.message}")
         if result.tool_name is not None:
             print_func(f"[tool] {result.tool_name}")

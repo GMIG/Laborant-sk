@@ -143,11 +143,15 @@ class FakeAgentApp:
 
 class RecordingEventSink:
     def __init__(self) -> None:
-        self.tool_events: list[ProducerToolEvent] = []
+        self.started_events: list[ProducerToolEvent] = []
+        self.ended_events: list[ProducerToolEvent] = []
         self.actor_turns: list[RecentDialogueEntry] = []
 
-    def producer_tool_event(self, event: ProducerToolEvent) -> None:
-        self.tool_events.append(event)
+    def producer_tool_started_event(self, event: ProducerToolEvent) -> None:
+        self.started_events.append(event)
+
+    def producer_tool_ended_event(self, event: ProducerToolEvent) -> None:
+        self.ended_events.append(event)
 
     def actor_turn(self, entry: RecentDialogueEntry) -> None:
         self.actor_turns.append(entry)
@@ -374,7 +378,7 @@ def test_producer_agent_start_rehearsal_event_uses_safe_session_args(tmp_path):
     }
 
 
-def test_producer_agent_emits_live_tool_events_before_service_call(tmp_path):
+def test_producer_agent_emits_live_started_event_before_service_call(tmp_path):
     class EventAwareSessionService(FakeSessionService):
         def __init__(self, seen_events: list[str]) -> None:
             super().__init__()
@@ -394,6 +398,19 @@ def test_producer_agent_emits_live_tool_events_before_service_call(tmp_path):
                 max_turns=max_turns,
                 on_turn=on_turn,
             )
+
+    class OrderedSink(RecordingEventSink):
+        def __init__(self, seen_events: list[str]) -> None:
+            super().__init__()
+            self.seen_events = seen_events
+
+        def producer_tool_started_event(self, event: ProducerToolEvent) -> None:
+            self.seen_events.append(f"started:{event.message}")
+            super().producer_tool_started_event(event)
+
+        def producer_tool_ended_event(self, event: ProducerToolEvent) -> None:
+            self.seen_events.append(f"ended:{event.message}")
+            super().producer_tool_ended_event(event)
 
     app = FakeAgentApp(
         {
@@ -422,22 +439,24 @@ def test_producer_agent_emits_live_tool_events_before_service_call(tmp_path):
         settings=_settings(tmp_path),
         agent_app=app,
     )
+    sink = OrderedSink(seen_events)
 
     result = agent.invoke(
         "run two turns, quieter",
-        on_tool_event=lambda event: seen_events.append(
-            f"{event.phase}:{event.message}"
-        ),
+        event_sink=sink,
     )
 
     assert result.tool_name == "run_take"
+    assert [event.message for event in sink.started_events] == [
+        "Starting take: make it quieter. Turns: 2."
+    ]
     assert seen_events == [
         "started:Starting take: make it quieter. Turns: 2.",
         "service_call",
-        (
-            "completed:Generated a 2-turn take with director instruction: "
-            "make it quieter."
-        ),
+        "ended:Generated a 2-turn take with director instruction: make it quieter.",
+    ]
+    assert [event.message for event in sink.ended_events] == [
+        "Generated a 2-turn take with director instruction: make it quieter."
     ]
 
 
@@ -469,11 +488,12 @@ def test_producer_agent_emits_tool_events_to_runtime_event_sink(tmp_path):
     result = agent.invoke("start rehearsal", event_sink=sink)
 
     assert result.tool_name == "start_rehearsal"
-    assert [event.phase for event in sink.tool_events] == ["started", "completed"]
-    assert sink.tool_events[0].message == (
+    assert [event.phase for event in sink.started_events] == ["started"]
+    assert [event.phase for event in sink.ended_events] == ["completed"]
+    assert sink.started_events[0].message == (
         "Starting rehearsal for 1 actor(s) in session session-room."
     )
-    assert sink.tool_events == result.tool_events
+    assert sink.started_events + sink.ended_events == result.tool_events
 
 
 def test_producer_agent_forwards_actor_turns_to_runtime_event_sink(tmp_path):
@@ -507,7 +527,8 @@ def test_producer_agent_forwards_actor_turns_to_runtime_event_sink(tmp_path):
     result = agent.invoke("run two turns, quieter", event_sink=sink)
 
     assert result.tool_name == "run_take"
-    assert [event.phase for event in sink.tool_events] == ["started", "completed"]
+    assert [event.phase for event in sink.started_events] == ["started"]
+    assert [event.phase for event in sink.ended_events] == ["completed"]
     assert [entry.dialogue_number for entry in sink.actor_turns] == [1]
     assert sink.actor_turns[0].actor_id == "fekla"
     assert sink.actor_turns[0].character_name == "Fekla"
@@ -519,50 +540,16 @@ def test_producer_agent_forwards_actor_turns_to_runtime_event_sink(tmp_path):
     assert "We cannot throw that away" not in history_text
 
 
-def test_producer_agent_keeps_on_tool_event_compatible_with_event_sink(tmp_path):
-    app = FakeAgentApp(
-        {
-            "messages": [
-                AIMessage(
-                    content="",
-                    tool_calls=[
-                        {
-                            "name": "start_rehearsal",
-                            "args": {},
-                            "id": "call_1",
-                        }
-                    ],
-                ),
-            ]
-        }
-    )
-    sink = RecordingEventSink()
-    callback_events: list[ProducerToolEvent] = []
-    agent = ProducerAgent(
-        session=_session(),
-        session_service=FakeSessionService(),
-        settings=_settings(tmp_path),
-        agent_app=app,
-    )
-
-    result = agent.invoke(
-        "start rehearsal",
-        on_tool_event=callback_events.append,
-        event_sink=sink,
-    )
-
-    assert result.tool_name == "start_rehearsal"
-    assert callback_events == result.tool_events
-    assert sink.tool_events == result.tool_events
-
-
 def test_producer_agent_logs_runtime_event_sink_errors_and_continues(
     tmp_path,
     caplog,
 ):
     class ErrorSink:
-        def producer_tool_event(self, event: ProducerToolEvent) -> None:
-            raise RuntimeError(f"tool sink failed: {event.phase}")
+        def producer_tool_started_event(self, event: ProducerToolEvent) -> None:
+            raise RuntimeError(f"start sink failed: {event.phase}")
+
+        def producer_tool_ended_event(self, event: ProducerToolEvent) -> None:
+            raise RuntimeError(f"end sink failed: {event.phase}")
 
         def actor_turn(self, entry: RecentDialogueEntry) -> None:
             raise RuntimeError(f"actor sink failed: {entry.dialogue_number}")
@@ -598,7 +585,8 @@ def test_producer_agent_logs_runtime_event_sink_errors_and_continues(
 
     assert result.tool_name == "run_take"
     assert result.tool_error is None
-    assert "ProducerAgent event sink tool event error" in caplog.text
+    assert "ProducerAgent event sink start event error" in caplog.text
+    assert "ProducerAgent event sink end event error" in caplog.text
     assert "ProducerAgent event sink actor turn error" in caplog.text
 
 

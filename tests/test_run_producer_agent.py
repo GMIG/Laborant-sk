@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from storylab.rag_lab.models import (
     CoreSession,
     ProducerAgentResult,
@@ -24,11 +22,11 @@ class FakeAgent:
     def invoke(
         self,
         user_input: str,
-        on_tool_event: Callable[[ProducerToolEvent], None] | None = None,
+        event_sink=None,
     ) -> ProducerAgentResult:
         self.calls.append(user_input)
-        if on_tool_event is not None:
-            on_tool_event(
+        if event_sink is not None:
+            event_sink.producer_tool_started_event(
                 ProducerToolEvent(
                     phase="started",
                     tool_name="run_take",

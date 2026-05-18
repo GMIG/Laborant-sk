@@ -363,6 +363,10 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
     )
     assert completed.latest_take_result is not None
     assert completed.latest_take_result.max_turns == 3
+    assert [
+        instruction.instruction_id
+        for instruction in take_manager.calls[0]["instructions"]
+    ] == ["fekla-instruction", "papa-instruction"]
 
 
 def test_run_take_passes_turn_callback_events_through(tmp_path):
