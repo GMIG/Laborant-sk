@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.models import (
     ActorConfig,
@@ -25,6 +27,7 @@ class TakeManager:
         max_turns: int,
         actor_llm_settings: dict[str, LLMSettings] | None = None,
         director_instruction: str = "",
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> TakeResult:
         if not actors:
             raise ValueError("actors is required")
@@ -56,14 +59,15 @@ class TakeManager:
                 llm_settings=resolved_actor_llm_settings.get(actor.actor_id),
                 director_instruction=director_instruction,
             )
-            recent_dialogue.append(
-                RecentDialogueEntry(
-                    dialogue_number=turn_index + 1,
-                    actor_id=actor.actor_id,
-                    character_name=actor.character_name,
-                    turn=turn,
-                )
+            entry = RecentDialogueEntry(
+                dialogue_number=turn_index + 1,
+                actor_id=actor.actor_id,
+                character_name=actor.character_name,
+                turn=turn,
             )
+            recent_dialogue.append(entry)
+            if on_turn is not None:
+                on_turn(entry)
 
         return TakeResult(
             scene_id=scene.scene_id,

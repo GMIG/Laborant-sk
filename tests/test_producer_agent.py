@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import logging
@@ -14,6 +15,7 @@ from storylab.rag_lab.models import (
     CoreSession,
     LLMSettings,
     ProducerAgentResult,
+    ProducerToolEvent,
     RecentDialogueEntry,
     Scene,
     SourceReference,
@@ -91,6 +93,7 @@ class FakeSessionService:
         session: CoreSession,
         director_instruction: str,
         max_turns: int | None = None,
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> CoreSession:
         self.calls.append(
             (
@@ -106,17 +109,18 @@ class FakeSessionService:
             action="touches the trunk",
             line="We cannot throw that away.",
         )
+        entry = RecentDialogueEntry(
+            dialogue_number=1,
+            actor_id="fekla",
+            character_name="Fekla",
+            turn=turn,
+        )
+        if on_turn is not None:
+            on_turn(entry)
         take_result = TakeResult(
             scene_id=session.scene.scene_id,
             max_turns=max_turns or 1,
-            recent_dialogue=[
-                RecentDialogueEntry(
-                    dialogue_number=1,
-                    actor_id="fekla",
-                    character_name="Fekla",
-                    turn=turn,
-                )
-            ],
+            recent_dialogue=[entry],
         )
         return session.model_copy(
             update={
@@ -135,6 +139,18 @@ class FakeAgentApp:
     def invoke(self, payload: dict[str, Any]) -> dict[str, Any]:
         self.seen_inputs.append(payload)
         return self.response
+
+
+class RecordingEventSink:
+    def __init__(self) -> None:
+        self.tool_events: list[ProducerToolEvent] = []
+        self.actor_turns: list[RecentDialogueEntry] = []
+
+    def producer_tool_event(self, event: ProducerToolEvent) -> None:
+        self.tool_events.append(event)
+
+    def actor_turn(self, entry: RecentDialogueEntry) -> None:
+        self.actor_turns.append(entry)
 
 
 def test_producer_agent_exposes_runtime_session_tools(tmp_path):
@@ -190,6 +206,18 @@ def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path
     assert isinstance(result, ProducerAgentResult)
     assert result.tool_name == "run_take"
     assert result.session.status == "take_completed"
+    assert [event.phase for event in result.tool_events] == [
+        "started",
+        "completed",
+    ]
+    assert result.tool_events[0].tool_name == "run_take"
+    assert result.tool_events[0].message == (
+        "Starting take: make it quieter. Turns: 2."
+    )
+    assert result.tool_events[0].args == {
+        "director_instruction": "make it quieter",
+        "max_turns": 2,
+    }
     assert service.calls == [
         (
             "run_take",
@@ -302,7 +330,276 @@ def test_producer_agent_blocks_take_when_rehearsal_is_missing(tmp_path):
         "Cannot run a take before rehearsal instructions exist for every actor. "
         "Start rehearsal first."
     )
+    assert [event.phase for event in result.tool_events] == [
+        "started",
+        "completed",
+    ]
+    assert result.tool_events[0].message == (
+        "Starting take: make it quieter. Turns: 2."
+    )
     assert service.calls == []
+
+
+def test_producer_agent_start_rehearsal_event_uses_safe_session_args(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "start_rehearsal", "args": {}, "id": "call_1"}
+                    ],
+                ),
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("start rehearsal")
+
+    assert result.tool_name == "start_rehearsal"
+    assert result.tool_events[0].message == (
+        "Starting rehearsal for 1 actor(s) in session session-room."
+    )
+    assert result.tool_events[0].args == {
+        "session_id": "session-room",
+        "status": "draft",
+        "actor_count": 1,
+        "scene_id": "room",
+    }
+
+
+def test_producer_agent_emits_live_tool_events_before_service_call(tmp_path):
+    class EventAwareSessionService(FakeSessionService):
+        def __init__(self, seen_events: list[str]) -> None:
+            super().__init__()
+            self.seen_events = seen_events
+
+        def run_take(
+            self,
+            session: CoreSession,
+            director_instruction: str,
+            max_turns: int | None = None,
+            on_turn: Callable[[RecentDialogueEntry], None] | None = None,
+        ) -> CoreSession:
+            self.seen_events.append("service_call")
+            return super().run_take(
+                session,
+                director_instruction=director_instruction,
+                max_turns=max_turns,
+                on_turn=on_turn,
+            )
+
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    seen_events: list[str] = []
+    service = EventAwareSessionService(seen_events)
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=service,
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke(
+        "run two turns, quieter",
+        on_tool_event=lambda event: seen_events.append(
+            f"{event.phase}:{event.message}"
+        ),
+    )
+
+    assert result.tool_name == "run_take"
+    assert seen_events == [
+        "started:Starting take: make it quieter. Turns: 2.",
+        "service_call",
+        (
+            "completed:Generated a 2-turn take with director instruction: "
+            "make it quieter."
+        ),
+    ]
+
+
+def test_producer_agent_emits_tool_events_to_runtime_event_sink(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "start_rehearsal",
+                            "args": {},
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    sink = RecordingEventSink()
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("start rehearsal", event_sink=sink)
+
+    assert result.tool_name == "start_rehearsal"
+    assert [event.phase for event in sink.tool_events] == ["started", "completed"]
+    assert sink.tool_events[0].message == (
+        "Starting rehearsal for 1 actor(s) in session session-room."
+    )
+    assert sink.tool_events == result.tool_events
+
+
+def test_producer_agent_forwards_actor_turns_to_runtime_event_sink(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    sink = RecordingEventSink()
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("run two turns, quieter", event_sink=sink)
+
+    assert result.tool_name == "run_take"
+    assert [event.phase for event in sink.tool_events] == ["started", "completed"]
+    assert [entry.dialogue_number for entry in sink.actor_turns] == [1]
+    assert sink.actor_turns[0].actor_id == "fekla"
+    assert sink.actor_turns[0].character_name == "Fekla"
+    assert sink.actor_turns[0].turn.action == "touches the trunk"
+    assert sink.actor_turns[0].turn.line == "We cannot throw that away."
+    history_text = "\n".join(
+        str(message.content) for message in agent.chat_history.messages
+    )
+    assert "We cannot throw that away" not in history_text
+
+
+def test_producer_agent_keeps_on_tool_event_compatible_with_event_sink(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "start_rehearsal",
+                            "args": {},
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    sink = RecordingEventSink()
+    callback_events: list[ProducerToolEvent] = []
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke(
+        "start rehearsal",
+        on_tool_event=callback_events.append,
+        event_sink=sink,
+    )
+
+    assert result.tool_name == "start_rehearsal"
+    assert callback_events == result.tool_events
+    assert sink.tool_events == result.tool_events
+
+
+def test_producer_agent_logs_runtime_event_sink_errors_and_continues(
+    tmp_path,
+    caplog,
+):
+    class ErrorSink:
+        def producer_tool_event(self, event: ProducerToolEvent) -> None:
+            raise RuntimeError(f"tool sink failed: {event.phase}")
+
+        def actor_turn(self, entry: RecentDialogueEntry) -> None:
+            raise RuntimeError(f"actor sink failed: {entry.dialogue_number}")
+
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "run_take",
+                            "args": {
+                                "director_instruction": "make it quieter",
+                                "max_turns": 2,
+                            },
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.producer_agent"):
+        result = agent.invoke("run two turns, quieter", event_sink=ErrorSink())
+
+    assert result.tool_name == "run_take"
+    assert result.tool_error is None
+    assert "ProducerAgent event sink tool event error" in caplog.text
+    assert "ProducerAgent event sink actor turn error" in caplog.text
 
 
 def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
@@ -364,6 +661,7 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
             session: CoreSession,
             director_instruction: str,
             max_turns: int | None = None,
+            on_turn: Callable[[RecentDialogueEntry], None] | None = None,
         ) -> CoreSession:
             raise ValueError("take failed")
 
@@ -393,6 +691,8 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
     result = agent.invoke("save this")
 
     assert result.tool_error == "take failed"
+    assert [event.phase for event in result.tool_events] == ["started", "error"]
+    assert result.tool_events[1].message == "take failed"
     history_text = "\n".join(
         str(message.content) for message in agent.chat_history.messages
     )

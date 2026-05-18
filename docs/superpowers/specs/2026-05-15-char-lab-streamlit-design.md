@@ -117,6 +117,13 @@ If the agent calls a tool, the displayed message should explain the completed
 action after it happens. It must remain a control-plane explanation and must not
 copy actor dialogue into ProducerAgent memory.
 
+The ProducerAgent chat should also display live tool status messages from
+`ProducerToolEvent` callbacks. When invoking the agent, pass an `on_tool_event`
+callback to `ProducerAgent.invoke(...)` and append each event to the chat UI as a
+control/status message. Render the event `message` and visually distinguish
+`started`, `completed`, and `error` phases. Event `args` may be used for compact
+debug details, but should not be shown as raw JSON by default.
+
 ## Locking Behavior
 
 Setup fields are locked by default.
@@ -195,7 +202,8 @@ Normal flow:
 
 ```text
 user chat message
-  -> ProducerAgent.invoke(message)
+  -> ProducerAgent.invoke(message, on_tool_event=callback)
+  -> callback receives ProducerToolEvent status messages
   -> ProducerAgentResult
   -> update active session from result.session
   -> append assistant control message to UI chat history
@@ -205,6 +213,12 @@ user chat message
 ProducerAgent remains responsible for choosing whether to call exactly one
 approved tool. The UI does not directly run rehearsal or takes through separate
 action buttons in the first version.
+
+`ProducerAgentResult.tool_events` should be retained in UI state for the
+completed chat turn so the visible chat transcript can show what tool was run,
+when it started, whether it completed, and any tool error. These events are
+control-plane messages only. They must not include actor dialogue or retrieved
+source fragments.
 
 ## Error Handling
 
@@ -255,6 +269,8 @@ Then verify:
 - locking setup resets dialogue and chat
 - corpus dropdown is populated from registered corpora
 - ProducerAgent chat appears underneath the dialogue window
+- ProducerToolEvent callback messages appear in the ProducerAgent chat window
+  while tools run
 - running a take updates only the dialogue window with actor dialogue
 
 ## Implementation Order

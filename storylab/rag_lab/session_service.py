@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import re
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     CoreSession,
+    RecentDialogueEntry,
     Scene,
     SessionStatus,
     TakeResult,
@@ -51,6 +53,7 @@ class TakeRunner(Protocol):
         max_turns: int,
         actor_llm_settings: dict[str, Any] | None = None,
         director_instruction: str = "",
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> TakeResult: ...
 
 
@@ -174,6 +177,7 @@ class SessionService:
         session: CoreSession,
         director_instruction: str,
         max_turns: int | None = None,
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> CoreSession:
         instructions = [
             self._instructions_by_actor(session)[actor.actor_id]
@@ -197,6 +201,7 @@ class SessionService:
             max_turns=resolved_max_turns,
             actor_llm_settings=actor_llm_settings,
             director_instruction=director_instruction,
+            on_turn=on_turn,
         )
         session.latest_take_result = take_result
         session.latest_director_instruction = director_instruction

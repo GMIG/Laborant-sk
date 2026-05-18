@@ -144,8 +144,16 @@ class CoreSession(BaseModel):
     updated_at: str | None = None
 
 
+class ProducerToolEvent(BaseModel):
+    phase: Literal["started", "completed", "error"]
+    tool_name: str
+    message: str
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
 class ProducerAgentResult(BaseModel):
     message: str
     session: CoreSession
     tool_name: str | None = None
     tool_error: str | None = None
+    tool_events: list[ProducerToolEvent] = Field(default_factory=list)

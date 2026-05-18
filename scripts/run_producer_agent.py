@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.models import ProducerAgentResult, SessionStatus
+from storylab.rag_lab.models import ProducerAgentResult, ProducerToolEvent, SessionStatus
 from storylab.rag_lab.producer_agent import ProducerAgent
 from storylab.rag_lab.session_service import SessionService
 
@@ -22,7 +22,11 @@ SESSION_PHASES: tuple[SessionStatus, ...] = ("draft", "ready", "take_completed")
 
 
 class ProducerAgentLike(Protocol):
-    def invoke(self, user_input: str) -> ProducerAgentResult: ...
+    def invoke(
+        self,
+        user_input: str,
+        on_tool_event: Callable[[ProducerToolEvent], None] | None = None,
+    ) -> ProducerAgentResult: ...
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -65,7 +69,11 @@ def run_loop(
         if not command:
             continue
 
-        result = agent.invoke(command)
+        def print_tool_event(event: ProducerToolEvent) -> None:
+            if event.phase == "started":
+                print_func(f"Producer: {event.message}")
+
+        result = agent.invoke(command, on_tool_event=print_tool_event)
         print_func(f"Producer: {result.message}")
         if result.tool_name is not None:
             print_func(f"[tool] {result.tool_name}")

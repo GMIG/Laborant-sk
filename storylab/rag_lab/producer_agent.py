@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -11,7 +12,13 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.models import CoreSession, LLMSettings, ProducerAgentResult
+from storylab.rag_lab.models import (
+    CoreSession,
+    LLMSettings,
+    ProducerAgentResult,
+    ProducerToolEvent,
+    RecentDialogueEntry,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -19,6 +26,13 @@ MISSING_REHEARSAL_MESSAGE = (
     "Cannot run a take before rehearsal instructions exist for every actor. "
     "Start rehearsal first."
 )
+ToolEventCallback = Callable[[ProducerToolEvent], None]
+
+
+class RuntimeEventSink(Protocol):
+    def producer_tool_event(self, event: ProducerToolEvent) -> None: ...
+
+    def actor_turn(self, entry: RecentDialogueEntry) -> None: ...
 
 
 class ProducerSessionService(Protocol):
@@ -29,6 +43,7 @@ class ProducerSessionService(Protocol):
         session: CoreSession,
         director_instruction: str,
         max_turns: int | None = None,
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> CoreSession: ...
 
 
@@ -50,41 +65,55 @@ class ProducerAgent:
             else None
         )
         self.chat_history = InMemoryChatMessageHistory()
-        self._tool_events: list[tuple[str, str]] = []
+        self._tool_events: list[ProducerToolEvent] = []
+        self._tool_event_callback: ToolEventCallback | None = None
+        self._event_sink: RuntimeEventSink | None = None
         self.tools = self._build_tools()
-        self.agent_app = agent_app if agent_app is not None else self._build_agent_app()
+        self.agent_app = agent_app
 
     @property
     def tool_names(self) -> list[str]:
         return [tool_item.name for tool_item in self.tools]
 
-    def invoke(self, user_input: str) -> ProducerAgentResult:
+    def invoke(
+        self,
+        user_input: str,
+        on_tool_event: ToolEventCallback | None = None,
+        event_sink: RuntimeEventSink | None = None,
+    ) -> ProducerAgentResult:
         messages = [
             *self.chat_history.messages,
             HumanMessage(content=self._session_state_text()),
             HumanMessage(content=user_input),
         ]
         self._tool_events = []
+        self._tool_event_callback = on_tool_event
+        self._event_sink = event_sink
         try:
+            if self.agent_app is None:
+                self.agent_app = self._build_agent_app()
             output = self.agent_app.invoke({"messages": messages})
             response_messages = self._extract_messages(output)
             tool_calls = self._extract_tool_calls(response_messages)
-            if len(tool_calls) > 1 or len(self._tool_events) > 1:
+            if len(tool_calls) > 1 or len(self._started_tool_events()) > 1:
                 message = "ProducerAgent called more than one tool."
                 self._record_history(user_input, message)
                 return ProducerAgentResult(
                     message=message,
                     session=self.session,
                     tool_error=message,
+                    tool_events=list(self._tool_events),
                 )
             if not self._tool_events and tool_calls:
                 tool_name, tool_args = tool_calls[0]
                 self._invoke_tool(tool_name, tool_args)
 
-            tool_name = self._tool_events[0][0] if self._tool_events else None
+            started_events = self._started_tool_events()
+            final_event = self._final_tool_event()
+            tool_name = started_events[0].tool_name if started_events else None
             message = (
-                self._tool_events[0][1]
-                if self._tool_events
+                final_event.message
+                if final_event is not None
                 else self._final_ai_message(response_messages)
             )
             self._record_history(user_input, message)
@@ -92,6 +121,7 @@ class ProducerAgent:
                 message=message,
                 session=self.session,
                 tool_name=tool_name,
+                tool_events=list(self._tool_events),
             )
         except Exception as exc:
             message = str(exc)
@@ -101,18 +131,17 @@ class ProducerAgent:
                 message=message,
                 session=self.session,
                 tool_error=message,
+                tool_events=list(self._tool_events),
             )
+        finally:
+            self._tool_event_callback = None
+            self._event_sink = None
 
     def _build_tools(self) -> list[BaseTool]:
         @tool("start_rehearsal")
         def start_rehearsal() -> str:
             """Start rehearsal for all actors in the active runtime session."""
-            logger.info("ProducerAgent invoking tool start_rehearsal")
-            self.session = self.session_service.start_rehearsal(self.session)
-            count = len(self.session.rehearsal_instructions)
-            summary = f"Started rehearsal for {count} actor(s)."
-            self._tool_events.append(("start_rehearsal", summary))
-            return summary
+            return self._run_start_rehearsal_tool()
 
         @tool("run_take")
         def run_take(
@@ -120,28 +149,165 @@ class ProducerAgent:
             max_turns: int | None = None,
         ) -> str:
             """Generate a take using an explicit director instruction."""
-            logger.info("ProducerAgent invoking tool run_take")
+            args: dict[str, Any] = {
+                "director_instruction": director_instruction,
+                "max_turns": max_turns,
+            }
+            self._emit_tool_event(
+                ProducerToolEvent(
+                    phase="started",
+                    tool_name="run_take",
+                    message=self._run_take_started_message(
+                        director_instruction=director_instruction,
+                        max_turns=max_turns,
+                    ),
+                    args=args,
+                )
+            )
+            logger.info("ProducerAgent invoking tool run_take with args: %s", args)
             if not self._has_rehearsal_for_all_actors():
-                self._tool_events.append(("run_take", MISSING_REHEARSAL_MESSAGE))
+                self._emit_tool_event(
+                    ProducerToolEvent(
+                        phase="completed",
+                        tool_name="run_take",
+                        message=MISSING_REHEARSAL_MESSAGE,
+                        args=args,
+                    )
+                )
                 return MISSING_REHEARSAL_MESSAGE
-            self.session = self.session_service.run_take(
-                self.session,
-                director_instruction=director_instruction,
-                max_turns=max_turns,
-            )
-            turns = (
-                self.session.latest_take_result.max_turns
-                if self.session.latest_take_result is not None
-                else max_turns
-            )
-            summary = (
-                f"Generated a {turns}-turn take with director instruction: "
-                f"{director_instruction}."
-            )
-            self._tool_events.append(("run_take", summary))
-            return summary
+            try:
+                run_take_args: dict[str, Any] = {
+                    "director_instruction": director_instruction,
+                    "max_turns": max_turns,
+                }
+                if self._event_sink is not None:
+                    run_take_args["on_turn"] = self._emit_actor_turn
+                self.session = self.session_service.run_take(
+                    self.session,
+                    **run_take_args,
+                )
+                turns = (
+                    self.session.latest_take_result.max_turns
+                    if self.session.latest_take_result is not None
+                    else max_turns
+                )
+                summary = (
+                    f"Generated a {turns}-turn take with director instruction: "
+                    f"{director_instruction}."
+                )
+                self._emit_tool_event(
+                    ProducerToolEvent(
+                        phase="completed",
+                        tool_name="run_take",
+                        message=summary,
+                        args=args,
+                    )
+                )
+                return summary
+            except Exception as exc:
+                self._emit_tool_event(
+                    ProducerToolEvent(
+                        phase="error",
+                        tool_name="run_take",
+                        message=str(exc),
+                        args=args,
+                    )
+                )
+                raise
 
         return [start_rehearsal, run_take]
+
+    def _run_start_rehearsal_tool(self) -> str:
+        args = self._safe_session_args()
+        self._emit_tool_event(
+            ProducerToolEvent(
+                phase="started",
+                tool_name="start_rehearsal",
+                message=(
+                    "Starting rehearsal for "
+                    f"{args['actor_count']} actor(s) in session "
+                    f"{args['session_id']}."
+                ),
+                args=args,
+            )
+        )
+        logger.info(
+            "ProducerAgent invoking tool start_rehearsal with args: %s",
+            args,
+        )
+        try:
+            self.session = self.session_service.start_rehearsal(self.session)
+            count = len(self.session.rehearsal_instructions)
+            summary = f"Started rehearsal for {count} actor(s)."
+            self._emit_tool_event(
+                ProducerToolEvent(
+                    phase="completed",
+                    tool_name="start_rehearsal",
+                    message=summary,
+                    args=args,
+                )
+            )
+            return summary
+        except Exception as exc:
+            self._emit_tool_event(
+                ProducerToolEvent(
+                    phase="error",
+                    tool_name="start_rehearsal",
+                    message=str(exc),
+                    args=args,
+                )
+            )
+            raise
+
+    def _emit_tool_event(self, event: ProducerToolEvent) -> None:
+        self._tool_events.append(event)
+        if self._tool_event_callback is None:
+            pass
+        else:
+            try:
+                self._tool_event_callback(event)
+            except Exception as exc:
+                logger.warning("ProducerAgent tool event callback error: %s", exc)
+        if self._event_sink is None:
+            return
+        try:
+            self._event_sink.producer_tool_event(event)
+        except Exception as exc:
+            logger.warning("ProducerAgent event sink tool event error: %s", exc)
+
+    def _emit_actor_turn(self, entry: RecentDialogueEntry) -> None:
+        if self._event_sink is None:
+            return
+        try:
+            self._event_sink.actor_turn(entry)
+        except Exception as exc:
+            logger.warning("ProducerAgent event sink actor turn error: %s", exc)
+
+    def _started_tool_events(self) -> list[ProducerToolEvent]:
+        return [event for event in self._tool_events if event.phase == "started"]
+
+    def _final_tool_event(self) -> ProducerToolEvent | None:
+        for event in reversed(self._tool_events):
+            if event.phase in {"completed", "error"}:
+                return event
+        return None
+
+    def _safe_session_args(self) -> dict[str, Any]:
+        return {
+            "session_id": self.session.session_id,
+            "status": self.session.status,
+            "actor_count": len(self.session.actors),
+            "scene_id": self.session.scene.scene_id,
+        }
+
+    @staticmethod
+    def _run_take_started_message(
+        *,
+        director_instruction: str,
+        max_turns: int | None,
+    ) -> str:
+        turns = "default" if max_turns is None else str(max_turns)
+        return f"Starting take: {director_instruction}. Turns: {turns}."
 
     def _session_state_text(self) -> str:
         return "\n".join(

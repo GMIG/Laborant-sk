@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import re
 from pathlib import Path
@@ -138,6 +139,7 @@ class FakeTakeManager:
         max_turns: int,
         actor_llm_settings: dict[str, object] | None = None,
         director_instruction: str = "",
+        on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> TakeResult:
         self.calls.append(
             {
@@ -147,6 +149,7 @@ class FakeTakeManager:
                 "max_turns": max_turns,
                 "director_instruction": director_instruction,
                 "actor_llm_settings": actor_llm_settings,
+                "on_turn": on_turn,
             }
         )
         turn = ActorTurn(
@@ -154,7 +157,7 @@ class FakeTakeManager:
             action="[none]",
             line="I will not move it.",
         )
-        return TakeResult(
+        result = TakeResult(
             scene_id=scene.scene_id,
             max_turns=max_turns,
             recent_dialogue=[
@@ -166,6 +169,9 @@ class FakeTakeManager:
                 )
             ],
         )
+        if on_turn is not None:
+            on_turn(result.recent_dialogue[0])
+        return result
 
 
 def _service(
@@ -357,6 +363,31 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
     )
     assert completed.latest_take_result is not None
     assert completed.latest_take_result.max_turns == 3
+
+
+def test_run_take_passes_turn_callback_events_through(tmp_path):
+    service, _, take_manager = _service(tmp_path)
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path, _ready_session_payload()),
+        phase="ready",
+    )
+    events: list[RecentDialogueEntry] = []
+
+    completed = service.run_take(
+        session,
+        director_instruction="raise the stakes without explaining",
+        max_turns=3,
+        on_turn=events.append,
+    )
+
+    assert take_manager.calls[0]["on_turn"] == events.append
+    assert completed.latest_take_result is not None
+    assert events == completed.latest_take_result.recent_dialogue
+    assert [entry.dialogue_number for entry in events] == [1]
+    assert events[0].actor_id == "fekla"
+    assert events[0].character_name == "Fekla"
+    assert events[0].turn.action == "[none]"
+    assert events[0].turn.line == "I will not move it."
 
 
 def test_run_take_rejects_missing_rehearsal_instruction_for_actor(tmp_path):

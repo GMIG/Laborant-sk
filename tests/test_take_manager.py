@@ -167,6 +167,54 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
     ]
 
 
+def test_take_manager_emits_turn_callback_events_in_generation_order():
+    actor_service = FakeActorService()
+    manager = TakeManager(actor_service=cast(ActorService, actor_service))
+    actors = [
+        _actor("actor-anna", "Actor Anna"),
+        _actor("actor-vronsky", "Actor Vronsky"),
+    ]
+    instructions = [
+        _instruction("actor-anna"),
+        _instruction("actor-vronsky"),
+    ]
+    events: list[RecentDialogueEntry] = []
+
+    result = manager.run_take(
+        actors=actors,
+        instructions=instructions,
+        scene=_scene(),
+        max_turns=3,
+        on_turn=events.append,
+    )
+
+    assert events == result.recent_dialogue
+    assert [entry.dialogue_number for entry in events] == [1, 2, 3]
+    assert [entry.actor_id for entry in events] == [
+        "actor-anna",
+        "actor-vronsky",
+        "actor-anna",
+    ]
+    assert [entry.character_name for entry in events] == [
+        "Actor Anna",
+        "Actor Vronsky",
+        "Actor Anna",
+    ]
+    assert [entry.turn.action for entry in events] == [
+        "action 1",
+        "action 2",
+        "action 3",
+    ]
+    assert [entry.turn.line for entry in events] == [
+        "line 1",
+        "line 2",
+        "line 3",
+    ]
+    assert result.scene_id == "scene-1"
+    assert result.max_turns == 3
+    assert len(result.recent_dialogue) == 3
+
+
 def test_take_manager_passes_active_actor_llm_settings_by_actor_id():
     actor_service = FakeActorService()
     manager = TakeManager(actor_service=cast(ActorService, actor_service))

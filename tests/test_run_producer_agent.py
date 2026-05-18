@@ -1,6 +1,13 @@
 from __future__ import annotations
 
-from storylab.rag_lab.models import CoreSession, ProducerAgentResult, Scene
+from collections.abc import Callable
+
+from storylab.rag_lab.models import (
+    CoreSession,
+    ProducerAgentResult,
+    ProducerToolEvent,
+    Scene,
+)
 
 from scripts.run_producer_agent import DEFAULT_SESSION_PATH, parse_args, run_loop
 
@@ -14,8 +21,24 @@ class FakeAgent:
             actors=[],
         )
 
-    def invoke(self, user_input: str) -> ProducerAgentResult:
+    def invoke(
+        self,
+        user_input: str,
+        on_tool_event: Callable[[ProducerToolEvent], None] | None = None,
+    ) -> ProducerAgentResult:
         self.calls.append(user_input)
+        if on_tool_event is not None:
+            on_tool_event(
+                ProducerToolEvent(
+                    phase="started",
+                    tool_name="run_take",
+                    message="Starting take: try it again. Turns: 1.",
+                    args={
+                        "director_instruction": "try it again",
+                        "max_turns": 1,
+                    },
+                )
+            )
         return ProducerAgentResult(
             message="Generated a take.",
             session=self.session,
@@ -36,6 +59,7 @@ def test_run_loop_invokes_agent_until_exit_and_prints_tool_summary():
 
     assert agent.calls == ["run a take"]
     assert output == [
+        "Producer: Starting take: try it again. Turns: 1.",
         "Producer: Generated a take.",
         "[tool] run_take",
     ]
