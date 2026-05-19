@@ -640,21 +640,7 @@ def _producer_chat_html(messages: list[dict[str, Any]]) -> str:
 
 def _scrollable_embed_document(body_html: str, *, scroll_selector: str) -> str:
     selector_json = json.dumps(scroll_selector)
-    return f"""<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    {_styles_html()}
-    <style>
-      html, body {{
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        overflow: hidden;
-      }}
-    </style>
-  </head>
-  <body>
+    return f"""{_styles_html()}
     {body_html}
     <script>
       const scrollSelector = {selector_json};
@@ -667,8 +653,7 @@ def _scrollable_embed_document(body_html: str, *, scroll_selector: str) -> str:
         }});
       }}
     </script>
-  </body>
-</html>"""
+"""
 
 
 def render_tool_event(event: ProducerToolEvent) -> None:

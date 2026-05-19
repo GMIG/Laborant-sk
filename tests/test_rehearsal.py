@@ -808,8 +808,8 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
 
     messages = cast(list[Any], captured["messages"])
     assert messages[0].content == "SYSTEM PROMPT WITH UNRENDERED {character_name}"
-    assert "character_name: Performer Anna" in messages[1].content
-    assert "character_name: Anna" not in messages[1].content
+    assert "character_name: Anna" in messages[1].content
+    assert "character_name: Performer Anna" not in messages[1].content
     assert "new_scene_premise:" in messages[1].content
     assert "retrieved_fragments:" in messages[1].content
     assert "Anna speaks with restraint." in messages[1].content

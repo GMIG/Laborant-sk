@@ -142,7 +142,8 @@ def test_dialogue_styles_set_explicit_line_contrast() -> None:
     assert "color: #24292f;" in css
     assert "height: 460px;" in css
     assert "box-sizing: border-box;" in css
-    assert "overflow-y: auto;" in css
+    assert "overflow-y: scroll;" in css
+    assert "scrollbar-gutter: stable;" in css
 
 
 def test_producer_chat_html_is_fixed_width_and_scrollable() -> None:
@@ -163,7 +164,8 @@ def test_producer_chat_html_is_fixed_width_and_scrollable() -> None:
     assert "width: 100%;" in css
     assert "height: 360px;" in css
     assert "background: #161b22;" in css
-    assert "overflow-y: auto;" in css
+    assert "overflow-y: scroll;" in css
+    assert "scrollbar-gutter: stable;" in css
 
 
 def test_producer_chat_html_renders_tool_events() -> None:

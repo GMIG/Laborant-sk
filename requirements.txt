@@ -5,8 +5,7 @@ langchain-community
 langchain-openai
 langchain-chroma
 chromadb
-pandas
-tqdm
+langchain-text-splitters
 streamlit
 pytest
 ruff

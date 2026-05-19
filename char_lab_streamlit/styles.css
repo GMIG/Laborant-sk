@@ -107,7 +107,8 @@
 .char-dialogue-scroll {
     box-sizing: border-box;
     height: 460px;
-    overflow-y: auto;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
     border: 1px solid #d0d7de;
     border-radius: 8px;
     background: #f6f8fa;
@@ -192,7 +193,8 @@
     box-sizing: border-box;
     width: 100%;
     height: 360px;
-    overflow-y: auto;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
     border: 1px solid #d0d7de;
     border-radius: 8px;
     background: #161b22;

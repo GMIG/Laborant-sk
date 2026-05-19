@@ -100,7 +100,7 @@ def _post_read_human_input(
     actor: ActorConfig, scene: Scene, fragments: list[RetrievedChunk]
 ) -> str:
     return (
-        f"character_name: {actor.character_name}\n\n"
+        f"character_name: {actor.based_on_character}\n\n"
         "new_scene_premise:\n"
         f"{_scene_text(scene) or 'No scene premise provided.'}\n\n"
         "retrieved_fragments:\n"
