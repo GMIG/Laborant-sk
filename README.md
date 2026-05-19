@@ -1,8 +1,21 @@
-# StoryLab RAG Lab
+# Character Lab
 
-StoryLab RAG Lab is the first reusable vertical slice for source-grounded literary scene experiments. It ingests a local text corpus, stores chunks in a persistent Chroma vector store, retrieves source fragments, generates post-read rehearsal instructions, injects those instructions into an actor prompt, and saves experiment logs.
+Character Lab is a source-grounded rehearsal room for testing the dramatic abilities of large language models.
 
-This is not the full StoryLab app. It does not implement item inventory, prompt snapshots, or durable application-level project management. Current take support is a lightweight disposable runner for RAG Lab experiments, and `char_lab_streamlit` provides a small local UI over the runtime session services.
+The project asks a practical question: can an LLM play a literary character in a new dramatic situation without becoming generic, flat, or merely imitative? Instead of asking a model to simply “act like Sherlock Holmes”, Character Lab builds character behaviour from evidence found in a local text corpus. The system retrieves relevant fragments from a literary source, transforms them into playable character instructions, and uses those instructions to generate an improvised dialogue between two LLM-powered characters.
+
+The project is built around a simple improv premise: a situation is decided in advance, the characters are prepared through source-grounded rehearsal, and then a short take is generated. A take is not treated as a final answer. It is closer to a rehearsal attempt: something that can be inspected, judged, restarted, or improved.
+
+Character Lab works best with public-domain literary texts, for example Arthur Conan Doyle’s *A Study in Scarlet*. A user selects a corpus and defines which fictional character should be reconstructed from it. The system then performs a **Read Rehearsal**: it searches the corpus for evidence about the character’s behaviour, relationships, habits, conflicts, social pressure, and likely actions. From these retrieved fragments, it creates compact acting instructions such as objectives, obstacles, tactics, subtext, and behavioural tendencies.
+
+After the rehearsal phase, two characters enter the same scene. Each character may be powered by a different LLM model, which makes the system useful not only as a creative tool, but also as a small evaluation lab for comparing how different models handle dialogue, character consistency, source grounding, and improvisational pressure.
+
+A user controls the process through a tool-enabled chatbot. The user can ask the Producer Agent to start a rehearsal, run a take, change the director’s instruction, or restart the scene. The goal is not to simulate real human psychology, but to build a practical system for dramaturgical text generation: source evidence becomes character pressure, character pressure becomes dialogue, and dialogue can be evaluated as a rehearsal result.
+
+In short, Character Lab is a compact RAG and tool-calling application for literary improvisation and LLM evaluation. It combines local corpus retrieval, character instruction generation, multi-model dialogue, and user-directed scene control in a Streamlit interface.
+
+> [!WARNING]
+> This repository is under active development and currently represents around 40% of the intended product.
 
 ## Setup
 
