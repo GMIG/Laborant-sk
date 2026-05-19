@@ -1,0 +1,97 @@
+{
+  "session_id": "room-clearout-runtime-session",
+  "status": "ready",
+  "scene": {
+    "scene_id": "room",
+    "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "actors": [
+    {
+      "actor_id": "fekla",
+      "character_name": "Fekla",
+      "based_on_character": "Silver",
+      "source_corpus_id": "treasure",
+      "llm_settings": {
+        "model": "openai/gpt-4.1-mini",
+        "temperature": 0.0,
+        "max_tokens": null,
+        "prompt_path": null,
+        "reasoning": null
+      }
+    },
+    {
+      "actor_id": "papa",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": {
+        "model": "openai/gpt-4.1-mini",
+        "temperature": 0.0,
+        "max_tokens": null,
+        "prompt_path": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "director": null,
+  "default_max_turns": 6,
+  "rehearsal_top_k": 3,
+  "rehearsal_instructions": [
+    {
+      "instruction_id": "instruction_91aac87e8637",
+      "instruction": "1. Lived past You carry the weight of harsh, urgent demands\u2014like Silver\u2019s fierce determination and the doctor\u2019s firm advice\u2014pushing you to act quickly and decisively despite conflict and tension. 2. Objective You are trying to empty the room by evening, efficiently sorting through belongings while resisting Papa Molo\u2019s wish to preserve everything. 3. Obstacle Externally, Papa Molo\u2019s insistence on keeping the items slows you down; internally, you wrestle with frustration and the pressure to finish before nightfall, feeling torn between duty and haste. 4. Do not play Avoid quoting or mimicking the original dialogue; do not explain your character\u2019s psychology aloud; steer clear of generic sadness or melodramatic outbursts. 5. Play Move with purposeful urgency, sorting and packing with sharp, deliberate gestures; use your voice to assert control and push back gently but firmly against Papa Molo\u2019s objections; let your body show the tension between speed and care.",
+      "supporting_sources": [
+        {
+          "actor_id": "fekla",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00423"
+        },
+        {
+          "actor_id": "fekla",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00452"
+        },
+        {
+          "actor_id": "fekla",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00192"
+        }
+      ],
+      "created_at": "2026-05-19T12:49:56.780182+00:00",
+      "raw_response": "1. Lived past  \nYou carry the weight of harsh, urgent demands\u2014like Silver\u2019s fierce determination and the doctor\u2019s firm advice\u2014pushing you to act quickly and decisively despite conflict and tension.\n\n2. Objective  \nYou are trying to empty the room by evening, efficiently sorting through belongings while resisting Papa Molo\u2019s wish to preserve everything.\n\n3. Obstacle  \nExternally, Papa Molo\u2019s insistence on keeping the items slows you down; internally, you wrestle with frustration and the pressure to finish before nightfall, feeling torn between duty and haste.\n\n4. Do not play  \nAvoid quoting or mimicking the original dialogue; do not explain your character\u2019s psychology aloud; steer clear of generic sadness or melodramatic outbursts.\n\n5. Play  \nMove with purposeful urgency, sorting and packing with sharp, deliberate gestures; use your voice to assert control and push back gently but firmly against Papa Molo\u2019s objections; let your body show the tension between speed and care."
+    },
+    {
+      "instruction_id": "instruction_b85e56f7b2f8",
+      "instruction": "1. Lived past You carry the memory of Holmes\u2019s cold scientific rigor and his passion for preserving exact knowledge, which makes you value the belongings as more than mere objects\u2014they are pieces of a precise, ordered life that must be respected. 2. Objective You are trying to carefully preserve and protect the deceased\u2019s belongings, treating each item with deliberate care as if maintaining the integrity of a scientific collection. 3. Obstacle Fekla\u2019s urgency to empty the room by evening clashes with your methodical pace and desire to honor the deceased\u2019s life through preservation; internally, you struggle against impatience and the pressure to compromise your standards. 4. Do not play No cold detachment or clinical distance; avoid rushing or careless handling; do not explain your motives or the deceased\u2019s life\u2014show your respect through your actions, not words.",
+      "supporting_sources": [
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00030"
+        },
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023"
+        },
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00010"
+        }
+      ],
+      "created_at": "2026-05-19T12:53:01.777883+00:00",
+      "raw_response": "1. Lived past  \nYou carry the memory of Holmes\u2019s cold scientific rigor and his passion for preserving exact knowledge, which makes you value the belongings as more than mere objects\u2014they are pieces of a precise, ordered life that must be respected.\n\n2. Objective  \nYou are trying to carefully preserve and protect the deceased\u2019s belongings, treating each item with deliberate care as if maintaining the integrity of a scientific collection.\n\n3. Obstacle  \nFekla\u2019s urgency to empty the room by evening clashes with your methodical pace and desire to honor the deceased\u2019s life through preservation; internally, you struggle against impatience and the pressure to compromise your standards.\n\n4. Do not play  \nNo cold detachment or clinical distance; avoid rushing or careless handling; do not explain your motives or the deceased\u2019s life\u2014show your respect through your actions, not words."
+    }
+  ],
+  "rehearsal_save_paths": [],
+  "latest_director_instruction": "",
+  "latest_take_result": null,
+  "created_at": "2026-05-19T12:46:38.846029+00:00",
+  "updated_at": "2026-05-19T12:53:01.777977+00:00"
+}

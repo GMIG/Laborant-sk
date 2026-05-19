@@ -1,0 +1,122 @@
+{
+  "experiment_version": 1,
+  "experiment_id": "exp_11e3e47a",
+  "operation": "generate_post_read_instruction",
+  "timestamp": "2026-05-15T13:50:03Z",
+  "input": {
+    "actor": {
+      "actor_id": "papa",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": null
+    },
+    "scene": {
+      "scene_id": "room",
+      "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+      "stage_description": null,
+      "surroundings": null,
+      "premise": null,
+      "initial_conversation_item": null,
+      "constraints": []
+    },
+    "fragments": [
+      {
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00030",
+        "text": "SHERLOCK HOLMES\u2014his limits.\n\n1. Knowledge of Literature.\u2014Nil. 2. Philosophy.\u2014Nil. 3. Astronomy.\u2014Nil. 4. Politics.\u2014Feeble. 5. Botany.\u2014Variable. Well up in belladonna, opium, and poisons generally. Knows nothing of practical gardening. 6. Geology.\u2014Practical, but limited. Tells at a glance different soils from each other. After walks has shown me splashes upon his trousers, and told me by their colour and consistence in what part of London he had received them. 7. Chemistry.\u2014Profound. 8. Anatomy.\u2014Accurate, but unsystematic. 9. Sensational Literature.\u2014Immense. He appears to know every detail of every horror perpetrated in the century. 10. Plays the violin well. 11. Is an expert singlestick player, boxer, and swordsman. 12. Has a good practical knowledge of British law.",
+        "score": 0.9575313925743103,
+        "metadata": {
+          "chunk_id": "chunk_00030",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_index": 30
+        }
+      },
+      {
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00023",
+        "text": "Holmes was certainly not a difficult man to live with. He was quiet in his ways, and his habits were regular. It was rare for him to be up after ten at night, and he had invariably breakfasted and gone out before I rose in the morning. Sometimes he spent his day at the chemical laboratory, sometimes in the dissecting-rooms, and occasionally in long walks, which appeared to take him into the lowest portions of the City. Nothing could exceed his energy when the working fit was upon him; but now and again a reaction would seize him, and for days on end he would lie upon the sofa in the sitting-room, hardly uttering a word or moving a muscle from morning to night. On these occasions I have noticed such a dreamy, vacant expression in his eyes, that I might have suspected him of being addicted to the use of some narcotic, had not the temperance and cleanliness of his whole life forbidden such a notion.",
+        "score": 1.0538188219070435,
+        "metadata": {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023",
+          "chunk_index": 23
+        }
+      },
+      {
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00010",
+        "text": "\u201cIt is not easy to express the inexpressible,\u201d he answered with a laugh. \u201cHolmes is a little too scientific for my tastes\u2014it approaches to cold-bloodedness. I could imagine his giving a friend a little pinch of the latest vegetable alkaloid, not out of malevolence, you understand, but simply out of a spirit of inquiry in order to have an accurate idea of the effects. To do him justice, I think that he would take it himself with the same readiness. He appears to have a passion for definite and exact knowledge.\u201d\n\n\u201cVery right too.\u201d\n\n\u201cYes, but it may be pushed to excess. When it comes to beating the subjects in the dissecting-rooms with a stick, it is certainly taking rather a bizarre shape.\u201d\n\n\u201cBeating the subjects!\u201d\n\n\u201cYes, to verify how far bruises may be produced after death. I saw him at it with my own eyes.\u201d\n\n\u201cAnd yet you say he is not a medical student?\u201d",
+        "score": 1.0747724771499634,
+        "metadata": {
+          "chunk_index": 10,
+          "chunk_id": "chunk_00010",
+          "corpus_id": "doyle-ethude-part1-openai"
+        }
+      }
+    ],
+    "llm_settings": null
+  },
+  "result": {
+    "instruction_id": "instruction_92541f4cf64e",
+    "instruction": "1. Lived past You carry the weight of having observed a man obsessed with exact knowledge, who treats even death with clinical detachment. This past shapes your desire to preserve the room\u2019s contents as a tribute to the owner\u2019s life, resisting cold erasure. 2. Objective You are trying to protect and preserve the belongings in the room, holding onto their meaning and resisting the rush to clear everything out. 3. Obstacle Externally, Fekla\u2019s urgency to empty the room by evening pressures you to act quickly. Internally, your memory of the owner\u2019s scientific coldness and detachment makes you question whether preserving these items truly honors him or merely clings to a sterile past. 4. Do not play No cold scientific detachment; no melodramatic grief; no explaining your thoughts or feelings aloud. 5. Physical behavior Move deliberately and carefully, handling objects as if they hold secrets. Resist Fekla\u2019s brisk pace with subtle pauses and protective gestures over the belongings.",
+    "supporting_sources": [
+      {
+        "actor_id": "papa",
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00030"
+      },
+      {
+        "actor_id": "papa",
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00023"
+      },
+      {
+        "actor_id": "papa",
+        "corpus_id": "doyle-ethude-part1-openai",
+        "chunk_id": "chunk_00010"
+      }
+    ],
+    "created_at": "2026-05-15T13:50:03.004442+00:00",
+    "raw_response": "1. Lived past  \nYou carry the weight of having observed a man obsessed with exact knowledge, who treats even death with clinical detachment. This past shapes your desire to preserve the room\u2019s contents as a tribute to the owner\u2019s life, resisting cold erasure.\n\n2. Objective  \nYou are trying to protect and preserve the belongings in the room, holding onto their meaning and resisting the rush to clear everything out.\n\n3. Obstacle  \nExternally, Fekla\u2019s urgency to empty the room by evening pressures you to act quickly. Internally, your memory of the owner\u2019s scientific coldness and detachment makes you question whether preserving these items truly honors him or merely clings to a sterile past.\n\n4. Do not play  \nNo cold scientific detachment; no melodramatic grief; no explaining your thoughts or feelings aloud.\n\n5. Physical behavior  \nMove deliberately and carefully, handling objects as if they hold secrets. Resist Fekla\u2019s brisk pace with subtle pauses and protective gestures over the belongings."
+  },
+  "settings": {
+    "project_root": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab",
+    "corpora_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\corpora",
+    "runs_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\runs",
+    "openrouter_api_key": null,
+    "openrouter_base_url": "https://openrouter.ai/api/v1",
+    "embedding_model": "text-embedding-3-small",
+    "fallback_embedding_model": "deterministic-hash-v1",
+    "rehearsal_pre_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_pre_read_query.md",
+      "reasoning": null
+    },
+    "rehearsal_post_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_post_read_json.md",
+      "reasoning": null
+    },
+    "actor_turn": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+      "reasoning": null
+    },
+    "producer_agent": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\producer_agent_prompt.md",
+      "reasoning": null
+    },
+    "rehearsal_pre_read_query_count": 3,
+    "rehearsal_retrieval_top_k": 3
+  }
+}

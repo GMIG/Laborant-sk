@@ -1,0 +1,89 @@
+{
+  "experiment_version": 1,
+  "experiment_id": "exp_50ef83c7",
+  "operation": "generate_pre_read_query",
+  "timestamp": "2026-05-15T13:35:48Z",
+  "input": {
+    "actor": {
+      "actor_id": "papa",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": null
+    },
+    "scene": {
+      "scene_id": "room",
+      "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+      "stage_description": null,
+      "surroundings": null,
+      "premise": null,
+      "initial_conversation_item": null,
+      "constraints": []
+    },
+    "llm_settings": null
+  },
+  "result": {
+    "query_id": "query_149e1619e4c8",
+    "actor_id": "papa",
+    "source_corpus_id": "doyle-ethude-part1-openai",
+    "scene_id": "room",
+    "items": [
+      {
+        "selected_category": "given_circumstances",
+        "why_this_category": "Understanding the character's environment, social rules, and recent events is crucial for navigating a situation involving clearing out a deceased person's room under time pressure.",
+        "query": "What are the given circumstances surrounding Sherlock Holmes, including his social environment, recent events, and any relevant constraints or pressures?"
+      },
+      {
+        "selected_category": "objective_or_need",
+        "why_this_category": "Knowing what Sherlock Holmes tends to want or seek helps to understand his motivations and priorities in a situation involving preservation versus urgency.",
+        "query": "What are Sherlock Holmes's primary objectives, needs, or desires in various situations?"
+      },
+      {
+        "selected_category": "obstacle_or_pressure",
+        "why_this_category": "Identifying obstacles or pressures that Sherlock Holmes faces can reveal how he might respond to conflicting demands such as preserving belongings versus meeting a deadline.",
+        "query": "What obstacles or pressures commonly affect Sherlock Holmes, including social rules, moral dilemmas, or external constraints?"
+      }
+    ],
+    "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Understanding the character's environment, social rules, and recent events is crucial for navigating a situation involving clearing out a deceased person's room under time pressure.\",\n      \"query\": \"What are the given circumstances surrounding Sherlock Holmes, including his social environment, recent events, and any relevant constraints or pressures?\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Knowing what Sherlock Holmes tends to want or seek helps to understand his motivations and priorities in a situation involving preservation versus urgency.\",\n      \"query\": \"What are Sherlock Holmes's primary objectives, needs, or desires in various situations?\"\n    },\n    {\n      \"selected_category\": \"obstacle_or_pressure\",\n      \"why_this_category\": \"Identifying obstacles or pressures that Sherlock Holmes faces can reveal how he might respond to conflicting demands such as preserving belongings versus meeting a deadline.\",\n      \"query\": \"What obstacles or pressures commonly affect Sherlock Holmes, including social rules, moral dilemmas, or external constraints?\"\n    }\n  ]\n}",
+    "created_at": "2026-05-15T13:35:48.660709+00:00"
+  },
+  "settings": {
+    "project_root": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab",
+    "corpora_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\corpora",
+    "runs_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\runs",
+    "openrouter_api_key": null,
+    "openrouter_base_url": "https://openrouter.ai/api/v1",
+    "embedding_model": "text-embedding-3-small",
+    "fallback_embedding_model": "deterministic-hash-v1",
+    "rehearsal_pre_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_pre_read_query.md",
+      "reasoning": null
+    },
+    "rehearsal_post_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_post_read_json.md",
+      "reasoning": null
+    },
+    "actor_turn": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+      "reasoning": null
+    },
+    "producer_agent": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\producer_agent_prompt.md",
+      "reasoning": null
+    },
+    "rehearsal_pre_read_query_count": 3,
+    "rehearsal_retrieval_top_k": 3
+  }
+}

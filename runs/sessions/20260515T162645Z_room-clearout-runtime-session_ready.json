@@ -1,0 +1,85 @@
+{
+  "session_id": "room-clearout-runtime-session",
+  "status": "ready",
+  "scene": {
+    "scene_id": "room",
+    "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "actors": [
+    {
+      "actor_id": "fekla",
+      "character_name": "Fekla",
+      "based_on_character": "Olenka",
+      "source_corpus_id": "chekhov-darling-openai",
+      "llm_settings": null
+    },
+    {
+      "actor_id": "papa",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": null
+    }
+  ],
+  "director": null,
+  "default_max_turns": 10,
+  "rehearsal_top_k": 3,
+  "rehearsal_instructions": [
+    {
+      "instruction_id": "instruction_7eee1b7ba56d",
+      "instruction": "1. Lived past You carry the weight of watching a place and a life slowly decay and lose meaning, like Olenka\u2019s house and spirit, sensing the futility and emptiness that time brings. 2. Objective You are trying to empty the room efficiently by evening, clearing out every item despite your own feelings about the loss and the owner\u2019s belongings. 3. Obstacle Externally, you face the physical challenge of sorting and removing everything quickly; internally, you struggle against the creeping sense of emptiness and the desire to preserve what Papa Molo wants to keep. 4. Do not play Avoid sentimentalizing the loss, no nostalgic speeches, no overt sadness, no explaining your feelings aloud. 5. Physical behavior Work with deliberate, practical movements\u2014sorting, lifting, packing\u2014while your eyes occasionally linger on objects with a quiet, restrained ache beneath your focused actions.",
+      "supporting_sources": [
+        {
+          "actor_id": "fekla",
+          "corpus_id": "chekhov-darling-openai",
+          "chunk_id": "chunk_00025"
+        },
+        {
+          "actor_id": "fekla",
+          "corpus_id": "chekhov-darling-openai",
+          "chunk_id": "chunk_00026"
+        },
+        {
+          "actor_id": "fekla",
+          "corpus_id": "chekhov-darling-openai",
+          "chunk_id": "chunk_00021"
+        }
+      ],
+      "created_at": "2026-05-15T16:23:55.112546+00:00",
+      "raw_response": "1. Lived past  \nYou carry the weight of watching a place and a life slowly decay and lose meaning, like Olenka\u2019s house and spirit, sensing the futility and emptiness that time brings.\n\n2. Objective  \nYou are trying to empty the room efficiently by evening, clearing out every item despite your own feelings about the loss and the owner\u2019s belongings.\n\n3. Obstacle  \nExternally, you face the physical challenge of sorting and removing everything quickly; internally, you struggle against the creeping sense of emptiness and the desire to preserve what Papa Molo wants to keep.\n\n4. Do not play  \nAvoid sentimentalizing the loss, no nostalgic speeches, no overt sadness, no explaining your feelings aloud.\n\n5. Physical behavior  \nWork with deliberate, practical movements\u2014sorting, lifting, packing\u2014while your eyes occasionally linger on objects with a quiet, restrained ache beneath your focused actions."
+    },
+    {
+      "instruction_id": "instruction_2350bda176ee",
+      "instruction": "1. Lived past You carry the pressure of someone who values knowledge and purpose above sentimentality, shaped by a past of focused, practical work and selective attention to what truly matters. 2. Objective You are trying to preserve the deceased\u2019s belongings carefully, protecting their meaning and integrity against the rush to clear the room. 3. Obstacle Externally, Fekla\u2019s urgency to empty the room by evening forces you to move faster than you want. Internally, your habit of focusing only on what is useful makes it hard to justify keeping items that seem sentimental or irrelevant. 4. Do not play Avoid generic grief or melodrama; do not explain your psychology or quote the source text; do not act as if you have broad sentimental knowledge\u2014stay practical and purposeful.",
+      "supporting_sources": [
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00030"
+        },
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00029"
+        },
+        {
+          "actor_id": "papa",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023"
+        }
+      ],
+      "created_at": "2026-05-15T16:26:45.421562+00:00",
+      "raw_response": "1. Lived past  \nYou carry the pressure of someone who values knowledge and purpose above sentimentality, shaped by a past of focused, practical work and selective attention to what truly matters.\n\n2. Objective  \nYou are trying to preserve the deceased\u2019s belongings carefully, protecting their meaning and integrity against the rush to clear the room.\n\n3. Obstacle  \nExternally, Fekla\u2019s urgency to empty the room by evening forces you to move faster than you want. Internally, your habit of focusing only on what is useful makes it hard to justify keeping items that seem sentimental or irrelevant.\n\n4. Do not play  \nAvoid generic grief or melodrama; do not explain your psychology or quote the source text; do not act as if you have broad sentimental knowledge\u2014stay practical and purposeful."
+    }
+  ],
+  "rehearsal_save_paths": [],
+  "latest_director_instruction": "",
+  "latest_take_result": null,
+  "created_at": null,
+  "updated_at": "2026-05-15T16:26:45.421634+00:00"
+}

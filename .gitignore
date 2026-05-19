@@ -9,5 +9,4 @@ __pycache__/
 .worktrees/
 corpora/*
 !corpora/.gitkeep
-runs/**/*.json
-runs/**/*.jsonl
+runs/legacy/*

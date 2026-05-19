@@ -1,0 +1,115 @@
+{
+  "experiment_version": 1,
+  "experiment_id": "exp_7fcc1293",
+  "operation": "retrieve_rehearsal_fragments",
+  "timestamp": "2026-05-15T13:14:38Z",
+  "input": {
+    "actor": {
+      "actor_id": "fekla",
+      "character_name": "Fekla",
+      "based_on_character": "Olenka",
+      "source_corpus_id": "chekhov-darling-openai",
+      "llm_settings": null
+    },
+    "query_plan": {
+      "query_id": "query_47d8512eb6f7",
+      "actor_id": "fekla",
+      "source_corpus_id": "chekhov-darling-openai",
+      "scene_id": "room",
+      "items": [
+        {
+          "selected_category": "given_circumstances",
+          "why_this_category": "Understanding Olenka's social and environmental context will help interpret her behavior and decisions in a situation involving clearing out a deceased person's room under time pressure.",
+          "query": "What are Olenka's given circumstances including her social status, family background, work, and recent events that shape her current world?"
+        },
+        {
+          "selected_category": "objective_or_need",
+          "why_this_category": "Knowing Olenka's objectives or needs will clarify what she aims to protect, obtain, or avoid in a scenario involving handling someone else's belongings and conflicting interests.",
+          "query": "What does Olenka tend to want, seek, protect, or avoid in her life and interactions?"
+        },
+        {
+          "selected_category": "relationships",
+          "why_this_category": "Olenka's relationships with others will influence how she navigates conflicts or cooperation when dealing with sensitive tasks like clearing a deceased person's room.",
+          "query": "How does Olenka behave in her relationships with others, including aspects of loyalty, care, authority, rivalry, or fear?"
+        }
+      ],
+      "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Understanding Olenka's social and environmental context will help interpret her behavior and decisions in a situation involving clearing out a deceased person's room under time pressure.\",\n      \"query\": \"What are Olenka's given circumstances including her social status, family background, work, and recent events that shape her current world?\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Knowing Olenka's objectives or needs will clarify what she aims to protect, obtain, or avoid in a scenario involving handling someone else's belongings and conflicting interests.\",\n      \"query\": \"What does Olenka tend to want, seek, protect, or avoid in her life and interactions?\"\n    },\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"Olenka's relationships with others will influence how she navigates conflicts or cooperation when dealing with sensitive tasks like clearing a deceased person's room.\",\n      \"query\": \"How does Olenka behave in her relationships with others, including aspects of loyalty, care, authority, rivalry, or fear?\"\n    }\n  ]\n}",
+      "created_at": "2026-05-15T13:04:09.570453+00:00"
+    },
+    "top_k": 3
+  },
+  "result": [
+    {
+      "corpus_id": "chekhov-darling-openai",
+      "chunk_id": "chunk_00025",
+      "text": "Little by little the town grew in all directions. The road became a street, and where the Tivoli and the timber-yard had been, there were new turnings and houses. How rapidly time passes! Olenka's house grew dingy, the roof got rusty, the shed sank on one side, and the whole yard was overgrown with docks and stinging-nettles. Olenka herself had grown plain and elderly; in summer she sat in the porch, and her soul, as before, was empty and dreary and full of bitterness. In winter she sat at her window and looked at the snow. When she caught the scent of spring, or heard the chime of the church bells, a sudden rush of memories from the past came over her, there was a tender ache in her heart, and her eyes brimmed over with tears; but this was only for a minute, and then came emptiness again and the sense of the futility of life. The black kitten, Briska, rubbed against her and purred softly, but Olenka was not touched by these feline caresses. That was not what she needed",
+      "score": 0.9015319347381592,
+      "metadata": {
+        "chunk_index": 25,
+        "corpus_id": "chekhov-darling-openai",
+        "chunk_id": "chunk_00025"
+      }
+    },
+    {
+      "corpus_id": "chekhov-darling-openai",
+      "chunk_id": "chunk_00026",
+      "text": ". The black kitten, Briska, rubbed against her and purred softly, but Olenka was not touched by these feline caresses. That was not what she needed. She wanted a love that would absorb her whole being, her whole soul and reason--that would give her ideas and an object in life, and would warm her old blood. And she would shake the kitten off her skirt and say with vexation:",
+      "score": 1.0334208011627197,
+      "metadata": {
+        "chunk_index": 26,
+        "corpus_id": "chekhov-darling-openai",
+        "chunk_id": "chunk_00026"
+      }
+    },
+    {
+      "corpus_id": "chekhov-darling-openai",
+      "chunk_id": "chunk_00021",
+      "text": "She repeated the veterinary surgeon's words, and was of the same opinion as he about everything. It was evident that she could not live a year without some attachment, and had found new happiness in the lodge. In any one else this would have been censured, but no one could think ill of Olenka; everything she did was so natural. Neither she nor the veterinary surgeon said anything to other people of the change in their relations, and tried, indeed, to conceal it, but without success, for Olenka could not keep a secret. When he had visitors, men serving in his regiment, and she poured out tea or served the supper, she would begin talking of the cattle plague, of the foot and mouth disease, and of the municipal slaughterhouses. He was dreadfully embarrassed, and when the guests had gone, he would seize her by the hand and hiss angrily:",
+      "score": 1.006850242614746,
+      "metadata": {
+        "chunk_id": "chunk_00021",
+        "corpus_id": "chekhov-darling-openai",
+        "chunk_index": 21
+      }
+    }
+  ],
+  "settings": {
+    "project_root": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab",
+    "corpora_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\corpora",
+    "runs_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\runs",
+    "openrouter_api_key": null,
+    "openrouter_base_url": "https://openrouter.ai/api/v1",
+    "embedding_model": "text-embedding-3-small",
+    "fallback_embedding_model": "deterministic-hash-v1",
+    "rehearsal_pre_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_pre_read_query.md",
+      "reasoning": null
+    },
+    "rehearsal_post_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_post_read_json.md",
+      "reasoning": null
+    },
+    "actor_turn": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+      "reasoning": null
+    },
+    "producer_agent": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\producer_agent_prompt.md",
+      "reasoning": null
+    },
+    "rehearsal_pre_read_query_count": 3,
+    "rehearsal_retrieval_top_k": 3
+  }
+}

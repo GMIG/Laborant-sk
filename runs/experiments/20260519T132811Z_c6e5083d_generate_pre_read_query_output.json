@@ -1,0 +1,89 @@
+{
+  "experiment_version": 1,
+  "experiment_id": "exp_c6e5083d",
+  "operation": "generate_pre_read_query",
+  "timestamp": "2026-05-19T13:28:11Z",
+  "input": {
+    "actor": {
+      "actor_id": "fekla",
+      "character_name": "Fekla",
+      "based_on_character": "Silver",
+      "source_corpus_id": "treasure",
+      "llm_settings": null
+    },
+    "scene": {
+      "scene_id": "room",
+      "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+      "stage_description": null,
+      "surroundings": null,
+      "premise": null,
+      "initial_conversation_item": null,
+      "constraints": []
+    },
+    "llm_settings": null
+  },
+  "result": {
+    "query_id": "query_e98c7a53023b",
+    "actor_id": "fekla",
+    "source_corpus_id": "treasure",
+    "scene_id": "room",
+    "items": [
+      {
+        "selected_category": "given_circumstances",
+        "why_this_category": "Understanding Silver's world context, including social rules and recent events, is crucial for interpreting how they might approach the task of clearing out a room after someone's death.",
+        "query": "What are the given circumstances surrounding Silver's environment, including time, place, social rules, recent events, and status?"
+      },
+      {
+        "selected_category": "objective_or_need",
+        "why_this_category": "Knowing what Silver tends to want or seek will help clarify their motivations and priorities when dealing with the belongings and the conflicting interests involved.",
+        "query": "What are Silver's main objectives, needs, or desires in various situations?"
+      },
+      {
+        "selected_category": "relationships",
+        "why_this_category": "Silver's interactions and attitudes toward others, especially in emotionally charged situations, will inform how they might handle the tension between preserving belongings and clearing the room quickly.",
+        "query": "How does Silver behave and relate to others, including expressions of loyalty, care, authority, or conflict?"
+      }
+    ],
+    "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Understanding Silver's world context, including social rules and recent events, is crucial for interpreting how they might approach the task of clearing out a room after someone's death.\",\n      \"query\": \"What are the given circumstances surrounding Silver's environment, including time, place, social rules, recent events, and status?\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Knowing what Silver tends to want or seek will help clarify their motivations and priorities when dealing with the belongings and the conflicting interests involved.\",\n      \"query\": \"What are Silver's main objectives, needs, or desires in various situations?\"\n    },\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"Silver's interactions and attitudes toward others, especially in emotionally charged situations, will inform how they might handle the tension between preserving belongings and clearing the room quickly.\",\n      \"query\": \"How does Silver behave and relate to others, including expressions of loyalty, care, authority, or conflict?\"\n    }\n  ]\n}",
+    "created_at": "2026-05-19T13:28:11.715073+00:00"
+  },
+  "settings": {
+    "project_root": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab",
+    "corpora_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\corpora",
+    "runs_dir": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\runs",
+    "openrouter_api_key": null,
+    "openrouter_base_url": "https://openrouter.ai/api/v1",
+    "embedding_model": "text-embedding-3-small",
+    "fallback_embedding_model": "deterministic-hash-v1",
+    "rehearsal_pre_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_pre_read_query.md",
+      "reasoning": null
+    },
+    "rehearsal_post_read": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\rehearsal_post_read_json.md",
+      "reasoning": null
+    },
+    "actor_turn": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.2,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+      "reasoning": null
+    },
+    "producer_agent": {
+      "model": "openai/gpt-4.1-mini",
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\producer_agent_prompt.md",
+      "reasoning": null
+    },
+    "rehearsal_pre_read_query_count": 3,
+    "rehearsal_retrieval_top_k": 3
+  }
+}
