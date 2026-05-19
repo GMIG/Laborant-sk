@@ -2,20 +2,20 @@
 
 Character Lab is a source-grounded rehearsal room for testing the dramatic abilities of large language models.
 
-The project asks a practical question: can an LLM play a literary character in a new dramatic situation without becoming generic, flat, or merely imitative? Instead of asking a model to simply “act like Sherlock Holmes”, Character Lab builds character behaviour from evidence found in a local text corpus. The system retrieves relevant fragments from a literary source, transforms them into playable character instructions, and uses those instructions to generate an improvised dialogue between two LLM-powered characters.
+The project asks a practical question: can an LLM play a literary character in a new dramatic situation without becoming generic, flat, or merely imitative? Instead of asking a model to simply "act like Sherlock Holmes", Character Lab builds character behaviour from evidence found in a local text corpus. The system retrieves relevant fragments from a literary source, transforms them into playable character instructions, and uses those instructions to generate an improvised dialogue between two LLM-powered characters.
 
 The project is built around a simple improv premise: a situation is decided in advance, the characters are prepared through source-grounded rehearsal, and then a short take is generated. A take is not treated as a final answer. It is closer to a rehearsal attempt: something that can be inspected, judged, restarted, or improved.
 
-Character Lab works best with public-domain literary texts, for example Arthur Conan Doyle’s *A Study in Scarlet*. A user selects a corpus and defines which fictional character should be reconstructed from it. The system then performs a **Read Rehearsal**: it searches the corpus for evidence about the character’s behaviour, relationships, habits, conflicts, social pressure, and likely actions. From these retrieved fragments, it creates compact acting instructions such as objectives, obstacles, tactics, subtext, and behavioural tendencies.
+Character Lab works best with public-domain literary texts, for example Arthur Conan Doyle's *A Study in Scarlet*. A user selects a corpus and defines which fictional character should be reconstructed from it. The system then performs a **Read Rehearsal**: it searches the corpus for evidence about the character's behaviour, relationships, habits, conflicts, social pressure, and likely actions. From these retrieved fragments, it creates compact acting instructions such as objectives, obstacles, tactics, subtext, and behavioural tendencies.
 
 After the rehearsal phase, two characters enter the same scene. Each character may be powered by a different LLM model, which makes the system useful not only as a creative tool, but also as a small evaluation lab for comparing how different models handle dialogue, character consistency, source grounding, and improvisational pressure.
 
-A user controls the process through a tool-enabled chatbot. The user can ask the Producer Agent to start a rehearsal, run a take, change the director’s instruction, or restart the scene. The goal is not to simulate real human psychology, but to build a practical system for dramaturgical text generation: source evidence becomes character pressure, character pressure becomes dialogue, and dialogue can be evaluated as a rehearsal result.
+A user controls the process through a tool-enabled chatbot. The user can ask ProducerAgent to start rehearsal, run or retry a take with a director instruction, and save the active session. The goal is not to simulate real human psychology, but to build a practical system for dramaturgical text generation: source evidence becomes character pressure, character pressure becomes dialogue, and dialogue can be evaluated as a rehearsal result.
 
 In short, Character Lab is a compact RAG and tool-calling application for literary improvisation and LLM evaluation. It combines local corpus retrieval, character instruction generation, multi-model dialogue, and user-directed scene control in a Streamlit interface.
 
 > [!WARNING]
-> This repository is under active development and currently represents around 40% of the intended product.
+> This repository is under active development. The CLI, UI, and JSON schemas may change, and the repository includes experimental data that is not intended for production use.
 
 ## Setup
 
@@ -36,10 +36,22 @@ OPENROUTER_BASE_URL=
 ```
 
 Non-secret model, prompt, path, embedding, and rehearsal defaults live in
-`settings.json`. Edit that file to choose default models and prompt files:
+`settings.json`. Edit that file to choose default models, prompt files, corpus
+paths, run output paths, embedding settings, and rehearsal limits:
 
 ```json
 {
+  "paths": {
+    "corpora_dir": "corpora",
+    "runs_dir": "runs"
+  },
+  "provider": {
+    "openrouter_base_url": "https://openrouter.ai/api/v1"
+  },
+  "embeddings": {
+    "model": "text-embedding-3-small",
+    "fallback_model": "deterministic-hash-v1"
+  },
   "llm": {
     "rehearsal_pre_read": {
       "model": "provider/model-name",
@@ -61,7 +73,18 @@ Non-secret model, prompt, path, embedding, and rehearsal defaults live in
       "max_tokens": 800,
       "prompt_path": "prompts/take_actor_prompt.md",
       "reasoning": null
+    },
+    "producer_agent": {
+      "model": "provider/model-name",
+      "temperature": 0,
+      "max_tokens": 800,
+      "prompt_path": "prompts/producer_agent_prompt.md",
+      "reasoning": null
     }
+  },
+  "rehearsal": {
+    "pre_read_query_count": 3,
+    "retrieval_top_k": 3
   }
 }
 ```
@@ -85,13 +108,14 @@ http://localhost:8501
 ```
 
 The UI starts with settings unlocked and no active runtime session. Edit the
-left-panel settings, then click `Start session`. Starting a session creates a
-fresh draft `CoreSession`, creates a new `ProducerAgent`, locks settings, and
-clears any previous ProducerAgent chat or dialogue.
+left-panel settings, then click `Start session`. Starting a session creates or
+resumes a `CoreSession`, creates a new `ProducerAgent`, locks settings, and
+clears any previous ProducerAgent chat or live dialogue.
 
-The left panel exposes the editable session configuration:
+The top control exposes max turns. The left panel exposes the editable session
+configuration:
 
-- session id, max turns, and rehearsal retrieval top-k
+- session id and rehearsal retrieval top-k
 - two actor configs: actor id, character name, based-on character, corpus id, model, temperature, max tokens, prompt path, and reasoning JSON
 - scene fields: scene id, description, stage description, surroundings, premise, initial conversation item, and constraints JSON
 - optional director config
@@ -100,13 +124,28 @@ While settings are unlocked, the saved-session dropdown loads JSON files from
 `runs/sessions/`. Selecting a saved session imports its editable values into the
 form using `SessionService.create_from_json_file`. Saved runtime artifacts such
 as rehearsal instruction counts, save-path counts, latest take turn count, and
-timestamps are shown read-only. They are not carried into the next session:
-`Start session` always creates a clean draft runtime session from the current
-form values.
+timestamps are shown read-only. If no saved session is loaded, `Start session`
+creates a fresh draft runtime session from the current form values. If a saved
+session is loaded, `Start session` resumes that saved session with the editable
+form values applied, preserving existing runtime artifacts.
 
 After the session is started, use the ProducerAgent chat to start rehearsal and
 run takes. Actor turns stream into the Dialogue panel, and ProducerAgent tool
-status appears in the ProducerAgent chat.
+status appears in the ProducerAgent chat. The optional director config is stored
+on the session, but current take generation uses the explicit director
+instruction passed to `run_take`.
+
+## ProducerAgent CLI
+
+For a terminal-based ProducerAgent loop, run:
+
+```powershell
+python scripts/run_producer_agent.py --session preset/sample_runtime_session.json --phase draft
+```
+
+The CLI loads a `CoreSession` seed file, starts a ProducerAgent, and accepts
+natural-language commands until you enter `exit` or `quit`. Use `--phase` to
+match the seed session status: `draft`, `ready`, or `take_completed`.
 
 ## Experiment Scenarios
 
