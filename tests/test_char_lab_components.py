@@ -3,8 +3,10 @@ from __future__ import annotations
 from char_lab_streamlit.components import (
     _dialogue_body_html,
     _dialogue_entries,
+    _scrollable_embed_document,
     _dialogue_status_strip_html,
     _dialogue_styles_html,
+    _producer_chat_html,
     _session_info_html,
     _session_info_styles_html,
 )
@@ -13,6 +15,7 @@ from storylab.rag_lab.models import (
     ActorRehearsalInstruction,
     ActorTurn,
     CoreSession,
+    ProducerToolEvent,
     RecentDialogueEntry,
     Scene,
     SourceReference,
@@ -137,8 +140,61 @@ def test_dialogue_styles_set_explicit_line_contrast() -> None:
 
     assert ".char-dialogue-line" in css
     assert "color: #24292f;" in css
-    assert "max-height: 460px;" in css
+    assert "height: 460px;" in css
+    assert "box-sizing: border-box;" in css
     assert "overflow-y: auto;" in css
+
+
+def test_producer_chat_html_is_fixed_width_and_scrollable() -> None:
+    html = _producer_chat_html(
+        [
+            {"kind": "user", "content": "run take"},
+            {"kind": "thinking", "content": "Thinking..."},
+        ]
+    )
+    css = _dialogue_styles_html()
+
+    assert 'class="char-producer-window"' in html
+    assert 'class="char-producer-message user"' in html
+    assert 'class="char-producer-message thinking"' in html
+    assert "run take" in html
+    assert "Thinking..." in html
+    assert ".char-producer-window" in css
+    assert "width: 100%;" in css
+    assert "height: 360px;" in css
+    assert "background: #161b22;" in css
+    assert "overflow-y: auto;" in css
+
+
+def test_producer_chat_html_renders_tool_events() -> None:
+    html = _producer_chat_html(
+        [
+            {
+                "kind": "event",
+                "event": ProducerToolEvent(
+                    phase="started",
+                    tool_name="run_take",
+                    message="Starting take.",
+                ),
+            }
+        ]
+    )
+
+    assert 'class="producer-event started"' in html
+    assert "run_take" in html
+    assert "Starting take." in html
+
+
+def test_scrollable_embed_document_scrolls_to_bottom() -> None:
+    html = _scrollable_embed_document(
+        '<div class="char-producer-window">content</div>',
+        scroll_selector=".char-producer-window",
+    )
+
+    assert "requestAnimationFrame" in html
+    assert 'document.querySelector(scrollSelector)' in html
+    assert 'const scrollSelector = ".char-producer-window";' in html
+    assert "scrollTarget.scrollTop = scrollTarget.scrollHeight;" in html
 
 
 def test_session_info_includes_status_and_rehearsal_summary() -> None:

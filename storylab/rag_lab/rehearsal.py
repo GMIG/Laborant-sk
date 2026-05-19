@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
 from storylab.rag_lab.corpus_service import CorpusService
+from storylab.rag_lab.llm_client import build_chat_openai_kwargs
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -108,28 +108,6 @@ def _post_read_human_input(
     )
 
 
-def _chat_kwargs(
-    *,
-    settings: Settings,
-    llm_settings: LLMSettings,
-) -> dict[str, Any]:
-    if not settings.openrouter_api_key:
-        raise RuntimeError("OpenRouter API key unavailable")
-    if not llm_settings.model:
-        raise RuntimeError("LLM model unavailable")
-
-    kwargs: dict[str, Any] = {
-        "model": llm_settings.model,
-        "api_key": SecretStr(settings.openrouter_api_key),
-        "base_url": settings.openrouter_base_url,
-        "temperature": llm_settings.temperature,
-        "max_completion_tokens": llm_settings.max_tokens,
-    }
-    if llm_settings.reasoning is not None:
-        kwargs["reasoning"] = llm_settings.reasoning
-    return kwargs
-
-
 class RehearsalService:
     def __init__(
         self,
@@ -207,7 +185,10 @@ class RehearsalService:
         from langchain_openai import ChatOpenAI
 
         chat = ChatOpenAI(
-            **_chat_kwargs(settings=self.settings, llm_settings=effective_llm)
+            **build_chat_openai_kwargs(
+                settings=self.settings,
+                llm_settings=effective_llm,
+            )
         )
         response = chat.invoke(
             [
@@ -282,7 +263,10 @@ class RehearsalService:
         from langchain_openai import ChatOpenAI
 
         chat = ChatOpenAI(
-            **_chat_kwargs(settings=self.settings, llm_settings=effective_llm)
+            **build_chat_openai_kwargs(
+                settings=self.settings,
+                llm_settings=effective_llm,
+            )
         )
         response = chat.invoke(
             [

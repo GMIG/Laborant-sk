@@ -4,9 +4,9 @@ import re
 from pathlib import Path
 
 from langchain_core.prompts import ChatPromptTemplate
-from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
+from storylab.rag_lab.llm_client import build_chat_openai_kwargs
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -149,17 +149,12 @@ class ActorService:
 
         from langchain_openai import ChatOpenAI
 
-        chat_kwargs = {
-            "model": model,
-            "api_key": SecretStr(api_key),
-            "base_url": self.settings.openrouter_base_url,
-            "temperature": settings.temperature,
-            "max_completion_tokens": settings.max_tokens,
-        }
-        if settings.reasoning is not None:
-            chat_kwargs["reasoning"] = settings.reasoning
-
-        chat = ChatOpenAI(**chat_kwargs)
+        chat = ChatOpenAI(
+            **build_chat_openai_kwargs(
+                settings=self.settings,
+                llm_settings=settings,
+            )
+        )
         response = chat.invoke(messages)
         raw_reply = str(response.content).strip()
         return self._parse_actor_turn(raw_reply)

@@ -9,9 +9,9 @@ from langchain.agents import create_agent
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
-from pydantic import SecretStr
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
+from storylab.rag_lab.llm_client import build_chat_openai_kwargs
 from storylab.rag_lab.models import (
     CoreSession,
     LLMSettings,
@@ -415,17 +415,12 @@ class ProducerAgent:
 
         from langchain_openai import ChatOpenAI
 
-        chat_kwargs: dict[str, Any] = {
-            "model": settings.model,
-            "api_key": SecretStr(self.settings.openrouter_api_key),
-            "base_url": self.settings.openrouter_base_url,
-            "temperature": settings.temperature,
-            "max_completion_tokens": settings.max_tokens,
-        }
-        if settings.reasoning is not None:
-            chat_kwargs["reasoning"] = settings.reasoning
-
-        chat = ChatOpenAI(**chat_kwargs)
+        chat = ChatOpenAI(
+            **build_chat_openai_kwargs(
+                settings=self.settings,
+                llm_settings=settings,
+            )
+        )
         system_prompt = settings.prompt_path.read_text(encoding="utf-8")
         return create_agent(
             model=chat,

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from functools import cache
 from html import escape
+import json
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
+import streamlit.components.v1 as st_components
 
 from storylab.rag_lab.corpus_registry import CorpusInfo
 from storylab.rag_lab.models import (
@@ -494,7 +496,14 @@ def render_dialogue(
                 resolved_max_turns,
             ),
         )
-        st.html(_dialogue_body_html(session, resolved_entries))
+        st_components.html(
+            _scrollable_embed_document(
+                _dialogue_body_html(session, resolved_entries),
+                scroll_selector=".char-dialogue-scroll",
+            ),
+            height=460,
+            scrolling=False,
+        )
 
 
 def _dialogue_entries(
@@ -590,22 +599,76 @@ def render_producer_chat(target: Any, messages: list[dict[str, Any]]) -> None:
         if not messages:
             st.info("Ask ProducerAgent to start rehearsal or run a take.")
             return
-        _dialogue_styles()
-        for message in messages:
-            kind = message.get("kind")
-            if kind == "user":
-                with st.chat_message("user"):
-                    st.write(str(message.get("content", "")))
-            elif kind == "assistant":
-                with st.chat_message("assistant"):
-                    st.write(str(message.get("content", "")))
-            elif kind == "thinking":
-                with st.chat_message("assistant"):
-                    st.write(str(message.get("content", "Thinking...")))
-            elif kind == "event":
-                event = message.get("event")
-                if isinstance(event, ProducerToolEvent):
-                    render_tool_event(event)
+        st_components.html(
+            _scrollable_embed_document(
+                _producer_chat_html(messages),
+                scroll_selector=".char-producer-window",
+            ),
+            height=360,
+            scrolling=False,
+        )
+
+
+def _producer_chat_html(messages: list[dict[str, Any]]) -> str:
+    rendered_messages: list[str] = []
+    for message in messages:
+        kind = str(message.get("kind", ""))
+        if kind == "event":
+            event = message.get("event")
+            if isinstance(event, ProducerToolEvent):
+                rendered_messages.append(_producer_event_html(event))
+            continue
+
+        content = ""
+        if kind == "user":
+            content = str(message.get("content", ""))
+        elif kind == "assistant":
+            content = str(message.get("content", ""))
+        elif kind == "thinking":
+            content = str(message.get("content", "Thinking..."))
+        if not content:
+            continue
+        rendered_messages.append(
+            '<div class="char-producer-message '
+            f'{escape(kind)}">'
+            '<div class="char-producer-bubble">'
+            f"{escape(content)}"
+            "</div></div>"
+        )
+    return f'<div class="char-producer-window">{"".join(rendered_messages)}</div>'
+
+
+def _scrollable_embed_document(body_html: str, *, scroll_selector: str) -> str:
+    selector_json = json.dumps(scroll_selector)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    {_styles_html()}
+    <style>
+      html, body {{
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+      }}
+    </style>
+  </head>
+  <body>
+    {body_html}
+    <script>
+      const scrollSelector = {selector_json};
+      const scrollTarget = document.querySelector(scrollSelector);
+      if (scrollTarget) {{
+        requestAnimationFrame(() => {{
+          requestAnimationFrame(() => {{
+            scrollTarget.scrollTop = scrollTarget.scrollHeight;
+          }});
+        }});
+      }}
+    </script>
+  </body>
+</html>"""
 
 
 def render_tool_event(event: ProducerToolEvent) -> None:
@@ -617,4 +680,13 @@ def render_tool_event(event: ProducerToolEvent) -> None:
         </div>
         """,
         unsafe_allow_html=True,
+    )
+
+
+def _producer_event_html(event: ProducerToolEvent) -> str:
+    return (
+        f'<div class="producer-event {escape(event.phase)}">'
+        f"<strong>{escape(event.phase.title())}</strong>"
+        f" &middot; {escape(event.tool_name)} &middot; {escape(event.message)}"
+        "</div>"
     )

@@ -16,19 +16,20 @@ Use only the scene and retrieved fragments. Do not use outside knowledge of the 
 Your outside knowledge of the story, author, or character is wrong or incomplete.
 
 Transform the fragments into present-tense acting pressure. Do not ask the actor to quote, remember, reenact, or explain the source text.
+Acting pressure allowed to express anger, annoyance, boredom, pleasure, interest, love, warmth and other emotions if they align with retrieved_fragments.
 
 Base the instructions lightly on Stanislavsky / active analysis: objective, obstacle, action, subtext, physical behavior. Avoid abstract emotion. Use playable verbs.
 
-Output instructions:
+Output instructions. Base these instructions on the retrieved_fragments:
 
 1. Lived past
 What past pressure from the fragments is active in the character now?
 
 2. Objective
-What is the character trying to do in this scene? Phrase it as: "You are trying to..."
+What would a character of retrieved_fragments try to do in this scene? Phrase it as: "You are trying to...".
 
 3. Obstacle
-What blocks the character externally in the scene, and internally from the source evidence?
+What blocks the character externally in the scene, and internally from the retrieved_fragments?
 
 4. Do not play
 List 1-3 traps to avoid: no quotation, no exposition, no generic emotion, no melodrama, no explaining psychology.

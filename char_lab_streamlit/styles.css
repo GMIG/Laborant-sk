@@ -105,7 +105,8 @@
 }
 
 .char-dialogue-scroll {
-    max-height: 460px;
+    box-sizing: border-box;
+    height: 460px;
     overflow-y: auto;
     border: 1px solid #d0d7de;
     border-radius: 8px;
@@ -187,6 +188,51 @@
     background: #ffebe9;
 }
 
+.char-producer-window {
+    box-sizing: border-box;
+    width: 100%;
+    height: 360px;
+    overflow-y: auto;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    background: #161b22;
+    padding: 0.65rem;
+}
+
+.char-producer-message {
+    display: flex;
+    margin: 0.45rem 0;
+}
+
+.char-producer-message.user {
+    justify-content: flex-end;
+}
+
+.char-producer-message.assistant,
+.char-producer-message.thinking {
+    justify-content: flex-start;
+}
+
+.char-producer-bubble {
+    max-width: 78%;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.55rem 0.7rem;
+    background: #ffffff;
+    color: #24292f;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.char-producer-message.user .char-producer-bubble {
+    background: #eef5ff;
+}
+
+.char-producer-message.thinking .char-producer-bubble {
+    color: #57606a;
+}
+
 @media (max-width: 900px) {
     .char-dialogue-status-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -194,5 +240,9 @@
 
     .char-dialogue-bubble {
         max-width: 88%;
+    }
+
+    .char-producer-bubble {
+        max-width: 92%;
     }
 }

@@ -1,0 +1,19 @@
+{
+  "actor": {
+    "actor_id": "fekla",
+    "character_name": "Fekla",
+    "based_on_character": "Silver",
+    "source_corpus_id": "treasure",
+    "llm_settings": null
+  },
+  "scene": {
+    "scene_id": "room",
+    "description": "Two people must clear out someone else's room after the owner's death. Papa Molo wants to preserve the belongings. Fekla must empty the room by evening.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "llm_settings": null
+}
