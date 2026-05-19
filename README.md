@@ -70,6 +70,8 @@ Text generation steps require the relevant model settings and fail fast when the
 
 ## Char Lab Streamlit UI
 
+![Screenshot](Screenshot.png "Streamlit UI Screenshot")
+
 Run the local Streamlit UI from the repository root:
 
 ```powershell
