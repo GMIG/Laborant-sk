@@ -118,11 +118,12 @@ action after it happens. It must remain a control-plane explanation and must not
 copy actor dialogue into ProducerAgent memory.
 
 The ProducerAgent chat should also display live tool status messages from
-`ProducerToolEvent` callbacks. When invoking the agent, pass an `on_tool_event`
-callback to `ProducerAgent.invoke(...)` and append each event to the chat UI as a
-control/status message. Render the event `message` and visually distinguish
-`started`, `completed`, and `error` phases. Event `args` may be used for compact
-debug details, but should not be shown as raw JSON by default.
+`ProducerToolEvent` callbacks. When invoking the agent, pass a runtime
+`event_sink` to `ProducerAgent.invoke(...)` and append each event to the chat UI
+as a control/status message. Render the event `message` and visually
+distinguish `started`, `completed`, and `error` phases. Event `args` may be
+used for compact debug details, but should not be shown as raw JSON by
+default.
 
 ## Locking Behavior
 
@@ -202,8 +203,8 @@ Normal flow:
 
 ```text
 user chat message
-  -> ProducerAgent.invoke(message, on_tool_event=callback)
-  -> callback receives ProducerToolEvent status messages
+  -> ProducerAgent.invoke(message, event_sink=sink)
+  -> sink receives ProducerToolEvent status messages
   -> ProducerAgentResult
   -> update active session from result.session
   -> append assistant control message to UI chat history
@@ -284,3 +285,55 @@ Then verify:
 7. Adjust ProducerAgent result wording only if the current tool summaries are
    too terse for the UI.
 8. Run `pytest -q`, `ruff check .`, and `pyright`.
+
+## Runtime Rendering Plan
+
+### Problem
+
+`ProducerAgent._emit_started_event(...)` fires before tool work begins, but the
+UI still does not reliably show the started event as a distinct visible phase.
+
+The backend event ordering is already correct. The failure is in how Streamlit
+delivers and repaints runtime updates:
+
+- `ProducerAgent.invoke(...)` runs in a background thread
+- the thread pushes started/ended/turn/result items into a queue
+- the current app uses a polling fragment only to trigger `st.rerun()`
+- the actual dialogue/chat/session panes are still owned by the full app run
+- Streamlit can collapse `thinking -> started -> ended` before the browser
+  paints a stable intermediate frame
+
+### Chosen Fix
+
+Keep the current `ProducerAgent` event sink API and background queue. Change the
+Streamlit rendering model instead of adding more backend event work.
+
+Make a timed Streamlit fragment own the runtime panes directly:
+
+- Dialogue
+- ProducerAgent chat
+- right-side Session panel
+
+That fragment should:
+
+1. call `_apply_runtime_updates(session_state)` once per tick
+2. apply at most one queued item per tick
+3. render the panes inside the fragment itself
+
+Do not use the fragment only as a poller that triggers whole-app reruns. The
+fragment must own the visible runtime surfaces so `tool_started` gets its own
+painted frame before later events arrive.
+
+### Expected Result
+
+When the user sends a take or rehearsal command:
+
+1. the app shows `Thinking...`
+2. once `ProducerAgent` enters the tool body, the started event reaches the
+   queue
+3. the runtime fragment applies only that one started event
+4. the chat visibly switches from `Thinking...` to the started tool status
+5. later ticks apply actor turns, ended event, and final assistant summary
+
+This does not reduce model latency before the tool call exists. It fixes the
+rendering path so real started events become visible once emitted.

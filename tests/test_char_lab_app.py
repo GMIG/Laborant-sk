@@ -101,9 +101,22 @@ def test_apply_runtime_updates_processes_queued_result_and_clears_pending() -> N
         state.INVOCATION_THREAD_KEY: object(),
     }
 
-    updated = app._apply_runtime_updates(session_state)
+    assert app._apply_runtime_updates(session_state) is True
+    assert session_state[state.CHAT_KEY] == [
+        {"kind": "user", "content": "run take"},
+        {"kind": "event", "event": started_event},
+    ]
+    assert session_state[state.INVOCATION_PENDING_KEY] is True
 
-    assert updated is True
+    assert app._apply_runtime_updates(session_state) is True
+    assert session_state[state.CHAT_KEY] == [
+        {"kind": "user", "content": "run take"},
+        {"kind": "event", "event": started_event},
+        {"kind": "event", "event": ended_event},
+    ]
+    assert session_state[state.INVOCATION_PENDING_KEY] is True
+
+    assert app._apply_runtime_updates(session_state) is True
     assert session_state[state.CHAT_KEY] == [
         {"kind": "user", "content": "run take"},
         {"kind": "event", "event": started_event},

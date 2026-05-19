@@ -78,7 +78,7 @@ def _entry(
     )
 
 
-def test_dialogue_status_strip_includes_session_context_and_max_turns() -> None:
+def test_dialogue_status_strip_includes_session_context_and_last_take_turns() -> None:
     html = _dialogue_status_strip_html(
         _session(),
         director_instruction="Keep it terse.",
@@ -91,8 +91,26 @@ def test_dialogue_status_strip_includes_session_context_and_max_turns() -> None:
     assert "Keep it terse." in html
     assert "Scene" in html
     assert "A room must be cleared." in html
-    assert "Max turns" in html
-    assert ">8<" in html
+    assert "Last take turns" in html
+    assert "No take yet" in html
+
+
+def test_dialogue_status_strip_uses_latest_take_turn_count_when_present() -> None:
+    session = _session()
+    session.latest_take_result = TakeResult(
+        scene_id="scene",
+        max_turns=4,
+        recent_dialogue=[_entry(1, "actor_1", "Fekla", line="Stored.")],
+    )
+
+    html = _dialogue_status_strip_html(
+        session,
+        director_instruction="Keep it terse.",
+        max_turns=8,
+    )
+
+    assert "Last take turns" in html
+    assert ">4<" in html
 
 
 def test_dialogue_body_is_scrollable_and_places_second_actor_on_right() -> None:
