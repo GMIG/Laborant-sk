@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import logging
@@ -130,6 +131,23 @@ class FakeSessionService:
             }
         )
 
+    def save_to_json_file(
+        self,
+        session: CoreSession,
+        path: Path | str | None = None,
+    ) -> Path:
+        resolved_path = Path(path) if path is not None else Path("default-session.json")
+        self.calls.append(
+            (
+                "save_to_json_file",
+                {
+                    "session_id": session.session_id,
+                    "path": Path(path) if path is not None else None,
+                },
+            )
+        )
+        return resolved_path
+
 
 class FakeAgentApp:
     def __init__(self, response: dict[str, Any]) -> None:
@@ -165,7 +183,123 @@ def test_producer_agent_exposes_runtime_session_tools(tmp_path):
         agent_app=FakeAgentApp({"messages": [AIMessage(content="No action.")]}),
     )
 
-    assert agent.tool_names == ["start_rehearsal", "run_take"]
+    assert agent.tool_names == ["start_rehearsal", "run_take", "save_session"]
+
+
+def test_producer_agent_save_session_uses_default_path_when_filename_missing(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "save_session",
+                            "args": {},
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    service = FakeSessionService()
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=service,
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("save this")
+
+    assert result.tool_name == "save_session"
+    assert result.tool_error is None
+    assert result.message == "Saved session to default-session.json."
+    assert [event.phase for event in result.tool_events] == ["started", "completed"]
+    assert result.tool_events[0].message == (
+        "Saving session session-room to default path."
+    )
+    assert result.tool_events[0].args == {"filename": None}
+    assert service.calls == [
+        (
+            "save_to_json_file",
+            {"session_id": "session-room", "path": None},
+        )
+    ]
+
+
+def test_producer_agent_save_session_resolves_filename_under_runs_sessions(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "save_session",
+                            "args": {"filename": "  scene_take_1  "},
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    service = FakeSessionService()
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=service,
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("save as scene_take_1")
+    expected_path = tmp_path / "runs" / "sessions" / "scene_take_1.json"
+
+    assert result.tool_name == "save_session"
+    assert result.tool_error is None
+    assert result.message == f"Saved session to {expected_path}."
+    assert service.calls == [
+        (
+            "save_to_json_file",
+            {"session_id": "session-room", "path": expected_path},
+        )
+    ]
+
+
+def test_producer_agent_save_session_rejects_directory_path_filename(tmp_path):
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "save_session",
+                            "args": {"filename": "nested/session"},
+                            "id": "call_1",
+                        }
+                    ],
+                )
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("save as nested/session")
+
+    assert result.tool_name is None
+    assert result.tool_error == "filename must be a file name without directories"
+    assert [event.phase for event in result.tool_events] == ["started", "error"]
+    assert result.tool_events[1].message == (
+        "filename must be a file name without directories"
+    )
 
 
 def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path):
@@ -686,3 +820,43 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
     )
     assert "take failed" in history_text
     assert "ACTION:" not in history_text
+
+
+def test_producer_agent_save_session_reports_errors(tmp_path):
+    class ErrorSessionService(FakeSessionService):
+        def save_to_json_file(
+            self,
+            session: CoreSession,
+            path: Path | str | None = None,
+        ) -> Path:
+            raise ValueError("save failed")
+
+    app = FakeAgentApp(
+        {
+            "messages": [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "save_session",
+                            "args": {"filename": "session_backup"},
+                            "id": "call_1",
+                        }
+                    ],
+                ),
+            ]
+        }
+    )
+    agent = ProducerAgent(
+        session=_ready_session(),
+        session_service=ErrorSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    result = agent.invoke("save as session_backup")
+
+    assert result.tool_name is None
+    assert result.tool_error == "save failed"
+    assert [event.phase for event in result.tool_events] == ["started", "error"]
+    assert result.tool_events[1].message == "save failed"

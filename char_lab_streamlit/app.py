@@ -29,6 +29,7 @@ from char_lab_streamlit.components import (
     render_saved_session_loader,
     render_session_info_panel,
     render_setup_sidebar,
+    render_top_controls,
 )
 
 
@@ -59,6 +60,7 @@ def main() -> None:
 
     st.title("Char Lab")
     _render_sidebar(settings, corpus_infos)
+    render_top_controls(locked=bool(session_state.get(state.LOCKED_KEY, True)))
 
     runtime_error = str(session_state.get(state.RUNTIME_ERROR_KEY, ""))
     if runtime_error:
@@ -189,25 +191,27 @@ def _apply_runtime_updates(session_state: dict[str, Any]) -> bool:
     if not isinstance(event_queue, Queue):
         return False
 
-    try:
-        item = event_queue.get_nowait()
-    except Empty:
-        return False
-
-    kind = item.get("kind")
-    if kind == "tool_started":
-        _apply_started_event(session_state, item.get("event"))
-    elif kind == "tool_ended":
-        _apply_ended_event(session_state, item.get("event"))
-    elif kind == "actor_turn":
-        _apply_actor_turn(session_state, item.get("entry"))
-    elif kind == "result":
-        _apply_result(session_state, item)
-    elif kind == "fatal_error":
-        state.remove_chat_message(session_state, THINKING_MESSAGE_ID)
-        session_state[state.RUNTIME_ERROR_KEY] = str(item.get("message", ""))
-        _clear_invocation(session_state)
-    return True
+    updated = False
+    while True:
+        try:
+            item = event_queue.get_nowait()
+        except Empty:
+            break
+        updated = True
+        kind = item.get("kind")
+        if kind == "tool_started":
+            _apply_started_event(session_state, item.get("event"))
+        elif kind == "tool_ended":
+            _apply_ended_event(session_state, item.get("event"))
+        elif kind == "actor_turn":
+            _apply_actor_turn(session_state, item.get("entry"))
+        elif kind == "result":
+            _apply_result(session_state, item)
+        elif kind == "fatal_error":
+            state.remove_chat_message(session_state, THINKING_MESSAGE_ID)
+            session_state[state.RUNTIME_ERROR_KEY] = str(item.get("message", ""))
+            _clear_invocation(session_state)
+    return updated
 
 
 def _apply_started_event(

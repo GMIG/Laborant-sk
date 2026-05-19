@@ -47,6 +47,12 @@ class ProducerSessionService(Protocol):
         on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> CoreSession: ...
 
+    def save_to_json_file(
+        self,
+        session: CoreSession,
+        path: Path | str | None = None,
+    ) -> Path: ...
+
 
 class ProducerAgent:
     def __init__(
@@ -212,7 +218,48 @@ class ProducerAgent:
                 )
                 raise
 
-        return [start_rehearsal, run_take]
+        @tool("save_session")
+        def save_session(filename: str | None = None) -> str:
+            """Save the active runtime session to a JSON file."""
+            normalized_filename = self._normalize_save_filename(filename)
+            args: dict[str, Any] = {"filename": normalized_filename}
+            self._emit_started_event(
+                ProducerToolEvent(
+                    phase="started",
+                    tool_name="save_session",
+                    message=self._save_session_started_message(normalized_filename),
+                    args=args,
+                )
+            )
+            logger.info("ProducerAgent invoking tool save_session with args: %s", args)
+            try:
+                save_path = self._resolve_save_path(normalized_filename)
+                saved_path = self.session_service.save_to_json_file(
+                    self.session,
+                    save_path,
+                )
+                summary = f"Saved session to {saved_path}."
+                self._emit_ended_event(
+                    ProducerToolEvent(
+                        phase="completed",
+                        tool_name="save_session",
+                        message=summary,
+                        args=args,
+                    )
+                )
+                return summary
+            except Exception as exc:
+                self._emit_ended_event(
+                    ProducerToolEvent(
+                        phase="error",
+                        tool_name="save_session",
+                        message=str(exc),
+                        args=args,
+                    )
+                )
+                raise
+
+        return [start_rehearsal, run_take, save_session]
 
     def _run_start_rehearsal_tool(self) -> str:
         args = self._safe_session_args()
@@ -307,6 +354,33 @@ class ProducerAgent:
     ) -> str:
         turns = "default" if max_turns is None else str(max_turns)
         return f"Starting take: {director_instruction}. Turns: {turns}."
+
+    @staticmethod
+    def _normalize_save_filename(filename: str | None) -> str | None:
+        if filename is None:
+            return None
+        normalized = filename.strip()
+        return normalized or None
+
+    def _resolve_save_path(self, filename: str | None) -> Path | None:
+        if filename is None:
+            return None
+        candidate = Path(filename)
+        if (
+            candidate.is_absolute()
+            or bool(candidate.drive)
+            or candidate.name != filename
+            or candidate.name in {".", ".."}
+        ):
+            raise ValueError("filename must be a file name without directories")
+        if not candidate.suffix:
+            candidate = candidate.with_suffix(".json")
+        return self.settings.runs_dir / "sessions" / candidate.name
+
+    def _save_session_started_message(self, filename: str | None) -> str:
+        if filename is None:
+            return f"Saving session {self.session.session_id} to default path."
+        return f"Saving session {self.session.session_id} as {filename}."
 
     def _session_state_text(self) -> str:
         return "\n".join(

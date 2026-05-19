@@ -93,34 +93,6 @@ Not allowed:
 
 Act like a careful engineer working in an existing production codebase.
 
-## Project
-
-StoryLab is a source-grounded rehearsal workbench for literary scene generation.
-
-The long-term application goal is to let a user select public-domain literary corpora, create a session with two actors and a director, run disposable takes, evaluate them, and commit only accepted dialogue to session memory.
-
-The current implementation priority is narrower:
-
-
-Suggested first dependencies for RAG Lab:
-
-```text
-python-dotenv
-pydantic>=2
-langchain
-langchain-community
-langchain-openai
-langchain-chroma
-chromadb
-ragas
-datasets
-pandas
-tqdm
-pytest
-ruff
-pyright
-```
-
 ## Project terminology
 
 Use these terms consistently.
@@ -341,6 +313,8 @@ Create tests or runnable checks for newly created code
 
 ## Normal verification workflow
 
+Activate local virtual environment.
+ 
 When the local virtual environment is activated, run:
 
 - Unit/integration tests:

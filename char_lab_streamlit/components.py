@@ -32,6 +32,26 @@ def _styles_html() -> str:
 def _inject_styles() -> None:
     st.markdown(_styles_html(), unsafe_allow_html=True)
 
+
+def render_top_controls(*, locked: bool) -> None:
+    left, right = st.columns([4, 1])
+    with left:
+        status = (
+            "Setup is locked for the active runtime session."
+            if locked
+            else "Settings are editable. Start session to replace runtime state."
+        )
+        st.caption(status)
+    with right:
+        st.number_input(
+            "Max turns",
+            key=state.MAX_TURNS_KEY,
+            min_value=1,
+            step=1,
+            disabled=locked,
+        )
+
+
 def render_setup_sidebar(
     corpus_infos: list[CorpusInfo],
     *,
@@ -494,18 +514,13 @@ def _dialogue_status_strip_html(
     max_turns: int | None,
 ) -> str:
     created_at = session.updated_at or session.created_at or "not created yet"
-    del max_turns
-    last_take_turns = (
-        str(session.latest_take_result.max_turns)
-        if session.latest_take_result is not None
-        else "No take yet"
-    )
+    max_turns_text = str(max_turns) if max_turns is not None else "Not set"
     return f"""
     <div class="char-dialogue-status-strip">
       {_status_item_html("Created/Updated", created_at)}
       {_status_item_html("Director commentary", director_instruction or "None yet.")}
       {_status_item_html("Scene", session.scene.description or "No scene description.")}
-      {_status_item_html("Last take turns", last_take_turns)}
+      {_status_item_html("Max turns", max_turns_text)}
     </div>
     """
 
