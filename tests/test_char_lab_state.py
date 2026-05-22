@@ -61,7 +61,8 @@ def _session() -> CoreSession:
                 based_on_character="Holmes",
                 source_corpus_id="doyle",
                 llm_settings=LLMSettings(
-                    model="openai/gpt-4o",
+                    provider="ollama",
+                    model="llama3.1",
                     temperature=0.4,
                     max_tokens=600,
                 ),
@@ -162,6 +163,8 @@ def test_load_session_file_populates_form_without_creating_agent(tmp_path: Path)
     assert session_state[state.SCENE_DESCRIPTION_KEY] == "Saved scene."
     assert session_state[state.SCENE_CONSTRAINTS_KEY] == '[\n  "Keep it short"\n]'
     assert session_state[state.ACTOR_1_MODEL_KEY] == "openai/gpt-4o-mini"
+    assert session_state[state.ACTOR_1_PROVIDER_KEY] == "openrouter"
+    assert session_state[state.ACTOR_2_PROVIDER_KEY] == "ollama"
     assert session_state[state.ACTOR_1_REASONING_KEY] == '{\n  "effort": "low"\n}'
     assert session_state[state.MAX_TURNS_KEY] == 7
     assert state.SESSION_KEY not in session_state
@@ -258,6 +261,8 @@ def test_start_session_with_loaded_session_patches_sidebar_edits(
     assert runtime_session.session_id == "patched-session"
     assert runtime_session.scene.description == "Patched scene."
     assert runtime_session.actors[0].character_name == "Patched Fekla"
+    assert runtime_session.actors[1].llm_settings is not None
+    assert runtime_session.actors[1].llm_settings.provider == "ollama"
     assert runtime_session.default_max_turns == 11
     assert runtime_session.status == "ready"
     assert runtime_session.rehearsal_instructions == saved_session.rehearsal_instructions

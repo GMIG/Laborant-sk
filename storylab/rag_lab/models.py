@@ -6,7 +6,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+LLMProvider = Literal["openrouter", "ollama"]
+
+
 class LLMSettings(BaseModel):
+    provider: LLMProvider | None = None
     model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None

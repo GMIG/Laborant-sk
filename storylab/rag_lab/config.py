@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - only used before dependencies are inst
 
 
 DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
 
 
 def find_project_root(start: Path | None = None) -> Path:
@@ -87,6 +88,7 @@ class Settings(BaseModel):
     rag_runs_dir_override: Path | None = Field(default=None, exclude=True)
     openrouter_api_key: str | None = None
     openrouter_base_url: str = DEFAULT_OPENROUTER_BASE_URL
+    ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     embedding_model: str | None = None
     fallback_embedding_model: str = "deterministic-hash-v1"
     rehearsal_pre_read: LLMSettings = Field(
@@ -249,6 +251,8 @@ class Settings(BaseModel):
 
     @property
     def has_chat_model(self) -> bool:
+        if self.actor_turn.provider == "ollama":
+            return bool(self.actor_turn.model)
         return bool(self.openrouter_api_key and self.actor_turn.model)
 
     @property
@@ -283,6 +287,11 @@ def load_settings(project_root: Path | None = None) -> Settings:
             os.getenv("OPENROUTER_BASE_URL")
             or provider.get("openrouter_base_url")
             or DEFAULT_OPENROUTER_BASE_URL
+        ),
+        ollama_base_url=(
+            os.getenv("OLLAMA_BASE_URL")
+            or provider.get("ollama_base_url")
+            or DEFAULT_OLLAMA_BASE_URL
         ),
         embedding_model=embeddings.get("model"),
         fallback_embedding_model=(

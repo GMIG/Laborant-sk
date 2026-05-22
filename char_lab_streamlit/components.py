@@ -83,6 +83,7 @@ def render_setup_sidebar(
         name_key=state.ACTOR_1_NAME_KEY,
         based_on_key=state.ACTOR_1_BASED_ON_KEY,
         corpus_key=state.ACTOR_1_CORPUS_KEY,
+        provider_key=state.ACTOR_1_PROVIDER_KEY,
         model_key=state.ACTOR_1_MODEL_KEY,
         temperature_key=state.ACTOR_1_TEMPERATURE_KEY,
         max_tokens_key=state.ACTOR_1_MAX_TOKENS_KEY,
@@ -98,6 +99,7 @@ def render_setup_sidebar(
         name_key=state.ACTOR_2_NAME_KEY,
         based_on_key=state.ACTOR_2_BASED_ON_KEY,
         corpus_key=state.ACTOR_2_CORPUS_KEY,
+        provider_key=state.ACTOR_2_PROVIDER_KEY,
         model_key=state.ACTOR_2_MODEL_KEY,
         temperature_key=state.ACTOR_2_TEMPERATURE_KEY,
         max_tokens_key=state.ACTOR_2_MAX_TOKENS_KEY,
@@ -391,6 +393,7 @@ def _actor_fields(
     name_key: str,
     based_on_key: str,
     corpus_key: str,
+    provider_key: str,
     model_key: str,
     temperature_key: str,
     max_tokens_key: str,
@@ -420,6 +423,7 @@ def _actor_fields(
         )
     else:
         st.sidebar.text_input("Corpus", key=corpus_key, disabled=True)
+    _provider_selectbox("LLM provider", provider_key, disabled=disabled)
     _model_selectbox("LLM model", model_key, disabled=disabled, allow_blank=True)
     st.sidebar.text_input(
         "Temperature",
@@ -461,6 +465,22 @@ def _model_selectbox(
         key=key,
         disabled=disabled,
         format_func=lambda value: "None" if not value else str(value),
+    )
+
+
+def _provider_selectbox(
+    label: str,
+    key: str,
+    *,
+    disabled: bool,
+) -> None:
+    current_provider = str(st.session_state.get(key, "openrouter") or "openrouter")
+    options = state.provider_options_with_current(current_provider)
+    st.sidebar.selectbox(
+        label,
+        options=options,
+        key=key,
+        disabled=disabled,
     )
 
 

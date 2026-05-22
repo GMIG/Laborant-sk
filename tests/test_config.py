@@ -23,6 +23,7 @@ def test_load_settings_reads_json_defaults_and_env_key(
                 },
                 "provider": {
                     "openrouter_base_url": "https://example.invalid/v1",
+                    "ollama_base_url": "http://ollama.example:11434",
                 },
                 "embeddings": {
                     "model": "embed-model",
@@ -44,6 +45,7 @@ def test_load_settings_reads_json_defaults_and_env_key(
                         "reasoning": None,
                     },
                     "actor_turn": {
+                        "provider": "ollama",
                         "model": "actor-model",
                         "temperature": 0.7,
                         "max_tokens": 333,
@@ -75,6 +77,7 @@ def test_load_settings_reads_json_defaults_and_env_key(
     assert settings.runs_dir == tmp_path / "story-runs"
     assert settings.openrouter_api_key == "secret-key"
     assert settings.openrouter_base_url == "https://example.invalid/v1"
+    assert settings.ollama_base_url == "http://ollama.example:11434"
     assert settings.embedding_model == "embed-model"
     assert settings.fallback_embedding_model == "fallback-model"
     assert settings.rehearsal_pre_read == LLMSettings(
@@ -88,6 +91,7 @@ def test_load_settings_reads_json_defaults_and_env_key(
         tmp_path / "prompts" / "post.md"
     )
     assert settings.actor_turn.prompt_path == tmp_path / "prompts" / "actor.md"
+    assert settings.actor_turn.provider == "ollama"
     assert settings.producer_agent == LLMSettings(
         model="producer-model",
         temperature=0,
@@ -104,11 +108,13 @@ def test_load_settings_uses_safe_defaults_without_settings_json(
 ) -> None:
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
 
     settings = load_settings(project_root=tmp_path)
 
     assert settings.openrouter_api_key is None
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
+    assert settings.ollama_base_url == "http://localhost:11434"
     assert settings.corpora_dir == tmp_path / "corpora"
     assert settings.runs_dir == tmp_path / "runs"
     assert settings.rag_runs_dir == tmp_path / "runs" / "rag_lab"
@@ -149,11 +155,32 @@ def test_openrouter_base_url_env_overrides_json(
     assert settings.openrouter_base_url == "https://env.example/v1"
 
 
+def test_ollama_base_url_env_overrides_json(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps(
+            {
+                "provider": {
+                    "ollama_base_url": "http://json.example:11434",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://env.example:11434")
+
+    settings = load_settings(project_root=tmp_path)
+
+    assert settings.ollama_base_url == "http://env.example:11434"
+
+
 def test_merge_llm_settings_applies_partial_overrides_field_by_field(
     tmp_path: Path,
 ) -> None:
     base = LLMSettings(
         model="base-model",
+        provider="openrouter",
         temperature=0.2,
         max_tokens=800,
         prompt_path=tmp_path / "base.md",
@@ -161,6 +188,7 @@ def test_merge_llm_settings_applies_partial_overrides_field_by_field(
     )
     actor_override = LLMSettings(temperature=0.5)
     call_override = LLMSettings(
+        provider="ollama",
         model="call-model",
         prompt_path=tmp_path / "call.md",
     )
@@ -168,12 +196,18 @@ def test_merge_llm_settings_applies_partial_overrides_field_by_field(
     merged = merge_llm_settings(base, actor_override, call_override)
 
     assert merged == LLMSettings(
+        provider="ollama",
         model="call-model",
         temperature=0.5,
         max_tokens=800,
         prompt_path=tmp_path / "call.md",
         reasoning={"effort": "low"},
     )
+
+
+def test_llm_settings_rejects_unknown_provider() -> None:
+    with pytest.raises(ValidationError):
+        LLMSettings.model_validate({"provider": "unknown", "model": "model-a"})
 
 
 def test_settings_constructor_resolves_relative_paths(tmp_path: Path) -> None:

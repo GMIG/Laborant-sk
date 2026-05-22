@@ -33,6 +33,7 @@ Create a local `.env` from `.env.example` if you want model-backed generation:
 ```text
 OPENROUTER_API_KEY=
 OPENROUTER_BASE_URL=
+OLLAMA_BASE_URL=
 ```
 
 Non-secret model, prompt, path, embedding, and rehearsal defaults live in
@@ -46,7 +47,8 @@ paths, run output paths, embedding settings, and rehearsal limits:
     "runs_dir": "runs"
   },
   "provider": {
-    "openrouter_base_url": "https://openrouter.ai/api/v1"
+    "openrouter_base_url": "https://openrouter.ai/api/v1",
+    "ollama_base_url": "http://localhost:11434"
   },
   "embeddings": {
     "model": "text-embedding-3-small",
@@ -68,6 +70,7 @@ paths, run output paths, embedding settings, and rehearsal limits:
       "reasoning": null
     },
     "actor_turn": {
+      "provider": "openrouter",
       "model": "provider/model-name",
       "temperature": 0.2,
       "max_tokens": 800,
@@ -90,6 +93,12 @@ paths, run output paths, embedding settings, and rehearsal limits:
 ```
 
 Text generation steps require the relevant model settings and fail fast when they are missing. Corpus ingestion and retrieval still support deterministic local embeddings for smoke tests and offline development.
+
+Actor turns can use a local Ollama model by setting an actor or the default
+`llm.actor_turn` settings to `"provider": "ollama"` and choosing an Ollama
+model name, for example `"llama3.1"`. Ollama must already be running, and the
+model must already be pulled with `ollama pull <model>`. If `provider` is
+omitted in older saved sessions, actor turns continue to use OpenRouter.
 
 ## Char Lab Streamlit UI
 

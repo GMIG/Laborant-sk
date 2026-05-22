@@ -11,6 +11,7 @@ from storylab.rag_lab.models import (
     CoreSession,
     DirectorConfig,
     LLMSettings,
+    LLMProvider,
     RecentDialogueEntry,
     Scene,
     SessionStatus,
@@ -18,7 +19,7 @@ from storylab.rag_lab.models import (
 from storylab.rag_lab.producer_agent import ProducerAgent
 from storylab.rag_lab.session_service import SessionService
 
-from char_lab_streamlit.constants import MODEL_OPTIONS
+from char_lab_streamlit.constants import MODEL_OPTIONS, PROVIDER_OPTIONS
 from char_lab_streamlit.session_builder import (
     EditableSessionConfig,
     build_core_session,
@@ -68,6 +69,7 @@ ACTOR_1_ID_KEY = "char_lab_actor_1_id"
 ACTOR_1_NAME_KEY = "char_lab_actor_1_name"
 ACTOR_1_BASED_ON_KEY = "char_lab_actor_1_based_on"
 ACTOR_1_CORPUS_KEY = "char_lab_actor_1_corpus"
+ACTOR_1_PROVIDER_KEY = "char_lab_actor_1_provider"
 ACTOR_1_MODEL_KEY = "char_lab_actor_1_model"
 ACTOR_1_TEMPERATURE_KEY = "char_lab_actor_1_temperature"
 ACTOR_1_MAX_TOKENS_KEY = "char_lab_actor_1_max_tokens"
@@ -77,6 +79,7 @@ ACTOR_2_ID_KEY = "char_lab_actor_2_id"
 ACTOR_2_NAME_KEY = "char_lab_actor_2_name"
 ACTOR_2_BASED_ON_KEY = "char_lab_actor_2_based_on"
 ACTOR_2_CORPUS_KEY = "char_lab_actor_2_corpus"
+ACTOR_2_PROVIDER_KEY = "char_lab_actor_2_provider"
 ACTOR_2_MODEL_KEY = "char_lab_actor_2_model"
 ACTOR_2_TEMPERATURE_KEY = "char_lab_actor_2_temperature"
 ACTOR_2_MAX_TOKENS_KEY = "char_lab_actor_2_max_tokens"
@@ -198,6 +201,7 @@ def _actor_form_values(prefix: str, actor: ActorConfig) -> dict[str, Any]:
         _actor_key(prefix, "name"): actor.character_name,
         _actor_key(prefix, "based_on"): actor.based_on_character,
         _actor_key(prefix, "corpus"): actor.source_corpus_id,
+        _actor_key(prefix, "provider"): settings.provider or "openrouter",
         _actor_key(prefix, "model"): settings.model or "",
         _actor_key(prefix, "temperature"): _optional_number_text(settings.temperature),
         _actor_key(prefix, "max_tokens"): _optional_number_text(settings.max_tokens),
@@ -214,6 +218,7 @@ def _actor_key(prefix: str, field: str) -> str:
         ("1", "name"): ACTOR_1_NAME_KEY,
         ("1", "based_on"): ACTOR_1_BASED_ON_KEY,
         ("1", "corpus"): ACTOR_1_CORPUS_KEY,
+        ("1", "provider"): ACTOR_1_PROVIDER_KEY,
         ("1", "model"): ACTOR_1_MODEL_KEY,
         ("1", "temperature"): ACTOR_1_TEMPERATURE_KEY,
         ("1", "max_tokens"): ACTOR_1_MAX_TOKENS_KEY,
@@ -223,6 +228,7 @@ def _actor_key(prefix: str, field: str) -> str:
         ("2", "name"): ACTOR_2_NAME_KEY,
         ("2", "based_on"): ACTOR_2_BASED_ON_KEY,
         ("2", "corpus"): ACTOR_2_CORPUS_KEY,
+        ("2", "provider"): ACTOR_2_PROVIDER_KEY,
         ("2", "model"): ACTOR_2_MODEL_KEY,
         ("2", "temperature"): ACTOR_2_TEMPERATURE_KEY,
         ("2", "max_tokens"): ACTOR_2_MAX_TOKENS_KEY,
@@ -294,6 +300,9 @@ def _collect_actor(
         based_on_character=str(session_state.get(_actor_key(prefix, "based_on"), "")),
         source_corpus_id=str(session_state.get(_actor_key(prefix, "corpus"), "")),
         llm_settings=LLMSettings(
+            provider=_optional_provider(
+                session_state.get(_actor_key(prefix, "provider"))
+            ),
             model=str(session_state.get(_actor_key(prefix, "model"), "")),
             temperature=_optional_float(
                 session_state.get(_actor_key(prefix, "temperature")),
@@ -480,3 +489,19 @@ def model_options_with_current(current: str) -> list[str]:
     if current and current not in options:
         return [current, *options]
     return options
+
+
+def provider_options_with_current(current: str) -> list[str]:
+    options = list(PROVIDER_OPTIONS)
+    if current and current not in options:
+        return [current, *options]
+    return options
+
+
+def _optional_provider(value: Any) -> LLMProvider | None:
+    text = _optional_text(value)
+    if text is None:
+        return None
+    if text in PROVIDER_OPTIONS:
+        return cast(LLMProvider, text)
+    return LLMSettings.model_validate({"provider": text}).provider

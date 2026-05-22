@@ -6,7 +6,7 @@ from pathlib import Path
 from langchain_core.prompts import ChatPromptTemplate
 
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.llm_client import build_chat_openai_kwargs
+from storylab.rag_lab.llm_client import build_actor_chat_model
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -126,8 +126,7 @@ class ActorService:
     ) -> ActorTurn:
         settings = self.resolve_turn_llm_settings(actor, llm_settings)
         model = settings.model
-        api_key = self.settings.openrouter_api_key
-        if not model or not api_key:
+        if not model:
             raise RuntimeError("actor turn model unavailable")
         if settings.prompt_path is None:
             raise RuntimeError("actor turn prompt path unavailable")
@@ -147,13 +146,9 @@ class ActorService:
             director_instruction=director_instruction,
         )
 
-        from langchain_openai import ChatOpenAI
-
-        chat = ChatOpenAI(
-            **build_chat_openai_kwargs(
-                settings=self.settings,
-                llm_settings=settings,
-            )
+        chat = build_actor_chat_model(
+            settings=self.settings,
+            llm_settings=settings,
         )
         response = chat.invoke(messages)
         raw_reply = str(response.content).strip()

@@ -14,7 +14,13 @@ from storylab.rag_lab.models import (
     Scene,
 )
 
-from char_lab_streamlit.constants import ACTOR_1_ID, ACTOR_2_ID, SCENE_ID, SESSION_ID
+from char_lab_streamlit.constants import (
+    ACTOR_1_ID,
+    ACTOR_2_ID,
+    PROVIDER_OPTIONS,
+    SCENE_ID,
+    SESSION_ID,
+)
 
 
 @dataclass(frozen=True)
@@ -109,6 +115,12 @@ def validate_editable_config(config: EditableSessionConfig) -> list[str]:
         llm_settings = actor.llm_settings
         if llm_settings is None or not (llm_settings.model or "").strip():
             errors.append(f"{label} model is required.")
+        if (
+            llm_settings is not None
+            and llm_settings.provider is not None
+            and llm_settings.provider not in PROVIDER_OPTIONS
+        ):
+            errors.append(f"{label} provider is invalid.")
         reasoning = llm_settings.reasoning if llm_settings is not None else None
         if reasoning is not None and not isinstance(reasoning, dict):
             errors.append(f"{label} reasoning must be a JSON object or null.")
@@ -238,6 +250,7 @@ def _clean_llm_settings(settings: LLMSettings | None) -> LLMSettings:
     source = settings or LLMSettings()
     return source.model_copy(
         update={
+            "provider": source.provider,
             "model": _optional_str(source.model),
             "prompt_path": _optional_path(source.prompt_path),
         },

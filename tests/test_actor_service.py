@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+import types
 from pathlib import Path
 from typing import Any, cast
 
@@ -24,6 +26,7 @@ def _settings(tmp_path: Path, *, model: str | None = "actor-model") -> Settings:
         corpora_dir=tmp_path / "corpora",
         runs_dir=tmp_path / "runs",
         openrouter_api_key="test-key" if model else None,
+        ollama_base_url="http://ollama.example:11434",
         actor_turn=LLMSettings(
             model=model,
             temperature=0.2,
@@ -255,6 +258,50 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
     service.generate_turn(_actor(), _instruction())
 
     assert "reasoning" not in captured["kwargs"]
+
+
+def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypatch):
+    captured: dict[str, Any] = {}
+    fake_module = types.ModuleType("langchain_ollama")
+
+    class FakeChatOllama:
+        def __init__(self, **kwargs: object) -> None:
+            captured["kwargs"] = kwargs
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = "ACTION: listens at the window\nLINE: I hear it."
+
+            return Response()
+
+    setattr(fake_module, "ChatOllama", FakeChatOllama)
+    monkeypatch.setitem(sys.modules, "langchain_ollama", fake_module)
+    settings = _settings(tmp_path)
+    settings.openrouter_api_key = None
+    settings.actor_turn = LLMSettings(
+        provider="ollama",
+        model="llama3.1",
+        temperature=0.1,
+        max_tokens=123,
+        prompt_path=Path("take_actor_prompt.md"),
+        reasoning={"effort": "low"},
+    )
+    service = ActorService(
+        settings=settings,
+        prompt_path=_prompt_path(tmp_path),
+    )
+
+    turn = service.generate_turn(_actor(), _instruction())
+
+    assert turn.line == "I hear it."
+    assert captured["kwargs"] == {
+        "model": "llama3.1",
+        "base_url": "http://ollama.example:11434",
+        "temperature": 0.1,
+        "num_predict": 123,
+    }
 
 
 def test_actor_service_sends_scene_and_recent_dialogue_context(

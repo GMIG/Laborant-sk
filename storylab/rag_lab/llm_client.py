@@ -8,6 +8,10 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import LLMSettings
 
 
+def _effective_provider(llm_settings: LLMSettings) -> str:
+    return llm_settings.provider or "openrouter"
+
+
 def build_chat_openai_kwargs(
     *,
     settings: Settings,
@@ -28,3 +32,50 @@ def build_chat_openai_kwargs(
     if llm_settings.reasoning is not None:
         kwargs["reasoning"] = llm_settings.reasoning
     return kwargs
+
+
+def build_chat_ollama_kwargs(
+    *,
+    settings: Settings,
+    llm_settings: LLMSettings,
+) -> dict[str, Any]:
+    if not llm_settings.model:
+        raise RuntimeError("LLM model unavailable")
+
+    kwargs: dict[str, Any] = {
+        "model": llm_settings.model,
+        "base_url": settings.ollama_base_url,
+    }
+    if llm_settings.temperature is not None:
+        kwargs["temperature"] = llm_settings.temperature
+    if llm_settings.max_tokens is not None:
+        kwargs["num_predict"] = llm_settings.max_tokens
+    return kwargs
+
+
+def build_actor_chat_model(
+    *,
+    settings: Settings,
+    llm_settings: LLMSettings,
+) -> Any:
+    provider = _effective_provider(llm_settings)
+    if provider == "openrouter":
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            **build_chat_openai_kwargs(
+                settings=settings,
+                llm_settings=llm_settings,
+            )
+        )
+    if provider == "ollama":
+        from langchain_ollama import ChatOllama
+
+        return ChatOllama(
+            **build_chat_ollama_kwargs(
+                settings=settings,
+                llm_settings=llm_settings,
+            )
+        )
+
+    raise RuntimeError(f"unsupported actor LLM provider: {provider}")

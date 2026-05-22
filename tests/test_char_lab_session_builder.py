@@ -60,6 +60,7 @@ def _config() -> EditableSessionConfig:
                 based_on_character="Olenka",
                 source_corpus_id="chekhov",
                 llm_settings=LLMSettings(
+                    provider="ollama",
                     model="openai/gpt-4o-mini",
                     temperature=0.3,
                     max_tokens=500,
@@ -113,6 +114,8 @@ def test_build_core_session_round_trips_editable_domain_fields() -> None:
     assert session.status == "draft"
     assert session.scene == _config().scene
     assert session.actors == _config().actors
+    assert session.actors[0].llm_settings is not None
+    assert session.actors[0].llm_settings.provider == "ollama"
     assert session.director == _config().director
     assert session.default_max_turns == 6
     assert session.rehearsal_top_k == 4
