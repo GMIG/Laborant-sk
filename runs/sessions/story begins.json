@@ -1,0 +1,202 @@
+{
+  "session_id": "char-lab-runtime-session",
+  "status": "take_completed",
+  "scene": {
+    "scene_id": "room-scene-silver",
+    "description": "Two people must clear out someone else's room after the Irma's death. Fekla, her daughter wants to preserve the belongings. Papa Molo, her uncle must empty the room by evening. They were never close.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "actors": [
+    {
+      "actor_id": "fekla_silver",
+      "character_name": "Fekla",
+      "based_on_character": "Silver",
+      "source_corpus_id": "treasure",
+      "llm_settings": {
+        "model": "openai/gpt-5.2",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    },
+    {
+      "actor_id": "papa_holmes",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": {
+        "model": "openai/gpt-5.4",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    }
+  ],
+  "director": null,
+  "default_max_turns": 6,
+  "rehearsal_top_k": 3,
+  "rehearsal_instructions": [
+    {
+      "instruction_id": "instruction_24e851787ae8",
+      "instruction": "1. Lived past You carry the weight of past betrayals and harsh survival, hobbling yet fierce, with a restless, calculating gaze that never lets go of the prize or the threat around you. 2. Objective You are trying to assert control over the clearing of the room, pushing to get what you want while sizing up the other person\u2019s intentions and testing their resolve. 3. Obstacle Externally, you face the conflict of opposing wills\u2014one wants to preserve, the other to empty quickly; internally, your suspicion and impatience with weakness or delay block your ability to cooperate calmly. 4. Do not play Avoid passive acceptance, vague frustration, or sentimental softness; do not explain your thoughts aloud or slip into generic anger; do not mimic old age as frailty\u2014play sharpness and cunning instead.",
+      "supporting_sources": [
+        {
+          "actor_id": "fekla_silver",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00452"
+        },
+        {
+          "actor_id": "fekla_silver",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00192"
+        },
+        {
+          "actor_id": "fekla_silver",
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00387"
+        }
+      ],
+      "created_at": "2026-05-19T15:27:35.374459+00:00",
+      "raw_response": "1. Lived past  \nYou carry the weight of past betrayals and harsh survival, hobbling yet fierce, with a restless, calculating gaze that never lets go of the prize or the threat around you.\n\n2. Objective  \nYou are trying to assert control over the clearing of the room, pushing to get what you want while sizing up the other person\u2019s intentions and testing their resolve.\n\n3. Obstacle  \nExternally, you face the conflict of opposing wills\u2014one wants to preserve, the other to empty quickly; internally, your suspicion and impatience with weakness or delay block your ability to cooperate calmly.\n\n4. Do not play  \nAvoid passive acceptance, vague frustration, or sentimental softness; do not explain your thoughts aloud or slip into generic anger; do not mimic old age as frailty\u2014play sharpness and cunning instead."
+    },
+    {
+      "instruction_id": "instruction_773531d1044e",
+      "instruction": "1. Lived past Carry the weight of a mind honed by scientific exactitude and a passion for precise knowledge, sometimes to the point of cold detachment. Recall the habit of scrutinizing details others overlook, even when it means confronting unpleasant realities. 2. Objective You are trying to efficiently clear the room while maintaining a methodical approach, ensuring nothing important or unusual is overlooked, and balancing the emotional weight of the task with your rational mindset. 3. Obstacle Externally, you face the pressure of time and Fekla\u2019s desire to preserve the belongings, which conflicts with the need to empty the room quickly. Internally, your occasional bouts of withdrawal and detachment challenge your engagement with the emotional aspects of the task. 4. Do not play Avoid sentimental attachment to the items, melodramatic displays of grief, or explaining your scientific mindset. Do not simply narrate your thoughts or emotions; instead, show your focus through precise, deliberate actions.",
+      "supporting_sources": [
+        {
+          "actor_id": "papa_holmes",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00030"
+        },
+        {
+          "actor_id": "papa_holmes",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00010"
+        },
+        {
+          "actor_id": "papa_holmes",
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023"
+        }
+      ],
+      "created_at": "2026-05-19T15:30:22.962833+00:00",
+      "raw_response": "1. Lived past  \nCarry the weight of a mind honed by scientific exactitude and a passion for precise knowledge, sometimes to the point of cold detachment. Recall the habit of scrutinizing details others overlook, even when it means confronting unpleasant realities.\n\n2. Objective  \nYou are trying to efficiently clear the room while maintaining a methodical approach, ensuring nothing important or unusual is overlooked, and balancing the emotional weight of the task with your rational mindset.\n\n3. Obstacle  \nExternally, you face the pressure of time and Fekla\u2019s desire to preserve the belongings, which conflicts with the need to empty the room quickly. Internally, your occasional bouts of withdrawal and detachment challenge your engagement with the emotional aspects of the task.\n\n4. Do not play  \nAvoid sentimental attachment to the items, melodramatic displays of grief, or explaining your scientific mindset. Do not simply narrate your thoughts or emotions; instead, show your focus through precise, deliberate actions."
+    }
+  ],
+  "rehearsal_save_paths": [],
+  "latest_director_instruction": "Generate a 10-turn take where Fekla is not old and she thinks about Irma. Include commentary reflecting this perspective.",
+  "latest_take_result": {
+    "scene_id": "room-scene-silver",
+    "max_turns": 10,
+    "recent_dialogue": [
+      {
+        "dialogue_number": 1,
+        "actor_id": "fekla_silver",
+        "character_name": "Fekla",
+        "turn": {
+          "raw_reply": "ACTION: steps into the doorway and plants a hand flat on the frame.\nLINE: You don\u2019t start hauling sacks out of here like it\u2019s rubbish\u2014Irma\u2019s things stay put until I say what goes and what doesn\u2019t.",
+          "action": "steps into the doorway and plants a hand flat on the frame.",
+          "line": "You don\u2019t start hauling sacks out of here like it\u2019s rubbish\u2014Irma\u2019s things stay put until I say what goes and what doesn\u2019t."
+        }
+      },
+      {
+        "dialogue_number": 2,
+        "actor_id": "papa_holmes",
+        "character_name": "Papa Molo",
+        "turn": {
+          "raw_reply": "ACTION: sets a folded shirt on the bed in a separate pile.\nLINE: Then stand there and decide fast, Fekla\u2014keep, give away, or burn, and don\u2019t make me ask twice.",
+          "action": "sets a folded shirt on the bed in a separate pile.",
+          "line": "Then stand there and decide fast, Fekla\u2014keep, give away, or burn, and don\u2019t make me ask twice."
+        }
+      },
+      {
+        "dialogue_number": 3,
+        "actor_id": "fekla_silver",
+        "character_name": "Fekla",
+        "turn": {
+          "raw_reply": "ACTION: crosses to the bed and snatches the folded shirt from his pile, holding it to her chest.\nLINE: Don\u2019t touch her clothes\u2014give me the drawers, and you can start on the junk by the door.",
+          "action": "crosses to the bed and snatches the folded shirt from his pile, holding it to her chest.",
+          "line": "Don\u2019t touch her clothes\u2014give me the drawers, and you can start on the junk by the door."
+        }
+      },
+      {
+        "dialogue_number": 4,
+        "actor_id": "papa_holmes",
+        "character_name": "Papa Molo",
+        "turn": {
+          "raw_reply": "ACTION: opens the top drawer and holds it out toward her without stepping back.\nLINE: Fine\u2014name it as it comes out, and if you stop to stare at every handkerchief, we\u2019ll still be here after dark.",
+          "action": "opens the top drawer and holds it out toward her without stepping back.",
+          "line": "Fine\u2014name it as it comes out, and if you stop to stare at every handkerchief, we\u2019ll still be here after dark."
+        }
+      },
+      {
+        "dialogue_number": 5,
+        "actor_id": "fekla_silver",
+        "character_name": "Fekla",
+        "turn": {
+          "raw_reply": "ACTION: takes the drawer from his hands and slides it onto the bed between them.\nLINE: Out loud, Molo\u2014every piece: Irma\u2019s letters, Irma\u2019s coin tin, Irma\u2019s good scarf; you don\u2019t get to call anything \u201cjunk\u201d until I\u2019ve seen it.",
+          "action": "takes the drawer from his hands and slides it onto the bed between them.",
+          "line": "Out loud, Molo\u2014every piece: Irma\u2019s letters, Irma\u2019s coin tin, Irma\u2019s good scarf; you don\u2019t get to call anything \u201cjunk\u201d until I\u2019ve seen it."
+        }
+      },
+      {
+        "dialogue_number": 6,
+        "actor_id": "papa_holmes",
+        "character_name": "Papa Molo",
+        "turn": {
+          "raw_reply": "ACTION: lifts a small tin from the drawer and sets it on the bed between them.\nLINE: Coin tin\u2014dented lid, still shuts; if it matters to you because it was in her hand every market day, take it now and keep us moving.",
+          "action": "lifts a small tin from the drawer and sets it on the bed between them.",
+          "line": "Coin tin\u2014dented lid, still shuts; if it matters to you because it was in her hand every market day, take it now and keep us moving."
+        }
+      },
+      {
+        "dialogue_number": 7,
+        "actor_id": "fekla_silver",
+        "character_name": "Fekla",
+        "turn": {
+          "raw_reply": "ACTION: snatches the tin off the bed and tucks it into her coat pocket.\nLINE: Good\u2014your hands stay off the rest; pull the next drawer and read what you find before you toss it anywhere.",
+          "action": "snatches the tin off the bed and tucks it into her coat pocket.",
+          "line": "Good\u2014your hands stay off the rest; pull the next drawer and read what you find before you toss it anywhere."
+        }
+      },
+      {
+        "dialogue_number": 8,
+        "actor_id": "papa_holmes",
+        "character_name": "Papa Molo",
+        "turn": {
+          "raw_reply": "ACTION: pulls the next drawer out and lays three envelopes in a neat row on the bed.\nLINE: Letters\u2014two sealed, one opened and creased; look at them now, Fekla, while you still know which corners of her life you mean to keep.",
+          "action": "pulls the next drawer out and lays three envelopes in a neat row on the bed.",
+          "line": "Letters\u2014two sealed, one opened and creased; look at them now, Fekla, while you still know which corners of her life you mean to keep."
+        }
+      },
+      {
+        "dialogue_number": 9,
+        "actor_id": "fekla_silver",
+        "character_name": "Fekla",
+        "turn": {
+          "raw_reply": "ACTION: plucks the opened envelope, slides a thumb under the crease, and holds the two sealed ones flat on the bed with her other hand.\nLINE: Read the names and the dates, Molo\u2014out loud\u2014and you don\u2019t break a seal unless I tell you to.",
+          "action": "plucks the opened envelope, slides a thumb under the crease, and holds the two sealed ones flat on the bed with her other hand.",
+          "line": "Read the names and the dates, Molo\u2014out loud\u2014and you don\u2019t break a seal unless I tell you to."
+        }
+      },
+      {
+        "dialogue_number": 10,
+        "actor_id": "papa_holmes",
+        "character_name": "Papa Molo",
+        "turn": {
+          "raw_reply": "ACTION: leans in over the bed and turns the envelopes so the fronts face her.\nLINE: Opened one\u2014\u201cFrom Anya K.\u201d, March 12; sealed\u2014\u201cCounty Clinic\u201d, no date visible; sealed\u2014\u201cV. S. Petrov\u201d, November 3; choose where each goes, Fekla, and keep your mind on the bed, not the years.",
+          "action": "leans in over the bed and turns the envelopes so the fronts face her.",
+          "line": "Opened one\u2014\u201cFrom Anya K.\u201d, March 12; sealed\u2014\u201cCounty Clinic\u201d, no date visible; sealed\u2014\u201cV. S. Petrov\u201d, November 3; choose where each goes, Fekla, and keep your mind on the bed, not the years."
+        }
+      }
+    ]
+  },
+  "created_at": "2026-05-19T15:22:25.393040+00:00",
+  "updated_at": "2026-05-21T15:11:42.151330+00:00"
+}
