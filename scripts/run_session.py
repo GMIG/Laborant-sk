@@ -11,6 +11,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from storylab.rag_lab.models import CoreSession, SessionStatus
+from storylab.rag_lab.config import load_settings
+from storylab.rag_lab.runtime_logging import (
+    add_log_level_argument,
+    configure_runtime_logging,
+    log_config_ready,
+)
 from storylab.rag_lab.session_service import SessionService
 
 
@@ -80,16 +86,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", type=Path)
+    add_log_level_argument(parser)
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    configure_runtime_logging(args.log_level)
+    settings = load_settings()
+    log_config_ready(settings)
+    service = SessionService(settings=settings)
     operations = {
         "start_rehearsal_from_draft": start_rehearsal_from_draft,
         "start_rehearsal_from_ready": start_rehearsal_from_ready,
     }
-    output_path = asyncio.run(operations[args.operation](args.input, args.output))
+    output_path = asyncio.run(
+        operations[args.operation](args.input, args.output, service=service)
+    )
     print(output_path)
 
 

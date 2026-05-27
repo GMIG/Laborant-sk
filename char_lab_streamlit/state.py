@@ -17,6 +17,7 @@ from storylab.rag_lab.models import (
     SessionStatus,
 )
 from storylab.rag_lab.producer_agent import ProducerAgent
+from storylab.rag_lab.runtime_logging import log_config_ready
 from storylab.rag_lab.session_service import SessionService
 
 from char_lab_streamlit.constants import MODEL_OPTIONS, PROVIDER_OPTIONS
@@ -355,6 +356,7 @@ def start_session(session_state: dict[str, Any], settings: Settings) -> None:
         session_state[RUNTIME_ERROR_KEY] = " ".join(errors)
         return
 
+    log_config_ready(settings)
     loaded_session = current_loaded_session(session_state)
     session = (
         resume_core_session(loaded_session, config)

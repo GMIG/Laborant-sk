@@ -30,6 +30,11 @@ from storylab.rag_lab.models import (
 )
 from storylab.rag_lab.rehearsal import RehearsalService
 from storylab.rag_lab.run_logger import jsonable
+from storylab.rag_lab.runtime_logging import (
+    add_log_level_argument,
+    configure_runtime_logging,
+    log_config_ready,
+)
 from storylab.rag_lab.take_manager import TakeManager
 
 
@@ -354,16 +359,22 @@ class ExperimentRunner:
             raise ValueError(f"unknown experiment operation: {operation}") from exc
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run one StoryLab experiment.")
     parser.add_argument("operation", choices=sorted(OPERATION_SPECS))
     parser.add_argument("--input", required=True, type=Path)
-    return parser.parse_args()
+    add_log_level_argument(parser)
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
-    output_path = asyncio.run(ExperimentRunner().run(args.operation, args.input))
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    configure_runtime_logging(args.log_level)
+    settings = load_settings()
+    log_config_ready(settings)
+    output_path = asyncio.run(
+        ExperimentRunner(settings=settings).run(args.operation, args.input)
+    )
     print(output_path)
 
 

@@ -11,9 +11,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from storylab.rag_lab.corpus_service import CorpusService
+from storylab.rag_lab.config import Settings, load_settings
+from storylab.rag_lab.runtime_logging import (
+    add_log_level_argument,
+    configure_runtime_logging,
+    log_config_ready,
+)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Ingest a local text corpus into StoryLab RAG Lab."
     )
@@ -38,11 +44,15 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Disable Gutenberg header/footer stripping and hard-wrap cleanup.",
     )
-    return parser.parse_args()
+    add_log_level_argument(parser)
+    return parser.parse_args(argv)
 
 
-async def _run_ingest(args: argparse.Namespace) -> None:
-    service = CorpusService()
+async def _run_ingest(
+    args: argparse.Namespace,
+    settings: Settings | None = None,
+) -> None:
+    service = CorpusService(settings=settings)
     info = await service.create_corpus(
         source_path=args.source,
         title=args.title,
@@ -58,8 +68,12 @@ async def _run_ingest(args: argparse.Namespace) -> None:
     print(json.dumps(info.model_dump(mode="json"), indent=2))
 
 
-def main() -> None:
-    asyncio.run(_run_ingest(parse_args()))
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    configure_runtime_logging(args.log_level)
+    settings = load_settings()
+    log_config_ready(settings)
+    asyncio.run(_run_ingest(args, settings))
 
 
 if __name__ == "__main__":

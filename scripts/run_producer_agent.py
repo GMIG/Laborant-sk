@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -18,7 +17,13 @@ from storylab.rag_lab.models import (
     RecentDialogueEntry,
     SessionStatus,
 )
+from storylab.rag_lab.config import load_settings
 from storylab.rag_lab.producer_agent import ProducerAgent
+from storylab.rag_lab.runtime_logging import (
+    add_log_level_argument,
+    configure_runtime_logging,
+    log_config_ready,
+)
 from storylab.rag_lab.session_service import SessionService
 
 
@@ -51,11 +56,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_SESSION_PATH,
         help="Path to a CoreSession seed JSON file.",
     )
-    parser.add_argument(
-        "--log-level",
-        default="INFO",
-        help="Python logging level for producer-agent tool calls.",
-    )
+    add_log_level_argument(parser)
     parser.add_argument(
         "--phase",
         choices=SESSION_PHASES,
@@ -104,11 +105,12 @@ async def run_loop(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    logging.basicConfig(level=args.log_level.upper(), format="%(levelname)s:%(message)s")
-
-    service = SessionService()
+    configure_runtime_logging(args.log_level)
+    settings = load_settings()
+    log_config_ready(settings)
+    service = SessionService(settings=settings)
     session = service.create_from_json_file(args.session, phase=args.phase)
-    agent = ProducerAgent(session=session, session_service=service)
+    agent = ProducerAgent(session=session, session_service=service, settings=settings)
     asyncio.run(run_loop(agent))
 
 

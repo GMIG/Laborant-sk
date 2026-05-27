@@ -71,11 +71,12 @@ def test_run_loop_invokes_agent_until_exit_and_prints_tool_summary():
     ]
 
 
-def test_parse_args_defaults_session_phase_to_draft():
+def test_parse_args_defaults_session_phase_to_draft_and_warning_logs():
     args = parse_args([])
 
     assert args.session == DEFAULT_SESSION_PATH
     assert args.phase == "draft"
+    assert args.log_level == "WARNING"
 
 
 def test_parse_args_accepts_session_phase():

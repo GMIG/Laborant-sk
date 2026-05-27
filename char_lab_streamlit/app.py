@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import asyncio
 import sys
 from pathlib import Path
@@ -21,6 +22,10 @@ from storylab.rag_lab.models import (
     RecentDialogueEntry,
 )
 from storylab.rag_lab.producer_agent import ProducerAgent
+from storylab.rag_lab.runtime_logging import (
+    add_log_level_argument,
+    configure_runtime_logging,
+)
 
 from char_lab_streamlit import state
 from char_lab_streamlit.components import (
@@ -51,7 +56,15 @@ class QueueRuntimeEventSink:
         self.event_queue.put({"kind": "actor_turn", "entry": entry})
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(add_help=False)
+    add_log_level_argument(parser)
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
 def main() -> None:
+    configure_runtime_logging(parse_args().log_level)
     st.set_page_config(page_title="Char Lab", layout="wide")
     settings = load_settings()
     corpus_infos = CorpusRegistry(settings.corpora_dir).list_infos()

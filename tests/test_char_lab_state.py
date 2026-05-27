@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -228,6 +229,24 @@ def test_start_session_with_loaded_ready_preserves_results_and_status(
     assert session_state[state.PENDING_DIRECTOR_KEY] == ""
     assert session_state[state.LOCKED_KEY] is True
     assert state.current_agent(session_state) is not None
+
+
+def test_start_session_logs_safe_configuration_once(tmp_path: Path, caplog) -> None:
+    settings = _settings(tmp_path)
+    session_path = settings.runs_dir / "sessions" / "saved.json"
+    saved_session = _session()
+    saved_session.status = "ready"
+    saved_session.latest_take_result = None
+    _write_session(session_path, saved_session)
+    session_state: dict[str, Any] = {}
+    state.initialize_state(session_state, settings, [])
+    state.load_session_file_into_form(session_state, settings, session_path)
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.runtime_logging"):
+        state.start_session(session_state, settings)
+
+    assert caplog.text.count("config.ready") == 1
+    assert "openrouter_key_present=False" in caplog.text
 
 
 def test_start_session_with_loaded_take_completed_preserves_latest_take(
