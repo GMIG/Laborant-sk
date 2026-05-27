@@ -64,6 +64,11 @@ def test_load_settings_reads_json_defaults_and_env_key(
                     "pre_read_query_count": 4,
                     "retrieval_top_k": 5,
                 },
+                "async_limits": {
+                    "max_concurrent_actor_rehearsals": 4,
+                    "max_concurrent_retrievals": 6,
+                    "max_concurrent_ingestions": 2,
+                },
             }
         ),
         encoding="utf-8",
@@ -101,6 +106,9 @@ def test_load_settings_reads_json_defaults_and_env_key(
     )
     assert settings.rehearsal_pre_read_query_count == 4
     assert settings.rehearsal_retrieval_top_k == 5
+    assert settings.max_concurrent_actor_rehearsals == 4
+    assert settings.max_concurrent_retrievals == 6
+    assert settings.max_concurrent_ingestions == 2
 
 
 def test_load_settings_uses_safe_defaults_without_settings_json(
@@ -133,6 +141,9 @@ def test_load_settings_uses_safe_defaults_without_settings_json(
     assert settings.rehearsal_pre_read.max_tokens == 800
     assert settings.rehearsal_post_read.temperature == 0.2
     assert settings.actor_turn.temperature == 0.2
+    assert settings.max_concurrent_actor_rehearsals == 2
+    assert settings.max_concurrent_retrievals == 3
+    assert settings.max_concurrent_ingestions == 1
 
 
 def test_openrouter_base_url_env_overrides_json(
@@ -306,6 +317,16 @@ def test_load_settings_rejects_zero_retrieval_top_k(
 ) -> None:
     (tmp_path / "settings.json").write_text(
         json.dumps({"rehearsal": {"retrieval_top_k": 0}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_settings(project_root=tmp_path)
+
+
+def test_load_settings_rejects_zero_async_limit(tmp_path: Path) -> None:
+    (tmp_path / "settings.json").write_text(
+        json.dumps({"async_limits": {"max_concurrent_retrievals": 0}}),
         encoding="utf-8",
     )
 

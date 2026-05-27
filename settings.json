@@ -44,5 +44,10 @@
   "rehearsal": {
     "pre_read_query_count": 3,
     "retrieval_top_k": 3
+  },
+  "async_limits": {
+    "max_concurrent_actor_rehearsals": 2,
+    "max_concurrent_retrievals": 3,
+    "max_concurrent_ingestions": 1
   }
 }

@@ -121,6 +121,9 @@ class Settings(BaseModel):
     )
     rehearsal_pre_read_query_count: int = Field(default=3, ge=1, le=12)
     rehearsal_retrieval_top_k: int = Field(default=3, ge=1)
+    max_concurrent_actor_rehearsals: int = Field(default=2, ge=1)
+    max_concurrent_retrievals: int = Field(default=3, ge=1)
+    max_concurrent_ingestions: int = Field(default=1, ge=1)
 
     @model_validator(mode="before")
     @classmethod
@@ -275,6 +278,7 @@ def load_settings(project_root: Path | None = None) -> Settings:
     embeddings = _section(payload, "embeddings")
     llm = _section(payload, "llm")
     rehearsal = _section(payload, "rehearsal")
+    async_limits = _section(payload, "async_limits")
 
     defaults = Settings(project_root=root)
 
@@ -316,5 +320,17 @@ def load_settings(project_root: Path | None = None) -> Settings:
             rehearsal["retrieval_top_k"]
             if "retrieval_top_k" in rehearsal
             else defaults.rehearsal_retrieval_top_k
+        ),
+        max_concurrent_actor_rehearsals=async_limits.get(
+            "max_concurrent_actor_rehearsals",
+            defaults.max_concurrent_actor_rehearsals,
+        ),
+        max_concurrent_retrievals=async_limits.get(
+            "max_concurrent_retrievals",
+            defaults.max_concurrent_retrievals,
+        ),
+        max_concurrent_ingestions=async_limits.get(
+            "max_concurrent_ingestions",
+            defaults.max_concurrent_ingestions,
         ),
     )
