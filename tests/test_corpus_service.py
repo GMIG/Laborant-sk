@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 
 import pytest
@@ -136,6 +137,60 @@ def test_failed_ingest_removes_created_corpus_directory(tmp_path):
     )
 
     assert info.corpus_id == "retry-test"
+
+
+def test_ingest_logs_safe_summary_without_source_content(tmp_path, caplog):
+    source = tmp_path / "source.txt"
+    source.write_text("SECRET SOURCE CONTENT", encoding="utf-8")
+    settings = Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        runs_dir=tmp_path / "runs",
+    )
+    service = CorpusService(settings=settings)
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.corpus_service"):
+        _run(
+            service.create_corpus(
+                source_path=source,
+                title="Logged Test",
+                corpus_id="logged-test",
+                chunk_size=100,
+                chunk_overlap=0,
+                clean_source=False,
+            )
+        )
+
+    assert (
+        "corpus.ingest.start corpus_id=logged-test "
+        "embedding_model=deterministic-hash-v1"
+        in caplog.text
+    )
+    assert "corpus.ingest.end corpus_id=logged-test chunks=1" in caplog.text
+    assert "SECRET SOURCE CONTENT" not in caplog.text
+
+
+def test_ingest_error_log_excludes_source_path(tmp_path, caplog):
+    missing_source = tmp_path / "SECRET-missing-source.txt"
+    settings = Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        runs_dir=tmp_path / "runs",
+    )
+    service = CorpusService(settings=settings)
+
+    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.corpus_service"):
+        with pytest.raises(ValueError, match="Source file does not exist"):
+            _run(
+                service.create_corpus(
+                    source_path=missing_source,
+                    title="Missing Test",
+                    corpus_id="missing-test",
+                )
+            )
+
+    assert "corpus.ingest.error corpus_id=missing-test error=ValueError" in caplog.text
+    assert "SECRET-missing-source" not in caplog.text
 
 
 def test_retrieve_awaits_async_corpus_index(tmp_path, monkeypatch):

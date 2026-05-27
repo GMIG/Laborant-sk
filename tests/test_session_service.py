@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -516,6 +517,19 @@ def test_save_to_json_file_writes_complete_session_object(tmp_path):
     assert loaded == session
 
 
+def test_session_load_and_save_logs_safe_summary(tmp_path, caplog):
+    service, _, _ = _service(tmp_path)
+    source_path = _write_session_seed(tmp_path, _ready_session_payload())
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.session_service"):
+        session = service.create_from_json_file(source_path, phase="ready")
+        service.save_to_json_file(session, tmp_path / "saved.json")
+
+    assert "session.load session_id=session-room status=ready actors=2" in caplog.text
+    assert "session.save session_id=session-room status=ready actors=2" in caplog.text
+    assert "Instruction for fekla" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "status,expected_suffix",
     [
@@ -575,6 +589,27 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
         instruction.instruction_id
         for instruction in take_manager.calls[0]["instructions"]
     ] == ["fekla-instruction", "papa-instruction"]
+
+
+def test_rehearsal_and_take_logs_exclude_director_instruction(tmp_path, caplog):
+    service, _, _ = _service(tmp_path)
+    session = service.create_from_json_file(_write_session_seed(tmp_path), phase="draft")
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.session_service"):
+        ready = _run(service.start_rehearsal(session))
+        _run(
+            service.run_take(
+                ready,
+                director_instruction="SECRET DIRECTOR INSTRUCTION",
+                max_turns=3,
+            )
+        )
+
+    assert "rehearsal.start session_id=session-room actors=2 top_k=2" in caplog.text
+    assert "rehearsal.end session_id=session-room actors=2 results=2" in caplog.text
+    assert "take.start session_id=session-room actors=2 max_turns=3" in caplog.text
+    assert "take.end session_id=session-room turns=3" in caplog.text
+    assert "SECRET DIRECTOR INSTRUCTION" not in caplog.text
 
 
 def test_run_take_passes_turn_callback_events_through(tmp_path):

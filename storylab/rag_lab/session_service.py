@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 import json
+import logging
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Protocol
 
 from storylab.rag_lab.async_limits import AsyncLimits
@@ -24,7 +26,11 @@ from storylab.rag_lab.models import (
     TakeResult,
 )
 from storylab.rag_lab.rehearsal import RehearsalService
+from storylab.rag_lab.runtime_logging import duration_ms
 from storylab.rag_lab.take_manager import TakeManager
+
+
+logger = logging.getLogger(__name__)
 
 
 class RehearsalRunner(Protocol):
@@ -122,6 +128,12 @@ class SessionService:
             raise ValueError(f"session status must be {phase}")
         if phase in {"ready", "take_completed"}:
             self._results_by_actor(session)
+        logger.info(
+            "session.load session_id=%s status=%s actors=%s",
+            session.session_id,
+            session.status,
+            len(session.actors),
+        )
         return session
 
     @staticmethod
@@ -180,6 +192,12 @@ class SessionService:
                 ensure_ascii=True,
             ),
             encoding="utf-8",
+        )
+        logger.info(
+            "session.save session_id=%s status=%s actors=%s",
+            session.session_id,
+            session.status,
+            len(session.actors),
         )
         return output_path
 
@@ -247,26 +265,51 @@ class SessionService:
                 "rehearsal_evidence_category_count must be greater than zero"
             )
 
+        started_at = perf_counter()
+        logger.info(
+            "rehearsal.start session_id=%s actors=%s top_k=%s "
+            "evidence_categories=%s",
+            session.session_id,
+            len(session.actors),
+            effective_top_k,
+            effective_evidence_category_count,
+        )
         limits = AsyncLimits.from_settings(self.settings)
-        results = list(
-            await asyncio.gather(
-                *(
-                    self._rehearse_actor(
-                        actor,
-                        session.scene,
-                        top_k=effective_top_k,
-                        evidence_category_count=effective_evidence_category_count,
-                        limits=limits,
+        try:
+            results = list(
+                await asyncio.gather(
+                    *(
+                        self._rehearse_actor(
+                            actor,
+                            session.scene,
+                            top_k=effective_top_k,
+                            evidence_category_count=effective_evidence_category_count,
+                            limits=limits,
+                        )
+                        for actor in session.actors
                     )
-                    for actor in session.actors
                 )
             )
-        )
+        except Exception as exc:
+            logger.warning(
+                "rehearsal.error session_id=%s error=%s duration_ms=%s",
+                session.session_id,
+                type(exc).__name__,
+                duration_ms(started_at),
+            )
+            raise
 
         session.rehearsal_results = results
         self._clear_latest_take(session)
         session.status = "ready"
         session.updated_at = _utc_now()
+        logger.info(
+            "rehearsal.end session_id=%s actors=%s results=%s duration_ms=%s",
+            session.session_id,
+            len(session.actors),
+            len(results),
+            duration_ms(started_at),
+        )
         return session
 
     async def run_take(
@@ -287,24 +330,46 @@ class SessionService:
         if resolved_max_turns is None or resolved_max_turns <= 0:
             raise ValueError("max_turns must be greater than zero")
 
+        started_at = perf_counter()
+        logger.info(
+            "take.start session_id=%s actors=%s max_turns=%s",
+            session.session_id,
+            len(session.actors),
+            resolved_max_turns,
+        )
         actor_llm_settings = {
             actor.actor_id: actor.llm_settings
             for actor in session.actors
             if actor.llm_settings is not None
         }
-        take_result = await self.take_manager.run_take(
-            actors=session.actors,
-            instructions=instructions,
-            scene=session.scene,
-            max_turns=resolved_max_turns,
-            actor_llm_settings=actor_llm_settings,
-            director_instruction=director_instruction,
-            on_turn=on_turn,
-        )
+        try:
+            take_result = await self.take_manager.run_take(
+                actors=session.actors,
+                instructions=instructions,
+                scene=session.scene,
+                max_turns=resolved_max_turns,
+                actor_llm_settings=actor_llm_settings,
+                director_instruction=director_instruction,
+                on_turn=on_turn,
+            )
+        except Exception as exc:
+            logger.warning(
+                "take.error session_id=%s error=%s duration_ms=%s",
+                session.session_id,
+                type(exc).__name__,
+                duration_ms(started_at),
+            )
+            raise
         session.latest_take_result = take_result
         session.latest_director_instruction = director_instruction
         session.status = "take_completed"
         session.updated_at = _utc_now()
+        logger.info(
+            "take.end session_id=%s turns=%s duration_ms=%s",
+            session.session_id,
+            take_result.max_turns,
+            duration_ms(started_at),
+        )
         return session
 
     @staticmethod

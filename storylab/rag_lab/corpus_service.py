@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 from langchain_core.documents import Document
@@ -16,6 +18,10 @@ from storylab.rag_lab.corpus_cleaner import clean_corpus_text
 from storylab.rag_lab.corpus_registry import CorpusRegistry
 from storylab.rag_lab.embeddings import get_embedding_function
 from storylab.rag_lab.models import CorpusInfo, RetrievedChunk, ValidationResult
+from storylab.rag_lab.runtime_logging import duration_ms
+
+
+logger = logging.getLogger(__name__)
 
 
 def slugify(value: str) -> str:
@@ -150,13 +156,29 @@ class CorpusService:
         limits: AsyncLimits | None = None,
     ) -> CorpusInfo:
         active_limits = limits or AsyncLimits.from_settings(self.settings)
+        started_at = perf_counter()
         source = Path(source_path)
+        resolved_corpus_id = slugify(corpus_id or title or source.stem)
+        logger.info(
+            "corpus.ingest.start corpus_id=%s embedding_model=%s",
+            resolved_corpus_id,
+            self.settings.active_embedding_model,
+        )
         validation = self.validate_source(source, chunk_size, chunk_overlap, max_chars)
         if not validation.success:
+            logger.warning(
+                "corpus.ingest.error corpus_id=%s error=ValueError duration_ms=%s",
+                resolved_corpus_id,
+                duration_ms(started_at),
+            )
             raise ValueError("; ".join(validation.errors))
 
-        resolved_corpus_id = slugify(corpus_id or title or source.stem)
         if self.registry.exists(resolved_corpus_id):
+            logger.warning(
+                "corpus.ingest.error corpus_id=%s error=FileExistsError duration_ms=%s",
+                resolved_corpus_id,
+                duration_ms(started_at),
+            )
             raise FileExistsError(f"Corpus already exists: {resolved_corpus_id}")
 
         corpus_dir = self.registry.corpus_dir(resolved_corpus_id)
@@ -236,10 +258,24 @@ class CorpusService:
             )
             self.registry.save_info(info)
             saved_info = True
+            logger.info(
+                "corpus.ingest.end corpus_id=%s chunks=%s embedding_model=%s "
+                "duration_ms=%s",
+                resolved_corpus_id,
+                len(chunks),
+                self.settings.active_embedding_model,
+                duration_ms(started_at),
+            )
             return info
-        except Exception:
+        except Exception as exc:
             if created_corpus_dir and not saved_info:
                 shutil.rmtree(corpus_dir, ignore_errors=True)
+            logger.warning(
+                "corpus.ingest.error corpus_id=%s error=%s duration_ms=%s",
+                resolved_corpus_id,
+                type(exc).__name__,
+                duration_ms(started_at),
+            )
             raise
 
     def _create_vector_store_sync(
