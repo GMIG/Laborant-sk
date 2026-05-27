@@ -88,6 +88,11 @@ paths, run output paths, embedding settings, and rehearsal limits:
   "rehearsal": {
     "pre_read_query_count": 3,
     "retrieval_top_k": 3
+  },
+  "async_limits": {
+    "max_concurrent_actor_rehearsals": 2,
+    "max_concurrent_retrievals": 3,
+    "max_concurrent_ingestions": 1
   }
 }
 ```
@@ -205,6 +210,12 @@ Parameters:
 - `--max-chunks`: optional cap on chunks to store.
 - `--max-chars`: optional cap on source characters after cleaning.
 - `--no-clean`: optional flag to disable source cleaning.
+
+Runtime LLM and corpus workflows use asynchronous service APIs. Rehearsal can
+overlap independent actors and retrieval queries while take dialogue remains
+sequential. Corpora remain embedded local Chroma stores; index creation and
+similarity search execute in bounded worker threads rather than requiring a
+Chroma server.
 
 ## Experiment Runner
 
