@@ -115,6 +115,17 @@ Run the local Streamlit UI from the repository root:
 .\.venv\Scripts\streamlit.exe run char_lab_streamlit\app.py
 ```
 
+To enable concise local runtime logs for configuration, model calls, tools,
+retrieval, rehearsal, and takes, pass `--log-level INFO` as a Streamlit script
+argument:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run char_lab_streamlit\app.py -- --log-level INFO
+```
+
+Routine lifecycle logging defaults to `WARNING`; logs do not include prompts,
+generated dialogue, retrieved source text, director instructions, or API keys.
+
 Streamlit prints a local URL, usually:
 
 ```text
@@ -155,6 +166,15 @@ For a terminal-based ProducerAgent loop, run:
 
 ```powershell
 python scripts/run_producer_agent.py --session preset/sample_runtime_session.json --phase draft
+```
+
+All operational scripts accept the same startup logging option:
+
+```powershell
+python scripts/run_producer_agent.py --session preset/sample_runtime_session.json --phase draft --log-level INFO
+python scripts/run_experiment.py generate_turn --input experiment_input_templates/generate_turn_input.json --log-level INFO
+python scripts/run_session.py start_rehearsal_from_draft --input preset/sample_runtime_session.json --log-level INFO
+python scripts/ingest_corpus.py --source path\to\book.txt --title "Book Title" --log-level INFO
 ```
 
 The CLI loads a `CoreSession` seed file, starts a ProducerAgent, and accepts
