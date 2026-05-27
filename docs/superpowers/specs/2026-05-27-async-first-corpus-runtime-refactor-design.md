@@ -205,7 +205,6 @@ Add explicit concurrency settings with conservative initial defaults:
 | Setting | Default | Purpose |
 | --- | ---: | --- |
 | `async_limits.max_concurrent_actor_rehearsals` | `2` | Bound full actor rehearsal pipelines |
-| `async_limits.max_concurrent_llm_calls` | `2` | Bound simultaneous remote/local chat calls |
 | `async_limits.max_concurrent_retrievals` | `3` | Bound Chroma search workers and embedded query embedding work |
 | `async_limits.max_concurrent_ingestions` | `1` | Prevent concurrent embedded index creation by default |
 
@@ -223,7 +222,6 @@ Conceptual interface:
 ```python
 class AsyncLimits:
     actor_rehearsals: asyncio.Semaphore
-    llm_calls: asyncio.Semaphore
     retrievals: asyncio.Semaphore
     ingestions: asyncio.Semaphore
 ```
@@ -351,10 +349,12 @@ It does not block the event loop, but it is not a direct native
 This trade-off is accepted in order to retain embedded Chroma and the existing
 LangChain vector-store integration.
 
-`max_concurrent_llm_calls` bounds direct chat-model calls. Remote embeddings
-triggered internally by offloaded Chroma work are instead bounded indirectly
-by `max_concurrent_retrievals` and `max_concurrent_ingestions`; they are not
-double-counted as direct chat calls.
+Direct chat-model calls use LangChain native async APIs without a separate LLM
+semaphore. Session rehearsal LLM calls execute inside the bounded actor
+pipeline; take turns remain sequential; and one mutable `ProducerAgent`
+instance serializes commands. Remote embeddings triggered internally by
+offloaded Chroma work are bounded by `max_concurrent_retrievals` and
+`max_concurrent_ingestions`.
 
 ### Ingestion Safety
 

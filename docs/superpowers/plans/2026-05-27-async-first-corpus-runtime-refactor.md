@@ -4,7 +4,7 @@
 
 **Goal:** Convert corpus and runtime workflows to async-first APIs, overlapping independent rehearsal work while retaining embedded Chroma storage and sequential dialogue turns.
 
-**Architecture:** Use LangChain `.ainvoke(...)` for generated text calls and `asyncio.to_thread(...)` behind small semaphores for embedded Chroma operations. Construct a shared `AsyncLimits` object inside each top-level async workflow so actor and retrieval tasks in that workflow share bounds without persisting event-loop-bound semaphores across Streamlit worker runs. Keep StoryLab responsible for session atomicity, corpus provenance, and take ordering.
+**Architecture:** Use LangChain `.ainvoke(...)` for generated text calls and `asyncio.to_thread(...)` behind small semaphores for embedded Chroma operations. Construct a shared `AsyncLimits` object inside each top-level async workflow so actor rehearsal, retrieval, and ingestion work use the configured bounds without persisting event-loop-bound semaphores across Streamlit worker runs. Keep StoryLab responsible for session atomicity, corpus provenance, and take ordering.
 
 **Tech Stack:** Python 3, `asyncio`, Pydantic v2, LangChain chat/model wrappers, `langchain-chroma` embedded storage, Streamlit, pytest, ruff, pyright.
 
@@ -35,11 +35,11 @@ in parallel.
 ## File Structure
 
 - Create `storylab/rag_lab/async_limits.py`
-  - Hold the four semaphore instances needed within one active async workflow.
+  - Hold the three semaphore instances needed within one active async workflow.
   - Build semaphores from validated `Settings` values.
 
 - Modify `storylab/rag_lab/config.py`
-  - Add four positive integer concurrency settings and parse the
+  - Add three positive integer concurrency settings and parse the
     `async_limits` JSON section.
 
 - Modify `settings.json`
@@ -100,7 +100,6 @@ in `tests/test_config.py`:
 
 ```python
     assert settings.max_concurrent_actor_rehearsals == 2
-    assert settings.max_concurrent_llm_calls == 2
     assert settings.max_concurrent_retrievals == 3
     assert settings.max_concurrent_ingestions == 1
 ```
@@ -111,7 +110,6 @@ with:
 ```python
                 "async_limits": {
                     "max_concurrent_actor_rehearsals": 4,
-                    "max_concurrent_llm_calls": 5,
                     "max_concurrent_retrievals": 6,
                     "max_concurrent_ingestions": 2,
                 },
@@ -121,7 +119,6 @@ and add:
 
 ```python
     assert settings.max_concurrent_actor_rehearsals == 4
-    assert settings.max_concurrent_llm_calls == 5
     assert settings.max_concurrent_retrievals == 6
     assert settings.max_concurrent_ingestions == 2
 ```
@@ -156,7 +153,6 @@ In `storylab/rag_lab/config.py`, add fields after the rehearsal controls:
 
 ```python
     max_concurrent_actor_rehearsals: int = Field(default=2, ge=1)
-    max_concurrent_llm_calls: int = Field(default=2, ge=1)
     max_concurrent_retrievals: int = Field(default=3, ge=1)
     max_concurrent_ingestions: int = Field(default=1, ge=1)
 ```
@@ -174,10 +170,6 @@ and pass these fields into `Settings(...)`:
             "max_concurrent_actor_rehearsals",
             defaults.max_concurrent_actor_rehearsals,
         ),
-        max_concurrent_llm_calls=async_limits.get(
-            "max_concurrent_llm_calls",
-            defaults.max_concurrent_llm_calls,
-        ),
         max_concurrent_retrievals=async_limits.get(
             "max_concurrent_retrievals",
             defaults.max_concurrent_retrievals,
@@ -193,7 +185,6 @@ Add the section to `settings.json`:
 ```json
   "async_limits": {
     "max_concurrent_actor_rehearsals": 2,
-    "max_concurrent_llm_calls": 2,
     "max_concurrent_retrievals": 3,
     "max_concurrent_ingestions": 1
   }
@@ -215,7 +206,6 @@ from storylab.rag_lab.config import Settings
 @dataclass(frozen=True)
 class AsyncLimits:
     actor_rehearsals: asyncio.Semaphore
-    llm_calls: asyncio.Semaphore
     retrievals: asyncio.Semaphore
     ingestions: asyncio.Semaphore
 
@@ -225,7 +215,6 @@ class AsyncLimits:
             actor_rehearsals=asyncio.Semaphore(
                 settings.max_concurrent_actor_rehearsals
             ),
-            llm_calls=asyncio.Semaphore(settings.max_concurrent_llm_calls),
             retrievals=asyncio.Semaphore(settings.max_concurrent_retrievals),
             ingestions=asyncio.Semaphore(settings.max_concurrent_ingestions),
         )
@@ -689,7 +678,7 @@ Run:
 Expected: FAIL because rehearsal methods still call synchronous `.invoke(...)`
 and do not await fake corpus calls.
 
-- [ ] **Step 4: Implement awaited model calls and shared workflow limits**
+- [ ] **Step 4: Implement awaited model calls and retrieval-limit typing**
 
 In `storylab/rag_lab/rehearsal.py`, import:
 
@@ -714,44 +703,32 @@ class CorpusRetriever(Protocol):
     ) -> list[RetrievedChunk]: ...
 ```
 
-For both generation methods, replace `def` with `async def` and append this
-keyword-only parameter after the existing optional inputs:
-
-```python
-        *,
-        limits: AsyncLimits | None = None,
-```
-
-In each method, add this statement before its current settings resolution:
-
-```python
-        active_limits = limits or AsyncLimits.from_settings(self.settings)
-```
+For both generation methods, replace `def` with `async def`. Do not add a
+concurrency-limit parameter: direct chat calls use `.ainvoke(...)`, while the
+calling session bounds full actor rehearsal pipelines.
 
 In `generate_pre_read_query(...)`, replace its current `chat.invoke(...)`
 assignment with:
 
 ```python
-        async with active_limits.llm_calls:
-            response = await chat.ainvoke(
-                [
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=human_prompt),
-                ]
-            )
+        response = await chat.ainvoke(
+            [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=human_prompt),
+            ]
+        )
 ```
 
 In `generate_post_read_instruction(...)`, replace its current
 `chat.invoke(...)` assignment with the identical awaited block:
 
 ```python
-        async with active_limits.llm_calls:
-            response = await chat.ainvoke(
-                [
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=human_prompt),
-                ]
-            )
+        response = await chat.ainvoke(
+            [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=human_prompt),
+            ]
+        )
 ```
 
 - [ ] **Step 5: Implement concurrent retrieval with ordered merge**
@@ -763,7 +740,7 @@ Change `retrieve_rehearsal_fragments(...)` and `run_read_rehearsal(...)`:
         self, actor: ActorConfig, scene: Scene
     ) -> ActorRehearsalInstruction:
         limits = AsyncLimits.from_settings(self.settings)
-        query_plan = await self.generate_pre_read_query(actor, scene, limits=limits)
+        query_plan = await self.generate_pre_read_query(actor, scene)
         fragments = await self.retrieve_rehearsal_fragments(
             actor, query_plan, limits=limits
         )
@@ -771,7 +748,6 @@ Change `retrieve_rehearsal_fragments(...)` and `run_read_rehearsal(...)`:
             actor=actor,
             scene=scene,
             fragments=fragments,
-            limits=limits,
         )
 
     async def retrieve_rehearsal_fragments(
@@ -908,30 +884,14 @@ Expected: FAIL because actor and take APIs are still synchronous.
 
 - [ ] **Step 3: Await actor chat generation**
 
-In `storylab/rag_lab/actor_service.py`, import `AsyncLimits`:
-
-```python
-from storylab.rag_lab.async_limits import AsyncLimits
-```
-
-Change `def generate_turn(` to `async def generate_turn(` and append:
-
-```python
-        *,
-        limits: AsyncLimits | None = None,
-```
-
-Add as its first statement:
-
-```python
-        active_limits = limits or AsyncLimits.from_settings(self.settings)
-```
+In `storylab/rag_lab/actor_service.py`, change `def generate_turn(` to
+`async def generate_turn(`. Do not add a concurrency-limit parameter because
+take turns remain deliberately sequential.
 
 Replace its current model invocation assignment with:
 
 ```python
-        async with active_limits.llm_calls:
-            response = await chat.ainvoke(messages)
+        response = await chat.ainvoke(messages)
 ```
 
 - [ ] **Step 4: Await turns without parallelizing the take loop**
@@ -990,8 +950,8 @@ def _run(coro):
     return asyncio.run(coro)
 ```
 
-Change each `FakeRehearsalService` slow-operation declaration to `async def`
-and add the keyword-only `limits` input while retaining its current body:
+Change each `FakeRehearsalService` slow-operation declaration to `async def`.
+Only retrieval receives the keyword-only `limits` input:
 
 ```diff
 -    def generate_pre_read_query(
@@ -1001,7 +961,6 @@ and add the keyword-only `limits` input while retaining its current body:
          scene: Scene,
          *,
          evidence_category_count: int | None = None,
-+        limits: AsyncLimits | None = None,
      ) -> RehearsalQuery:
 
 -    def retrieve_rehearsal_fragments(
@@ -1020,8 +979,6 @@ and add the keyword-only `limits` input while retaining its current body:
          actor: ActorConfig,
          scene: Scene,
          fragments: list[RetrievedChunk],
-+        *,
-+        limits: AsyncLimits | None = None,
      ) -> ActorRehearsalInstruction:
 ```
 
@@ -1051,7 +1008,7 @@ class BlockingRehearsalService(FakeRehearsalService):
         self.both_started = asyncio.Event()
         self.release = asyncio.Event()
 
-    async def generate_pre_read_query(self, actor, scene, *, evidence_category_count=None, limits=None):
+    async def generate_pre_read_query(self, actor, scene, *, evidence_category_count=None):
         self.active_queries += 1
         self.peak_queries = max(self.peak_queries, self.active_queries)
         if self.active_queries == 2:
@@ -1062,7 +1019,6 @@ class BlockingRehearsalService(FakeRehearsalService):
             actor,
             scene,
             evidence_category_count=evidence_category_count,
-            limits=limits,
         )
 
 
@@ -1094,7 +1050,7 @@ class YieldingRehearsalService(FakeRehearsalService):
         self.active_queries = 0
         self.peak_queries = 0
 
-    async def generate_pre_read_query(self, actor, scene, *, evidence_category_count=None, limits=None):
+    async def generate_pre_read_query(self, actor, scene, *, evidence_category_count=None):
         self.active_queries += 1
         self.peak_queries = max(self.peak_queries, self.active_queries)
         await asyncio.sleep(0)
@@ -1103,7 +1059,6 @@ class YieldingRehearsalService(FakeRehearsalService):
             actor,
             scene,
             evidence_category_count=evidence_category_count,
-            limits=limits,
         )
 
 
@@ -1140,9 +1095,10 @@ do not overlap actor pipelines.
 
 In `storylab/rag_lab/session_service.py`, import `asyncio` and `AsyncLimits`.
 Convert the protocol method declarations from `def` to `async def`. Add
-`limits: AsyncLimits | None = None` as a keyword-only input on each
-`RehearsalRunner` method, matching the fake declarations in Step 1. Convert
-`TakeRunner.run_take(...)` to `async def` without a limits argument.
+`limits: AsyncLimits | None = None` as a keyword-only input only on
+`RehearsalRunner.retrieve_rehearsal_fragments(...)`, matching the fake
+declarations in Step 1. Convert `TakeRunner.run_take(...)` to `async def`
+without a limits argument.
 
 Add:
 
@@ -1161,7 +1117,6 @@ Add:
                 actor,
                 scene,
                 evidence_category_count=evidence_category_count,
-                limits=limits,
             )
             fragments = await self.rehearsal_service.retrieve_rehearsal_fragments(
                 actor,
@@ -1173,7 +1128,6 @@ Add:
                 actor,
                 scene,
                 fragments,
-                limits=limits,
             )
         return ActorRehearsalResult(
             actor_id=actor.actor_id,
@@ -1926,7 +1880,6 @@ sample:
 ```json
   "async_limits": {
     "max_concurrent_actor_rehearsals": 2,
-    "max_concurrent_llm_calls": 2,
     "max_concurrent_retrievals": 3,
     "max_concurrent_ingestions": 1
   }
