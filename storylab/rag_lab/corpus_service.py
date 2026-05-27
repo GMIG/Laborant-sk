@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import shutil
@@ -9,6 +10,7 @@ from typing import Any
 
 from langchain_core.documents import Document
 
+from storylab.rag_lab.async_limits import AsyncLimits
 from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.corpus_cleaner import clean_corpus_text
 from storylab.rag_lab.corpus_registry import CorpusRegistry
@@ -71,7 +73,7 @@ class CorpusIndex:
             embedding_function=get_embedding_function(self.settings),
         )
 
-    def retrieve(
+    def _retrieve_sync(
         self,
         query: str,
         top_k: int = 3,
@@ -105,6 +107,23 @@ class CorpusIndex:
             )
         return chunks
 
+    async def retrieve(
+        self,
+        query: str,
+        top_k: int = 3,
+        filters: dict[str, Any] | None = None,
+        *,
+        limits: AsyncLimits | None = None,
+    ) -> list[RetrievedChunk]:
+        active_limits = limits or AsyncLimits.from_settings(self.settings)
+        async with active_limits.retrievals:
+            return await asyncio.to_thread(
+                self._retrieve_sync,
+                query,
+                top_k,
+                filters,
+            )
+
 
 class CorpusService:
     def __init__(
@@ -115,7 +134,7 @@ class CorpusService:
         self.settings = settings or load_settings()
         self.registry = registry or CorpusRegistry(self.settings.corpora_dir)
 
-    def create_corpus(
+    async def create_corpus(
         self,
         source_path: Path | str,
         title: str,
@@ -127,7 +146,10 @@ class CorpusService:
         max_chunks: int | None = None,
         max_chars: int | None = None,
         clean_source: bool = True,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> CorpusInfo:
+        active_limits = limits or AsyncLimits.from_settings(self.settings)
         source = Path(source_path)
         validation = self.validate_source(source, chunk_size, chunk_overlap, max_chars)
         if not validation.success:
@@ -184,20 +206,13 @@ class CorpusService:
                         + "\n"
                     )
 
-            from langchain_chroma import Chroma
-
-            store = Chroma.from_documents(
-                documents=documents,
-                embedding=get_embedding_function(self.settings),
-                ids=chunk_ids,
-                persist_directory=str(vector_store_path),
-            )
-            try:
-                persist = getattr(store, "persist", None)
-                if callable(persist):
-                    persist()
-            finally:
-                release_chroma_store(store)
+            async with active_limits.ingestions:
+                await asyncio.to_thread(
+                    self._create_vector_store_sync,
+                    documents,
+                    chunk_ids,
+                    vector_store_path,
+                )
 
             info = CorpusInfo(
                 corpus_id=resolved_corpus_id,
@@ -227,6 +242,27 @@ class CorpusService:
                 shutil.rmtree(corpus_dir, ignore_errors=True)
             raise
 
+    def _create_vector_store_sync(
+        self,
+        documents: list[Document],
+        chunk_ids: list[str],
+        vector_store_path: Path,
+    ) -> None:
+        from langchain_chroma import Chroma
+
+        store = Chroma.from_documents(
+            documents=documents,
+            embedding=get_embedding_function(self.settings),
+            ids=chunk_ids,
+            persist_directory=str(vector_store_path),
+        )
+        try:
+            persist = getattr(store, "persist", None)
+            if callable(persist):
+                persist()
+        finally:
+            release_chroma_store(store)
+
     def load_corpus(self, corpus_id: str) -> CorpusIndex:
         return CorpusIndex(self.registry.load_info(corpus_id), self.settings)
 
@@ -246,15 +282,20 @@ class CorpusService:
 
         return ValidationResult(success=not errors, errors=errors)
 
-    def retrieve(
+    async def retrieve(
         self,
         corpus_id: str,
         query: str,
         top_k: int = 3,
         filters: dict[str, Any] | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
-        return self.load_corpus(corpus_id).retrieve(
-            query=query, top_k=top_k, filters=filters
+        return await self.load_corpus(corpus_id).retrieve(
+            query=query,
+            top_k=top_k,
+            filters=filters,
+            limits=limits,
         )
 
     @staticmethod

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -40,10 +41,9 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
+async def _run_ingest(args: argparse.Namespace) -> None:
     service = CorpusService()
-    info = service.create_corpus(
+    info = await service.create_corpus(
         source_path=args.source,
         title=args.title,
         author=args.author,
@@ -56,6 +56,10 @@ def main() -> None:
         clean_source=not args.no_clean,
     )
     print(json.dumps(info.model_dump(mode="json"), indent=2))
+
+
+def main() -> None:
+    asyncio.run(_run_ingest(parse_args()))
 
 
 if __name__ == "__main__":

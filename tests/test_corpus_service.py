@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import asyncio
+import threading
+
 import pytest
 
 pytest.importorskip("chromadb")
 pytest.importorskip("langchain_chroma")
 
+from storylab.rag_lab.async_limits import AsyncLimits
 from storylab.rag_lab.config import Settings
-from storylab.rag_lab.corpus_service import CorpusService
+from storylab.rag_lab.corpus_service import CorpusIndex, CorpusService
 from storylab.rag_lab.corpus_registry import CorpusRegistry
+from storylab.rag_lab.models import CorpusInfo, RetrievedChunk
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def test_ingest_and_retrieve_returns_chunk_metadata(tmp_path):
@@ -29,14 +38,18 @@ def test_ingest_and_retrieve_returns_chunk_metadata(tmp_path):
         settings=settings, registry=CorpusRegistry(settings.corpora_dir)
     )
 
-    info = service.create_corpus(
-        source_path=source,
-        title="Tiny Test",
-        corpus_id="tiny-test",
-        chunk_size=80,
-        chunk_overlap=10,
+    info = _run(
+        service.create_corpus(
+            source_path=source,
+            title="Tiny Test",
+            corpus_id="tiny-test",
+            chunk_size=80,
+            chunk_overlap=10,
+        )
     )
-    chunks = service.retrieve(info.corpus_id, "Anna emotional exposure voice", top_k=2)
+    chunks = _run(
+        service.retrieve(info.corpus_id, "Anna emotional exposure voice", top_k=2)
+    )
 
     assert chunks
     assert chunks[0].corpus_id == "tiny-test"
@@ -63,14 +76,16 @@ def test_ingest_can_limit_active_corpus_by_character_count(tmp_path):
         settings=settings, registry=CorpusRegistry(settings.corpora_dir)
     )
 
-    info = service.create_corpus(
-        source_path=source,
-        title="Limited Test",
-        corpus_id="limited-test",
-        chunk_size=100,
-        chunk_overlap=0,
-        max_chars=32,
-        clean_source=False,
+    info = _run(
+        service.create_corpus(
+            source_path=source,
+            title="Limited Test",
+            corpus_id="limited-test",
+            chunk_size=100,
+            chunk_overlap=0,
+            max_chars=32,
+            clean_source=False,
+        )
     )
     stored_source = settings.corpora_dir / info.corpus_id / "source.txt"
     chunks_jsonl = settings.corpora_dir / info.corpus_id / "chunks.jsonl"
@@ -95,25 +110,92 @@ def test_failed_ingest_removes_created_corpus_directory(tmp_path):
     )
 
     with pytest.raises(ValueError, match="Source file produced no chunks"):
+        _run(
+            service.create_corpus(
+                source_path=source,
+                title="Retry Test",
+                corpus_id="retry-test",
+                chunk_size=100,
+                chunk_overlap=0,
+                max_chunks=0,
+                clean_source=False,
+            )
+        )
+
+    assert not (settings.corpora_dir / "retry-test").exists()
+
+    info = _run(
         service.create_corpus(
             source_path=source,
             title="Retry Test",
             corpus_id="retry-test",
             chunk_size=100,
             chunk_overlap=0,
-            max_chunks=0,
             clean_source=False,
         )
-
-    assert not (settings.corpora_dir / "retry-test").exists()
-
-    info = service.create_corpus(
-        source_path=source,
-        title="Retry Test",
-        corpus_id="retry-test",
-        chunk_size=100,
-        chunk_overlap=0,
-        clean_source=False,
     )
 
     assert info.corpus_id == "retry-test"
+
+
+def test_retrieve_awaits_async_corpus_index(tmp_path, monkeypatch):
+    settings = Settings(project_root=tmp_path, corpora_dir=tmp_path / "corpora")
+    service = CorpusService(settings=settings)
+    chunk = RetrievedChunk(corpus_id="tiny", chunk_id="chunk_1", text="text")
+
+    class FakeIndex:
+        async def retrieve(self, query, top_k=3, filters=None, limits=None):
+            assert query == "pressure"
+            return [chunk]
+
+    monkeypatch.setattr(service, "load_corpus", lambda corpus_id: FakeIndex())
+
+    assert _run(service.retrieve("tiny", "pressure")) == [chunk]
+
+
+def test_corpus_index_retrieval_obeys_shared_limit(tmp_path, monkeypatch):
+    settings = Settings(
+        project_root=tmp_path,
+        max_concurrent_retrievals=1,
+    )
+    info = CorpusInfo(
+        corpus_id="tiny",
+        title="Tiny",
+        source_path=str(tmp_path / "source.txt"),
+        vector_store_path=str(tmp_path / "vector_store"),
+        embedding_model="deterministic-hash-v1",
+        splitter_config={},
+        chunk_count=1,
+        created_at="2026-05-27T00:00:00+00:00",
+    )
+    index = CorpusIndex(info, settings)
+    lock = threading.Lock()
+    first_entered = threading.Event()
+    release = threading.Event()
+    active = 0
+    peak = 0
+
+    def fake_retrieve(query, top_k=3, filters=None):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+            first_entered.set()
+        release.wait()
+        with lock:
+            active -= 1
+        return []
+
+    monkeypatch.setattr(index, "_retrieve_sync", fake_retrieve)
+
+    async def scenario():
+        limits = AsyncLimits.from_settings(settings)
+        first = asyncio.create_task(index.retrieve("one", limits=limits))
+        await asyncio.to_thread(first_entered.wait)
+        second = asyncio.create_task(index.retrieve("two", limits=limits))
+        await asyncio.sleep(0)
+        release.set()
+        await asyncio.gather(first, second)
+
+    asyncio.run(scenario())
+    assert peak == 1
