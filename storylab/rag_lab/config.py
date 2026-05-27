@@ -264,7 +264,9 @@ class Settings(BaseModel):
 
     @property
     def active_embedding_model(self) -> str:
-        return self.embedding_model or self.fallback_embedding_model
+        if self.has_remote_embedding_model:
+            return self.embedding_model or self.fallback_embedding_model
+        return self.fallback_embedding_model
 
 
 def load_settings(project_root: Path | None = None) -> Settings:

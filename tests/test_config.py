@@ -332,3 +332,16 @@ def test_load_settings_rejects_zero_async_limit(tmp_path: Path) -> None:
 
     with pytest.raises(ValidationError):
         load_settings(project_root=tmp_path)
+
+
+def test_active_embedding_model_uses_fallback_without_remote_credentials(
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        project_root=tmp_path,
+        openrouter_api_key=None,
+        embedding_model="remote-embedding",
+        fallback_embedding_model="deterministic-hash-v1",
+    )
+
+    assert settings.active_embedding_model == "deterministic-hash-v1"
