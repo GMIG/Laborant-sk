@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from queue import Queue
-from typing import Any
+from typing import Any, cast
 
 from char_lab_streamlit import app, state
 from storylab.rag_lab.models import (
@@ -11,6 +11,7 @@ from storylab.rag_lab.models import (
     RecentDialogueEntry,
     Scene,
 )
+from storylab.rag_lab.producer_agent import ProducerAgent
 
 
 def _result() -> ProducerAgentResult:
@@ -33,7 +34,7 @@ def test_invoke_agent_worker_runs_async_agent_and_queues_result() -> None:
             assert prompt == "run it"
             return _result()
 
-    agent = FakeAgent()
+    agent = cast(ProducerAgent, FakeAgent())
     app._invoke_agent_worker(agent, "run it", event_queue)
 
     item = event_queue.get_nowait()
