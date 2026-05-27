@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import json
 import re
@@ -7,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+from storylab.rag_lab.async_limits import AsyncLimits
 from storylab.rag_lab.actor_service import ActorService
 from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.models import (
@@ -26,7 +28,7 @@ from storylab.rag_lab.take_manager import TakeManager
 
 
 class RehearsalRunner(Protocol):
-    def generate_pre_read_query(
+    async def generate_pre_read_query(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -34,14 +36,16 @@ class RehearsalRunner(Protocol):
         evidence_category_count: int | None = None,
     ) -> RehearsalQuery: ...
 
-    def retrieve_rehearsal_fragments(
+    async def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
         query_plan: RehearsalQuery,
         top_k: int | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]: ...
 
-    def generate_post_read_instruction(
+    async def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -50,7 +54,7 @@ class RehearsalRunner(Protocol):
 
 
 class TakeRunner(Protocol):
-    def run_take(
+    async def run_take(
         self,
         actors: list[ActorConfig],
         instructions: list[ActorRehearsalInstruction],
@@ -188,7 +192,44 @@ class SessionService:
         )
         return self.runs_dir / "sessions" / filename
 
-    def start_rehearsal(self, session: CoreSession) -> CoreSession:
+    async def _rehearse_actor(
+        self,
+        actor: ActorConfig,
+        scene: Scene,
+        *,
+        top_k: int,
+        evidence_category_count: int,
+        limits: AsyncLimits,
+    ) -> ActorRehearsalResult:
+        async with limits.actor_rehearsals:
+            query_plan = await self.rehearsal_service.generate_pre_read_query(
+                actor,
+                scene,
+                evidence_category_count=evidence_category_count,
+            )
+            fragments = await self.rehearsal_service.retrieve_rehearsal_fragments(
+                actor,
+                query_plan,
+                top_k=top_k,
+                limits=limits,
+            )
+            instruction = await self.rehearsal_service.generate_post_read_instruction(
+                actor,
+                scene,
+                fragments,
+            )
+        return ActorRehearsalResult(
+            actor_id=actor.actor_id,
+            source_corpus_id=actor.source_corpus_id,
+            status="complete",
+            retrieval_top_k=top_k,
+            evidence_category_count=evidence_category_count,
+            pre_read_query=query_plan,
+            retrieved_chunks=fragments,
+            post_read_instruction=instruction,
+        )
+
+    async def start_rehearsal(self, session: CoreSession) -> CoreSession:
         effective_top_k = (
             session.rehearsal_top_k
             if session.rehearsal_top_k is not None
@@ -206,35 +247,21 @@ class SessionService:
                 "rehearsal_evidence_category_count must be greater than zero"
             )
 
-        results: list[ActorRehearsalResult] = []
-        for actor in session.actors:
-            query_plan = self.rehearsal_service.generate_pre_read_query(
-                actor,
-                session.scene,
-                evidence_category_count=effective_evidence_category_count,
-            )
-            fragments = self.rehearsal_service.retrieve_rehearsal_fragments(
-                actor,
-                query_plan,
-                top_k=effective_top_k,
-            )
-            instruction = self.rehearsal_service.generate_post_read_instruction(
-                actor,
-                session.scene,
-                fragments,
-            )
-            results.append(
-                ActorRehearsalResult(
-                    actor_id=actor.actor_id,
-                    source_corpus_id=actor.source_corpus_id,
-                    status="complete",
-                    retrieval_top_k=effective_top_k,
-                    evidence_category_count=effective_evidence_category_count,
-                    pre_read_query=query_plan,
-                    retrieved_chunks=fragments,
-                    post_read_instruction=instruction,
+        limits = AsyncLimits.from_settings(self.settings)
+        results = list(
+            await asyncio.gather(
+                *(
+                    self._rehearse_actor(
+                        actor,
+                        session.scene,
+                        top_k=effective_top_k,
+                        evidence_category_count=effective_evidence_category_count,
+                        limits=limits,
+                    )
+                    for actor in session.actors
                 )
             )
+        )
 
         session.rehearsal_results = results
         self._clear_latest_take(session)
@@ -242,7 +269,7 @@ class SessionService:
         session.updated_at = _utc_now()
         return session
 
-    def run_take(
+    async def run_take(
         self,
         session: CoreSession,
         director_instruction: str,
@@ -265,7 +292,7 @@ class SessionService:
             for actor in session.actors
             if actor.llm_settings is not None
         }
-        take_result = self.take_manager.run_take(
+        take_result = await self.take_manager.run_take(
             actors=session.actors,
             instructions=instructions,
             scene=session.scene,

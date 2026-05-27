@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import json
 import re
@@ -8,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from storylab.rag_lab.async_limits import AsyncLimits
+from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -22,6 +25,10 @@ from storylab.rag_lab.models import (
     TakeResult,
 )
 from storylab.rag_lab.session_service import SessionService
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _session_payload(status: str = "draft") -> dict[str, Any]:
@@ -98,7 +105,7 @@ class FakeRehearsalService:
         self.calls: list[dict[str, Any]] = []
         self.version = 0
 
-    def generate_pre_read_query(
+    async def generate_pre_read_query(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -128,11 +135,13 @@ class FakeRehearsalService:
             created_at="2026-05-14T00:00:00+00:00",
         )
 
-    def retrieve_rehearsal_fragments(
+    async def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
         query_plan: RehearsalQuery,
         top_k: int | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
         self.calls.append({"stage": "retrieve", "actor": actor, "top_k": top_k})
         return [
@@ -143,7 +152,7 @@ class FakeRehearsalService:
             )
         ]
 
-    def generate_post_read_instruction(
+    async def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -169,7 +178,7 @@ class FakeTakeManager:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 
-    def run_take(
+    async def run_take(
         self,
         actors: list[ActorConfig],
         instructions: list[ActorRehearsalInstruction],
@@ -213,7 +222,7 @@ class FakeTakeManager:
 
 
 class FailingRehearsalService(FakeRehearsalService):
-    def generate_post_read_instruction(
+    async def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -221,7 +230,7 @@ class FailingRehearsalService(FakeRehearsalService):
     ) -> ActorRehearsalInstruction:
         if actor.actor_id == "papa":
             raise RuntimeError("post-read failed")
-        return super().generate_post_read_instruction(actor, scene, fragments)
+        return await super().generate_post_read_instruction(actor, scene, fragments)
 
 
 def _service(
@@ -343,12 +352,12 @@ def test_start_rehearsal_runs_all_actors_replaces_results_and_clears_take(
     session.latest_director_instruction = "old pressure"
     session.latest_take_result = TakeResult(scene_id="old", max_turns=1)
 
-    ready = service.start_rehearsal(session)
+    ready = _run(service.start_rehearsal(session))
     first_ids = [
         result.post_read_instruction.instruction_id
         for result in ready.rehearsal_results
     ]
-    ready = service.start_rehearsal(ready)
+    ready = _run(service.start_rehearsal(ready))
 
     assert ready.status == "ready"
     assert [
@@ -371,20 +380,118 @@ def test_start_rehearsal_runs_all_actors_replaces_results_and_clears_take(
     assert ready.latest_director_instruction == ""
 
 
+class BlockingRehearsalService(FakeRehearsalService):
+    def __init__(self) -> None:
+        super().__init__()
+        self.active_queries = 0
+        self.peak_queries = 0
+        self.both_started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def generate_pre_read_query(
+        self,
+        actor,
+        scene,
+        *,
+        evidence_category_count=None,
+    ):
+        self.active_queries += 1
+        self.peak_queries = max(self.peak_queries, self.active_queries)
+        if self.active_queries == 2:
+            self.both_started.set()
+        await self.release.wait()
+        self.active_queries -= 1
+        return await super().generate_pre_read_query(
+            actor,
+            scene,
+            evidence_category_count=evidence_category_count,
+        )
+
+
+def test_start_rehearsal_overlaps_actor_pipelines_and_preserves_actor_order(tmp_path):
+    async def scenario():
+        fake = BlockingRehearsalService()
+        service = SessionService(
+            rehearsal_service=fake,
+            runs_dir=tmp_path / "runs",
+        )
+        session = service.create_from_json_file(
+            _write_session_seed(tmp_path),
+            phase="draft",
+        )
+        task = asyncio.create_task(service.start_rehearsal(session))
+        await fake.both_started.wait()
+        fake.release.set()
+        ready = await task
+        return fake, ready
+
+    fake, ready = asyncio.run(scenario())
+    assert fake.peak_queries == 2
+    assert [result.actor_id for result in ready.rehearsal_results] == [
+        "fekla",
+        "papa",
+    ]
+
+
+class YieldingRehearsalService(FakeRehearsalService):
+    def __init__(self) -> None:
+        super().__init__()
+        self.active_queries = 0
+        self.peak_queries = 0
+
+    async def generate_pre_read_query(
+        self,
+        actor,
+        scene,
+        *,
+        evidence_category_count=None,
+    ):
+        self.active_queries += 1
+        self.peak_queries = max(self.peak_queries, self.active_queries)
+        await asyncio.sleep(0)
+        self.active_queries -= 1
+        return await super().generate_pre_read_query(
+            actor,
+            scene,
+            evidence_category_count=evidence_category_count,
+        )
+
+
+def test_start_rehearsal_obeys_actor_pipeline_limit(tmp_path):
+    fake = YieldingRehearsalService()
+    settings = Settings(
+        project_root=tmp_path,
+        max_concurrent_actor_rehearsals=1,
+    )
+    service = SessionService(
+        settings=settings,
+        rehearsal_service=fake,
+        runs_dir=tmp_path / "runs",
+    )
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path),
+        phase="draft",
+    )
+
+    asyncio.run(service.start_rehearsal(session))
+
+    assert fake.peak_queries == 1
+
+
 def test_failed_rehearsal_rerun_preserves_previous_results_and_take(tmp_path):
     service, _, _ = _service(tmp_path)
     session = service.create_from_json_file(
         _write_session_seed(tmp_path),
         phase="draft",
     )
-    ready = service.start_rehearsal(session)
+    ready = _run(service.start_rehearsal(session))
     ready.latest_director_instruction = "existing pressure"
     ready.latest_take_result = TakeResult(scene_id="room", max_turns=1)
     previous_results = ready.rehearsal_results.copy()
     service.rehearsal_service = FailingRehearsalService()
 
     with pytest.raises(RuntimeError, match="post-read failed"):
-        service.start_rehearsal(ready)
+        _run(service.start_rehearsal(ready))
 
     assert ready.rehearsal_results == previous_results
     assert ready.latest_director_instruction == "existing pressure"
@@ -446,10 +553,12 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
         phase="ready",
     )
 
-    completed = service.run_take(
-        session,
-        director_instruction="raise the stakes without explaining",
-        max_turns=3,
+    completed = _run(
+        service.run_take(
+            session,
+            director_instruction="raise the stakes without explaining",
+            max_turns=3,
+        )
     )
 
     assert take_manager.calls[0]["max_turns"] == 3
@@ -476,11 +585,13 @@ def test_run_take_passes_turn_callback_events_through(tmp_path):
     )
     events: list[RecentDialogueEntry] = []
 
-    completed = service.run_take(
-        session,
-        director_instruction="raise the stakes without explaining",
-        max_turns=3,
-        on_turn=events.append,
+    completed = _run(
+        service.run_take(
+            session,
+            director_instruction="raise the stakes without explaining",
+            max_turns=3,
+            on_turn=events.append,
+        )
     )
 
     assert take_manager.calls[0]["on_turn"] == events.append
@@ -502,4 +613,4 @@ def test_run_take_rejects_missing_rehearsal_result_for_actor(tmp_path):
     session.rehearsal_results = [_legacy_result("fekla", "chekhov")]
 
     with pytest.raises(ValueError, match="one rehearsal result per actor"):
-        service.run_take(session, director_instruction="try again")
+        _run(service.run_take(session, director_instruction="try again"))
