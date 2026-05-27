@@ -84,8 +84,9 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
             captured["tools"] = tools
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
+            captured["config"] = config
 
             class Response:
                 content = "ACTION: looks toward the door\nLINE: We should wait."
@@ -115,6 +116,12 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
     assert "proposed_conversation_item:" not in messages[1].content
     assert "tools" not in captured
     assert captured["kwargs"]["model"] == "actor-model"
+    assert cast(dict[str, Any], captured["config"])["metadata"] == {
+        "phase": "actor_turn",
+        "actor_id": "actor-anna",
+        "provider": "openrouter",
+        "model": "actor-model",
+    }
 
 
 def test_actor_service_sends_take_director_instruction_as_separate_input(
@@ -130,7 +137,7 @@ def test_actor_service_sends_take_director_instruction_as_separate_input(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -169,7 +176,7 @@ def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -223,7 +230,7 @@ def test_actor_service_reads_effective_prompt_path_at_invocation_time(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -252,7 +259,7 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             class Response:
                 content = "ACTION: [none]\nLINE: [silence]"
 
@@ -277,7 +284,7 @@ def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypa
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -325,7 +332,7 @@ def test_actor_service_sends_scene_and_recent_dialogue_context(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -394,7 +401,7 @@ def test_actor_service_rejects_malformed_actor_output(tmp_path, monkeypatch):
         def bind_tools(self, tools: object) -> object:
             return self
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             class Response:
                 content = "I will answer in prose instead."
 

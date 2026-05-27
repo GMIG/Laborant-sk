@@ -9,6 +9,7 @@ from uuid import UUID
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
+from langchain_core.runnables import RunnableConfig
 
 from storylab.rag_lab.config import Settings
 
@@ -79,7 +80,7 @@ def invocation_config(
     actor_id: str | None = None,
     corpus_id: str | None = None,
     session_id: str | None = None,
-) -> dict[str, Any]:
+) -> RunnableConfig:
     metadata = _safe_metadata(
         {
             "phase": phase,

@@ -122,15 +122,17 @@ def test_invocation_config_exposes_only_explicit_safe_metadata() -> None:
         model="model-a",
     )
 
-    assert config["metadata"] == {
+    assert config.get("metadata") == {
         "phase": "rehearsal_post_read",
         "actor_id": "actor-anna",
         "corpus_id": "corpus-a",
         "provider": "openrouter",
         "model": "model-a",
     }
-    assert len(config["callbacks"]) == 1
-    assert isinstance(config["callbacks"][0], LocalInvocationCallback)
+    callbacks = config.get("callbacks")
+    assert isinstance(callbacks, list)
+    assert len(callbacks) == 1
+    assert isinstance(callbacks[0], LocalInvocationCallback)
 
 
 def test_log_config_ready_does_not_expose_key_value(

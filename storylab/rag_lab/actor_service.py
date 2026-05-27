@@ -15,6 +15,7 @@ from storylab.rag_lab.models import (
     RecentDialogueEntry,
     Scene,
 )
+from storylab.rag_lab.runtime_logging import invocation_config
 
 
 def _actor_human_input() -> str:
@@ -150,7 +151,15 @@ class ActorService:
             settings=self.settings,
             llm_settings=settings,
         )
-        response = await chat.ainvoke(messages)
+        response = await chat.ainvoke(
+            messages,
+            config=invocation_config(
+                phase="actor_turn",
+                actor_id=actor.actor_id,
+                provider=settings.provider or "openrouter",
+                model=model,
+            ),
+        )
         raw_reply = str(response.content).strip()
         return self._parse_actor_turn(raw_reply)
 

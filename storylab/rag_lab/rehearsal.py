@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Protocol
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -24,6 +26,10 @@ from storylab.rag_lab.models import (
     Scene,
     SourceReference,
 )
+from storylab.rag_lab.runtime_logging import duration_ms, invocation_config
+
+
+logger = logging.getLogger(__name__)
 
 
 class CorpusRetriever(Protocol):
@@ -206,7 +212,14 @@ class RehearsalService:
             [
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=human_prompt),
-            ]
+            ],
+            config=invocation_config(
+                phase="rehearsal_pre_read",
+                actor_id=actor.actor_id,
+                corpus_id=actor.source_corpus_id,
+                provider="openrouter",
+                model=effective_llm.model,
+            ),
         )
         raw_response = str(response.content).strip()
         items = self._parse_query_items(
@@ -249,29 +262,48 @@ class RehearsalService:
         resolved_top_k = (
             self.settings.rehearsal_retrieval_top_k if top_k is None else top_k
         )
+        started_at = perf_counter()
         selected: list[RetrievedChunk] = []
         selected_chunk_ids: set[tuple[str, str]] = set()
-
-        candidate_lists = await asyncio.gather(
-            *(
-                self.corpus_service.retrieve(
-                    corpus_id=actor.source_corpus_id,
-                    query=item.query,
-                    top_k=resolved_top_k,
-                    limits=active_limits,
+        try:
+            candidate_lists = await asyncio.gather(
+                *(
+                    self.corpus_service.retrieve(
+                        corpus_id=actor.source_corpus_id,
+                        query=item.query,
+                        top_k=resolved_top_k,
+                        limits=active_limits,
+                    )
+                    for item in query_plan.items
                 )
-                for item in query_plan.items
             )
+            for candidates in candidate_lists:
+                for chunk in candidates:
+                    chunk_key = (chunk.corpus_id, chunk.chunk_id)
+                    if chunk_key in selected_chunk_ids:
+                        continue
+                    selected.append(chunk)
+                    selected_chunk_ids.add(chunk_key)
+                    break
+        except Exception as exc:
+            logger.warning(
+                "retrieval.error actor_id=%s corpus_id=%s error=%s duration_ms=%s",
+                actor.actor_id,
+                actor.source_corpus_id,
+                type(exc).__name__,
+                duration_ms(started_at),
+            )
+            raise
+        logger.info(
+            "retrieval.end actor_id=%s corpus_id=%s query_count=%s top_k=%s "
+            "selected_chunks=%s duration_ms=%s",
+            actor.actor_id,
+            actor.source_corpus_id,
+            len(query_plan.items),
+            resolved_top_k,
+            len(selected),
+            duration_ms(started_at),
         )
-        for candidates in candidate_lists:
-            for chunk in candidates:
-                chunk_key = (chunk.corpus_id, chunk.chunk_id)
-                if chunk_key in selected_chunk_ids:
-                    continue
-                selected.append(chunk)
-                selected_chunk_ids.add(chunk_key)
-                break
-
         return selected
 
     async def generate_post_read_instruction(
@@ -302,7 +334,14 @@ class RehearsalService:
             [
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=human_prompt),
-            ]
+            ],
+            config=invocation_config(
+                phase="rehearsal_post_read",
+                actor_id=actor.actor_id,
+                corpus_id=actor.source_corpus_id,
+                provider="openrouter",
+                model=effective_llm.model,
+            ),
         )
         raw_response = str(response.content).strip()
         instruction = self._remove_source_echoes(raw_response.strip(), fragments)

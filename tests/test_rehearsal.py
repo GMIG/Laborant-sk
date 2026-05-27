@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import json
 from pathlib import Path
 from typing import Any, cast
@@ -194,7 +195,7 @@ def _install_rehearsal_chat(monkeypatch) -> None:
         def __init__(self, **kwargs: object) -> None:
             self.model = kwargs["model"]
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             message_list = cast(list[Any], messages)
             human_content = str(message_list[1].content)
 
@@ -252,7 +253,7 @@ def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             class Response:
                 content = raw_response
 
@@ -310,8 +311,9 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
+            captured["config"] = config
 
             class Response:
                 content = raw_response
@@ -356,6 +358,13 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
     assert "evidence_category_count: 2" in messages[1].content
     assert captured["kwargs"]["model"] == "query-model"
     assert query_plan.raw_response == raw_response
+    assert cast(dict[str, Any], captured["config"])["metadata"] == {
+        "phase": "rehearsal_pre_read",
+        "actor_id": "actor-anna",
+        "corpus_id": "corpus-a",
+        "provider": "openrouter",
+        "model": "query-model",
+    }
 
 
 def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatch):
@@ -366,7 +375,7 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -413,7 +422,7 @@ def test_pre_read_uses_effective_llm_settings_and_reasoning(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -490,7 +499,7 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             class Response:
                 content = raw_response
 
@@ -745,6 +754,93 @@ def test_rehearsal_retrieval_uses_settings_top_k_when_omitted(tmp_path):
     assert [call["top_k"] for call in corpus_service.calls] == [4, 4]
 
 
+def test_retrieval_logs_safe_summary_without_query_or_fragment_text(
+    tmp_path, caplog
+) -> None:
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=_settings(tmp_path, retrieval_top_k=2),
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+    query = RehearsalQuery(
+        query_id="query",
+        actor_id=actor.actor_id,
+        source_corpus_id=actor.source_corpus_id,
+        scene_id="scene-1",
+        items=[
+            RehearsalQueryItem(
+                selected_category="pressure",
+                why_this_category="needed",
+                query="SECRET SEARCH QUERY",
+            )
+        ],
+        created_at="2026-05-27T00:00:00+00:00",
+    )
+
+    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.rehearsal"):
+        _run(service.retrieve_rehearsal_fragments(actor, query))
+
+    assert "retrieval.end actor_id=actor-anna corpus_id=corpus-a" in caplog.text
+    assert "selected_chunks=1" in caplog.text
+    assert "SECRET SEARCH QUERY" not in caplog.text
+    assert "Anna speaks with restraint" not in caplog.text
+
+
+def test_retrieval_error_logs_type_without_query_content(tmp_path, caplog) -> None:
+    class FailingCorpusService:
+        async def retrieve(
+            self,
+            corpus_id,
+            query,
+            top_k=3,
+            filters=None,
+            *,
+            limits=None,
+        ):
+            raise RuntimeError("SECRET RETRIEVAL DETAIL")
+
+    service = RehearsalService(
+        corpus_service=FailingCorpusService(),
+        settings=_settings(tmp_path),
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+    query = RehearsalQuery(
+        query_id="query",
+        actor_id=actor.actor_id,
+        source_corpus_id=actor.source_corpus_id,
+        scene_id="scene-1",
+        items=[
+            RehearsalQueryItem(
+                selected_category="pressure",
+                why_this_category="needed",
+                query="SECRET SEARCH QUERY",
+            )
+        ],
+        created_at="2026-05-27T00:00:00+00:00",
+    )
+
+    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.rehearsal"):
+        with pytest.raises(RuntimeError):
+            _run(service.retrieve_rehearsal_fragments(actor, query))
+
+    assert (
+        "retrieval.error actor_id=actor-anna corpus_id=corpus-a "
+        "error=RuntimeError"
+    ) in caplog.text
+    assert "SECRET SEARCH QUERY" not in caplog.text
+    assert "SECRET RETRIEVAL DETAIL" not in caplog.text
+
+
 def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
     tmp_path, monkeypatch
 ):
@@ -878,8 +974,9 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
+            captured["config"] = config
 
             class Response:
                 content = expected_response
@@ -944,6 +1041,13 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
     assert "chunk_00001" not in messages[1].content
     assert captured["kwargs"]["model"] == "post-model"
     assert instruction.raw_response == expected_response
+    assert cast(dict[str, Any], captured["config"])["metadata"] == {
+        "phase": "rehearsal_post_read",
+        "actor_id": "actor-anna",
+        "corpus_id": "corpus-a",
+        "provider": "openrouter",
+        "model": "post-model",
+    }
 
 
 def test_post_read_uses_effective_llm_settings_without_reasoning_key(
@@ -958,7 +1062,7 @@ def test_post_read_uses_effective_llm_settings_without_reasoning_key(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object, config: object | None = None) -> object:
             captured["messages"] = messages
 
             class Response:
