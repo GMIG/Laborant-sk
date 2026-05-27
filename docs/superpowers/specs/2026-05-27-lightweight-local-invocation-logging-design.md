@@ -153,11 +153,20 @@ dictionaries.
 ## Configuration And Output
 
 Default output is standard Python console logging with concise `key=value`
-messages. No new JSON log files, database tables, environment variables, or
-settings sections are required.
+messages. The single control is a startup `--log-level` argument. Its default
+is `WARNING`, so failure logs are visible while routine operational logs remain
+off. Passing `--log-level INFO` enables the concise lifecycle visibility
+described in this design. `DEBUG` remains available for future additional
+diagnostics but does not require any additional data to be logged in this
+change.
+
+No new JSON log files, database tables, environment variables, settings
+sections, or in-app logging toggles are required. Log level is deliberately not
+stored in tracked `settings.json`: it is a temporary runtime diagnostic choice,
+not an application model or corpus default.
 
 Scripts that should visibly emit operational `INFO` messages configure the
-standard logger at their executable boundary:
+standard logger at their executable boundary and accept `--log-level`:
 
 - `scripts/ingest_corpus.py`
 - `scripts/run_experiment.py`
@@ -165,8 +174,17 @@ standard logger at their executable boundary:
 - `scripts/run_producer_agent.py` (retain and generalize its existing logging
   setup)
 
-The Streamlit app logs `config.ready` when a runtime session is locked and
-started, rather than on each app rerun.
+The Streamlit app accepts the same script argument at server startup and
+configures logging from it without adding a UI control. For example:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run char_lab_streamlit\app.py -- --log-level INFO
+```
+
+The app logs `config.ready` when a runtime session is locked and started,
+rather than on each app rerun. A startup flag controls the process-level
+console logs consistently for that Streamlit server run; it does not attempt
+to switch log levels from individual browser sessions.
 
 `config.ready` reveals whether an OpenRouter credential is available only as a
 boolean. It never prints the credential value.
@@ -245,6 +263,8 @@ Add focused tests covering:
 - direct model call paths pass callback configuration with the expected phase;
 - ProducerAgent tool logging does not include `director_instruction`;
 - configuration summary does not expose API-key values;
+- CLI and Streamlit startup argument parsing select `WARNING` by default and
+  enable routine logs at `INFO`;
 - lifecycle logs are emitted for corpus ingestion, retrieval, session
   persistence, rehearsal, and take orchestration without logging source or
   dialogue content.
@@ -266,6 +286,9 @@ pyright
   logs while preserving existing runtime tool events.
 - Startup and critical corpus/session workflow operations emit concise local
   summary logs.
+- Routine logs are off by default and enabled through the startup
+  `--log-level INFO` argument, including Streamlit invocation through
+  `streamlit run ... -- --log-level INFO`.
 - Routine `INFO` logs never contain secrets, prompt text, response/dialogue
   text, retrieved source text, retrieval queries, or director instructions.
 - No hosted tracing service or additional persisted log artifact is required.
