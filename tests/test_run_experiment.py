@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,10 @@ from storylab.rag_lab.models import (
     Scene,
     TakeResult,
 )
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _settings(tmp_path: Path) -> Settings:
@@ -123,7 +128,7 @@ class FakeRehearsalService:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    def generate_pre_read_query(
+    async def generate_pre_read_query(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -143,7 +148,7 @@ class FakeRehearsalService:
         )
         return RehearsalQuery.model_validate(_query_payload())
 
-    def retrieve_rehearsal_fragments(
+    async def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
         query_plan: RehearsalQuery,
@@ -157,7 +162,7 @@ class FakeRehearsalService:
         )
         return [RetrievedChunk.model_validate(_chunk_payload())]
 
-    def generate_post_read_instruction(
+    async def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -182,7 +187,7 @@ class FakeActorService:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 
-    def generate_turn(
+    async def generate_turn(
         self,
         actor: ActorConfig,
         instruction: ActorRehearsalInstruction,
@@ -212,7 +217,7 @@ class FakeTakeManager:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 
-    def run_take(
+    async def run_take(
         self,
         actors: list[ActorConfig],
         instructions: list[ActorRehearsalInstruction],
@@ -271,9 +276,11 @@ def test_inline_raw_input_is_validated_dispatched_and_written(tmp_path: Path) ->
         {"actor": _actor_payload(), "scene": _scene_payload(), "llm_settings": None},
     )
 
-    output_path = _runner(
-        tmp_path, rehearsal_service=service
-    ).run("generate_pre_read_query", input_path)
+    output_path = _run(
+        _runner(tmp_path, rehearsal_service=service).run(
+            "generate_pre_read_query", input_path
+        )
+    )
 
     call_name, call = service.calls[0]
     output = json.loads(output_path.read_text(encoding="utf-8"))
@@ -301,9 +308,11 @@ def test_pre_read_accepts_explicit_evidence_category_count(tmp_path: Path) -> No
         },
     )
 
-    _runner(tmp_path, rehearsal_service=service).run(
-        "generate_pre_read_query",
-        input_path,
+    _run(
+        _runner(tmp_path, rehearsal_service=service).run(
+            "generate_pre_read_query",
+            input_path,
+        )
     )
 
     _, call = service.calls[0]
@@ -333,8 +342,10 @@ def test_plain_path_reference_uses_previous_output_result(tmp_path: Path) -> Non
         },
     )
 
-    _runner(tmp_path, rehearsal_service=service).run(
-        "retrieve_rehearsal_fragments", input_path
+    _run(
+        _runner(tmp_path, rehearsal_service=service).run(
+            "retrieve_rehearsal_fragments", input_path
+        )
     )
 
     _, call = service.calls[0]
@@ -376,8 +387,10 @@ def test_explicit_selectors_load_result_and_input_field(tmp_path: Path) -> None:
         },
     )
 
-    _runner(tmp_path, rehearsal_service=service).run(
-        "generate_post_read_instruction", input_path
+    _run(
+        _runner(tmp_path, rehearsal_service=service).run(
+            "generate_post_read_instruction", input_path
+        )
     )
 
     _, call = service.calls[0]
@@ -412,7 +425,7 @@ def test_unsupported_selector_is_rejected(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match="unsupported selector"):
-        _runner(tmp_path).run("generate_pre_read_query", input_path)
+        _run(_runner(tmp_path).run("generate_pre_read_query", input_path))
 
 
 def test_missing_input_selector_field_is_rejected(tmp_path: Path) -> None:
@@ -441,14 +454,14 @@ def test_missing_input_selector_field_is_rejected(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match="missing selected input field"):
-        _runner(tmp_path).run("generate_pre_read_query", input_path)
+        _run(_runner(tmp_path).run("generate_pre_read_query", input_path))
 
 
 def test_unknown_operation_name_is_rejected(tmp_path: Path) -> None:
     input_path = _write_json(tmp_path / "input.json", {})
 
     with pytest.raises(ValueError, match="unknown experiment operation"):
-        _runner(tmp_path).run("delete_everything", input_path)
+        _run(_runner(tmp_path).run("delete_everything", input_path))
 
 
 def test_run_take_validates_inputs_and_passes_director_instruction(
@@ -478,7 +491,7 @@ def test_run_take_validates_inputs_and_passes_director_instruction(
         },
     )
 
-    _runner(tmp_path, take_manager=take_manager).run("run_take", input_path)
+    _run(_runner(tmp_path, take_manager=take_manager).run("run_take", input_path))
 
     call = take_manager.calls[0]
     assert [actor.actor_id for actor in call["actors"]] == ["anna", "vronsky"]

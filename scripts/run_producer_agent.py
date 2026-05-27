@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import logging
 import sys
 from collections.abc import Callable
@@ -27,7 +28,7 @@ SESSION_PHASES: tuple[SessionStatus, ...] = ("draft", "ready", "take_completed")
 
 
 class ProducerAgentLike(Protocol):
-    def invoke(
+    async def ainvoke(
         self,
         user_input: str,
         event_sink: "RuntimeEventSinkLike | None" = None,
@@ -64,7 +65,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def run_loop(
+async def run_loop(
     agent: ProducerAgentLike,
     *,
     input_func: Callable[[str], str] = input,
@@ -93,7 +94,7 @@ def run_loop(
         if not command:
             continue
 
-        result = agent.invoke(command, event_sink=sink)
+        result = await agent.ainvoke(command, event_sink=sink)
         print_func(f"Producer: {result.message}")
         if result.tool_name is not None:
             print_func(f"[tool] {result.tool_name}")
@@ -108,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
     service = SessionService()
     session = service.create_from_json_file(args.session, phase=args.phase)
     agent = ProducerAgent(session=session, session_service=service)
-    run_loop(agent)
+    asyncio.run(run_loop(agent))
 
 
 if __name__ == "__main__":

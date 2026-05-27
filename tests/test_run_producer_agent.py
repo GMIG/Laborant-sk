@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from storylab.rag_lab.models import (
     CoreSession,
     ProducerAgentResult,
@@ -8,6 +10,10 @@ from storylab.rag_lab.models import (
 )
 
 from scripts.run_producer_agent import DEFAULT_SESSION_PATH, parse_args, run_loop
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 class FakeAgent:
@@ -19,7 +25,7 @@ class FakeAgent:
             actors=[],
         )
 
-    def invoke(
+    async def ainvoke(
         self,
         user_input: str,
         event_sink=None,
@@ -49,10 +55,12 @@ def test_run_loop_invokes_agent_until_exit_and_prints_tool_summary():
     inputs = iter(["run a take", "exit"])
     output: list[str] = []
 
-    run_loop(
-        agent,
-        input_func=lambda prompt: next(inputs),
-        print_func=output.append,
+    _run(
+        run_loop(
+            agent,
+            input_func=lambda prompt: next(inputs),
+            print_func=output.append,
+        )
     )
 
     assert agent.calls == ["run a take"]

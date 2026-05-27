@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +40,7 @@ EXPERIMENT_VERSION = 1
 class OperationSpec:
     argument_types: dict[str, Any]
     defaults: dict[str, Any]
-    call: Callable[["ExperimentRunner", dict[str, Any]], Any]
+    call: Callable[["ExperimentRunner", dict[str, Any]], Awaitable[Any]]
 
 
 def _utc_timestamp() -> str:
@@ -103,10 +104,10 @@ def _settings_payload(settings: Settings) -> dict[str, Any]:
     return sanitized.model_dump(mode="json")
 
 
-def _call_generate_pre_read_query(
+async def _call_generate_pre_read_query(
     runner: ExperimentRunner, args: dict[str, Any]
 ) -> Any:
-    return runner.rehearsal_service.generate_pre_read_query(
+    return await runner.rehearsal_service.generate_pre_read_query(
         actor=args["actor"],
         scene=args["scene"],
         llm_settings=args["llm_settings"],
@@ -114,20 +115,20 @@ def _call_generate_pre_read_query(
     )
 
 
-def _call_retrieve_rehearsal_fragments(
+async def _call_retrieve_rehearsal_fragments(
     runner: ExperimentRunner, args: dict[str, Any]
 ) -> Any:
-    return runner.rehearsal_service.retrieve_rehearsal_fragments(
+    return await runner.rehearsal_service.retrieve_rehearsal_fragments(
         actor=args["actor"],
         query_plan=args["query_plan"],
         top_k=args["top_k"],
     )
 
 
-def _call_generate_post_read_instruction(
+async def _call_generate_post_read_instruction(
     runner: ExperimentRunner, args: dict[str, Any]
 ) -> Any:
-    return runner.rehearsal_service.generate_post_read_instruction(
+    return await runner.rehearsal_service.generate_post_read_instruction(
         actor=args["actor"],
         scene=args["scene"],
         fragments=args["fragments"],
@@ -135,8 +136,8 @@ def _call_generate_post_read_instruction(
     )
 
 
-def _call_generate_turn(runner: ExperimentRunner, args: dict[str, Any]) -> Any:
-    return runner.actor_service.generate_turn(
+async def _call_generate_turn(runner: ExperimentRunner, args: dict[str, Any]) -> Any:
+    return await runner.actor_service.generate_turn(
         actor=args["actor"],
         instruction=args["instruction"],
         scene=args["scene"],
@@ -146,8 +147,8 @@ def _call_generate_turn(runner: ExperimentRunner, args: dict[str, Any]) -> Any:
     )
 
 
-def _call_run_take(runner: ExperimentRunner, args: dict[str, Any]) -> Any:
-    return runner.take_manager.run_take(
+async def _call_run_take(runner: ExperimentRunner, args: dict[str, Any]) -> Any:
+    return await runner.take_manager.run_take(
         actors=args["actors"],
         instructions=args["instructions"],
         scene=args["scene"],
@@ -241,12 +242,12 @@ class ExperimentRunner:
             Path(output_dir) if output_dir is not None else self.settings.runs_dir / "experiments"
         )
 
-    def run(self, operation: str, input_path: Path | str) -> Path:
+    async def run(self, operation: str, input_path: Path | str) -> Path:
         raw_input = _load_json(Path(input_path))
         if not isinstance(raw_input, dict):
             raise ValueError("experiment input must be a JSON object")
         resolved_input = self.resolve_operation_input(operation, raw_input)
-        result = self.execute(operation, resolved_input)
+        result = await self.execute(operation, resolved_input)
         return self.write_output(operation, resolved_input, result)
 
     def resolve_operation_input(
@@ -298,9 +299,9 @@ class ExperimentRunner:
 
         return value
 
-    def execute(self, operation: str, resolved_input: dict[str, Any]) -> Any:
+    async def execute(self, operation: str, resolved_input: dict[str, Any]) -> Any:
         spec = self._operation_spec(operation)
-        return spec.call(self, resolved_input)
+        return await spec.call(self, resolved_input)
 
     def write_output(
         self, operation: str, resolved_input: dict[str, Any], result: Any
@@ -362,7 +363,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    output_path = ExperimentRunner().run(args.operation, args.input)
+    output_path = asyncio.run(ExperimentRunner().run(args.operation, args.input))
     print(output_path)
 
 

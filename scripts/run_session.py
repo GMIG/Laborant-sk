@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
 from pathlib import Path
 from typing import Protocol
@@ -21,7 +22,7 @@ class SessionServiceLike(Protocol):
         phase: SessionStatus,
     ) -> CoreSession: ...
 
-    def start_rehearsal(self, session: CoreSession) -> CoreSession: ...
+    async def start_rehearsal(self, session: CoreSession) -> CoreSession: ...
 
     def save_to_json_file(
         self,
@@ -30,13 +31,13 @@ class SessionServiceLike(Protocol):
     ) -> Path: ...
 
 
-def start_rehearsal_from_draft(
+async def start_rehearsal_from_draft(
     input_path: Path | str,
     output_path: Path | str | None = None,
     *,
     service: SessionServiceLike | None = None,
 ) -> Path:
-    return _start_rehearsal_from_json(
+    return await _start_rehearsal_from_json(
         input_path,
         output_path,
         phase="draft",
@@ -44,13 +45,13 @@ def start_rehearsal_from_draft(
     )
 
 
-def start_rehearsal_from_ready(
+async def start_rehearsal_from_ready(
     input_path: Path | str,
     output_path: Path | str | None = None,
     *,
     service: SessionServiceLike | None = None,
 ) -> Path:
-    return _start_rehearsal_from_json(
+    return await _start_rehearsal_from_json(
         input_path,
         output_path,
         phase="ready",
@@ -58,7 +59,7 @@ def start_rehearsal_from_ready(
     )
 
 
-def _start_rehearsal_from_json(
+async def _start_rehearsal_from_json(
     input_path: Path | str,
     output_path: Path | str | None,
     *,
@@ -67,7 +68,7 @@ def _start_rehearsal_from_json(
 ) -> Path:
     session_service = service or SessionService()
     session = session_service.create_from_json_file(input_path, phase=phase)
-    rehearsed_session = session_service.start_rehearsal(session)
+    rehearsed_session = await session_service.start_rehearsal(session)
     return session_service.save_to_json_file(rehearsed_session, output_path)
 
 
@@ -88,7 +89,7 @@ def main(argv: list[str] | None = None) -> None:
         "start_rehearsal_from_draft": start_rehearsal_from_draft,
         "start_rehearsal_from_ready": start_rehearsal_from_ready,
     }
-    output_path = operations[args.operation](args.input, args.output)
+    output_path = asyncio.run(operations[args.operation](args.input, args.output))
     print(output_path)
 
 

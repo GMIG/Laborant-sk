@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from storylab.rag_lab.models import ActorConfig, CoreSession, Scene, SessionStatus
@@ -8,6 +9,10 @@ from scripts.run_session import (
     start_rehearsal_from_draft,
     start_rehearsal_from_ready,
 )
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _session(status: SessionStatus) -> CoreSession:
@@ -39,7 +44,7 @@ class FakeSessionService:
         self.calls.append(("create_from_json_file", (Path(path), phase)))
         return _session(phase)
 
-    def start_rehearsal(self, session: CoreSession) -> CoreSession:
+    async def start_rehearsal(self, session: CoreSession) -> CoreSession:
         self.calls.append(("start_rehearsal", session.status))
         return session.model_copy(update={"status": "ready"})
 
@@ -64,10 +69,12 @@ def test_start_rehearsal_from_draft_loads_draft_then_saves_ready_session(
     input_path = tmp_path / "draft_session.json"
     output_path = tmp_path / "ready_session.json"
 
-    saved_path = start_rehearsal_from_draft(
-        input_path,
-        output_path,
-        service=service,
+    saved_path = _run(
+        start_rehearsal_from_draft(
+            input_path,
+            output_path,
+            service=service,
+        )
     )
 
     assert saved_path == output_path
@@ -85,10 +92,12 @@ def test_start_rehearsal_from_ready_loads_ready_then_saves_ready_session(
     input_path = tmp_path / "ready_session.json"
     output_path = tmp_path / "refreshed_session.json"
 
-    saved_path = start_rehearsal_from_ready(
-        input_path,
-        output_path,
-        service=service,
+    saved_path = _run(
+        start_rehearsal_from_ready(
+            input_path,
+            output_path,
+            service=service,
+        )
     )
 
     assert saved_path == output_path
@@ -105,7 +114,7 @@ def test_start_rehearsal_from_draft_uses_default_save_path_when_output_omitted(
     service = FakeSessionService()
     input_path = tmp_path / "draft_session.json"
 
-    saved_path = start_rehearsal_from_draft(input_path, service=service)
+    saved_path = _run(start_rehearsal_from_draft(input_path, service=service))
 
     assert saved_path == Path("default-session.json")
     assert service.calls == [
