@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import sys
 import types
 from pathlib import Path
@@ -18,6 +19,10 @@ from storylab.rag_lab.models import (
     Scene,
     SourceReference,
 )
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _settings(tmp_path: Path, *, model: str | None = "actor-model") -> Settings:
@@ -79,7 +84,7 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
             captured["tools"] = tools
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -93,7 +98,7 @@ def test_actor_service_uses_prompt_file_and_runtime_human_input(
         prompt_path=_prompt_path(tmp_path, "constructor_prompt.md"),
     )
 
-    turn = service.generate_turn(_actor(), _instruction())
+    turn = _run(service.generate_turn(_actor(), _instruction()))
 
     messages = cast(list[Any], captured["messages"])
     assert isinstance(turn, ActorTurn)
@@ -125,7 +130,7 @@ def test_actor_service_sends_take_director_instruction_as_separate_input(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -139,10 +144,12 @@ def test_actor_service_sends_take_director_instruction_as_separate_input(
         prompt_path=_prompt_path(tmp_path),
     )
 
-    service.generate_turn(
-        _actor(),
-        _instruction(),
-        director_instruction="make the refusal quieter",
+    _run(
+        service.generate_turn(
+            _actor(),
+            _instruction(),
+            director_instruction="make the refusal quieter",
+        )
     )
 
     human_content = cast(list[Any], captured["messages"])[1].content
@@ -162,7 +169,7 @@ def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -183,15 +190,17 @@ def test_actor_service_merges_actor_turn_constructor_actor_and_explicit_settings
         prompt_path=_prompt_path(tmp_path, "constructor_prompt.md"),
     )
 
-    service.generate_turn(
-        actor,
-        _instruction(),
-        llm_settings=LLMSettings(
-            model="explicit-model",
-            max_tokens=222,
-            prompt_path=_prompt_path(tmp_path, "explicit_prompt.md"),
-            reasoning={"effort": "low"},
-        ),
+    _run(
+        service.generate_turn(
+            actor,
+            _instruction(),
+            llm_settings=LLMSettings(
+                model="explicit-model",
+                max_tokens=222,
+                prompt_path=_prompt_path(tmp_path, "explicit_prompt.md"),
+                reasoning={"effort": "low"},
+            ),
+        )
     )
 
     messages = cast(list[Any], captured["messages"])
@@ -214,7 +223,7 @@ def test_actor_service_reads_effective_prompt_path_at_invocation_time(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -227,7 +236,7 @@ def test_actor_service_reads_effective_prompt_path_at_invocation_time(
     service = ActorService(settings=_settings(tmp_path))
     prompt_path.write_text("UPDATED PROMPT BEFORE INVOCATION", encoding="utf-8")
 
-    service.generate_turn(_actor(), _instruction())
+    _run(service.generate_turn(_actor(), _instruction()))
 
     messages = cast(list[Any], captured["messages"])
     assert messages[0].content == "UPDATED PROMPT BEFORE INVOCATION"
@@ -243,7 +252,7 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             class Response:
                 content = "ACTION: [none]\nLINE: [silence]"
 
@@ -255,7 +264,7 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
         prompt_path=_prompt_path(tmp_path),
     )
 
-    service.generate_turn(_actor(), _instruction())
+    _run(service.generate_turn(_actor(), _instruction()))
 
     assert "reasoning" not in captured["kwargs"]
 
@@ -268,7 +277,7 @@ def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypa
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -293,7 +302,7 @@ def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypa
         prompt_path=_prompt_path(tmp_path),
     )
 
-    turn = service.generate_turn(_actor(), _instruction())
+    turn = _run(service.generate_turn(_actor(), _instruction()))
 
     assert turn.line == "I hear it."
     assert captured["kwargs"] == {
@@ -316,7 +325,7 @@ def test_actor_service_sends_scene_and_recent_dialogue_context(
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -350,7 +359,7 @@ def test_actor_service_sends_scene_and_recent_dialogue_context(
         )
     ]
 
-    service.generate_turn(_actor(), _instruction(), scene, recent_dialogue)
+    _run(service.generate_turn(_actor(), _instruction(), scene, recent_dialogue))
 
     messages = cast(list[Any], captured["messages"])
     human_content = messages[1].content
@@ -374,7 +383,7 @@ def test_actor_service_requires_configured_model(tmp_path):
     )
 
     with pytest.raises(RuntimeError, match="actor turn model unavailable"):
-        service.generate_turn(_actor(), _instruction())
+        _run(service.generate_turn(_actor(), _instruction()))
 
 
 def test_actor_service_rejects_malformed_actor_output(tmp_path, monkeypatch):
@@ -385,7 +394,7 @@ def test_actor_service_rejects_malformed_actor_output(tmp_path, monkeypatch):
         def bind_tools(self, tools: object) -> object:
             return self
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             class Response:
                 content = "I will answer in prose instead."
 
@@ -398,4 +407,4 @@ def test_actor_service_rejects_malformed_actor_output(tmp_path, monkeypatch):
     )
 
     with pytest.raises(ValueError, match="must contain ACTION and LINE"):
-        service.generate_turn(_actor(), _instruction())
+        _run(service.generate_turn(_actor(), _instruction()))

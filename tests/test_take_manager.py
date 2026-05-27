@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import cast
 
@@ -16,6 +17,10 @@ from storylab.rag_lab.models import (
     SourceReference,
 )
 from storylab.rag_lab.take_manager import TakeManager
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _actor(actor_id: str, character_name: str) -> ActorConfig:
@@ -63,7 +68,7 @@ class FakeActorService:
     def __init__(self) -> None:
         self.calls: list[ActorCall] = []
 
-    def generate_turn(
+    async def generate_turn(
         self,
         actor: ActorConfig,
         instruction: ActorRehearsalInstruction,
@@ -103,12 +108,14 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
     ]
     scene = _scene()
 
-    result = manager.run_take(
-        actors=actors,
-        instructions=instructions,
-        scene=scene,
-        max_turns=3,
-        director_instruction="tighten the room pressure",
+    result = _run(
+        manager.run_take(
+            actors=actors,
+            instructions=instructions,
+            scene=scene,
+            max_turns=3,
+            director_instruction="tighten the room pressure",
+        )
     )
 
     assert [call.actor.actor_id for call in actor_service.calls] == [
@@ -180,12 +187,14 @@ def test_take_manager_emits_turn_callback_events_in_generation_order():
     ]
     events: list[RecentDialogueEntry] = []
 
-    result = manager.run_take(
-        actors=actors,
-        instructions=instructions,
-        scene=_scene(),
-        max_turns=3,
-        on_turn=events.append,
+    result = _run(
+        manager.run_take(
+            actors=actors,
+            instructions=instructions,
+            scene=_scene(),
+            max_turns=3,
+            on_turn=events.append,
+        )
     )
 
     assert events == result.recent_dialogue
@@ -225,18 +234,20 @@ def test_take_manager_passes_active_actor_llm_settings_by_actor_id():
     anna_settings = LLMSettings(model="anna-model")
     vronsky_settings = LLMSettings(model="vronsky-model")
 
-    manager.run_take(
-        actors=actors,
-        instructions=[
-            _instruction("actor-anna"),
-            _instruction("actor-vronsky"),
-        ],
-        scene=_scene(),
-        max_turns=3,
-        actor_llm_settings={
-            "actor-anna": anna_settings,
-            "actor-vronsky": vronsky_settings,
-        },
+    _run(
+        manager.run_take(
+            actors=actors,
+            instructions=[
+                _instruction("actor-anna"),
+                _instruction("actor-vronsky"),
+            ],
+            scene=_scene(),
+            max_turns=3,
+            actor_llm_settings={
+                "actor-anna": anna_settings,
+                "actor-vronsky": vronsky_settings,
+            },
+        )
     )
 
     assert [call.llm_settings for call in actor_service.calls] == [
@@ -253,14 +264,16 @@ def test_take_manager_rejects_unknown_actor_llm_settings_actor_id():
         ValueError,
         match="unknown actor_llm_settings actor_id",
     ):
-        manager.run_take(
-            actors=[_actor("actor-anna", "Actor Anna")],
-            instructions=[_instruction("actor-anna")],
-            scene=_scene(),
-            max_turns=1,
-            actor_llm_settings={
-                "actor-vronsky": LLMSettings(model="vronsky-model")
-            },
+        _run(
+            manager.run_take(
+                actors=[_actor("actor-anna", "Actor Anna")],
+                instructions=[_instruction("actor-anna")],
+                scene=_scene(),
+                max_turns=1,
+                actor_llm_settings={
+                    "actor-vronsky": LLMSettings(model="vronsky-model")
+                },
+            )
         )
 
 
@@ -268,11 +281,13 @@ def test_take_manager_rejects_empty_actors():
     manager = TakeManager(actor_service=cast(ActorService, FakeActorService()))
 
     with pytest.raises(ValueError, match="actors is required"):
-        manager.run_take(
-            actors=[],
-            instructions=[],
-            scene=_scene(),
-            max_turns=1,
+        _run(
+            manager.run_take(
+                actors=[],
+                instructions=[],
+                scene=_scene(),
+                max_turns=1,
+            )
         )
 
 
@@ -280,11 +295,13 @@ def test_take_manager_rejects_non_positive_max_turns():
     manager = TakeManager(actor_service=cast(ActorService, FakeActorService()))
 
     with pytest.raises(ValueError, match="max_turns must be greater than zero"):
-        manager.run_take(
-            actors=[_actor("actor-anna", "Actor Anna")],
-            instructions=[_instruction("actor-anna")],
-            scene=_scene(),
-            max_turns=0,
+        _run(
+            manager.run_take(
+                actors=[_actor("actor-anna", "Actor Anna")],
+                instructions=[_instruction("actor-anna")],
+                scene=_scene(),
+                max_turns=0,
+            )
         )
 
 
@@ -295,12 +312,14 @@ def test_take_manager_rejects_instruction_count_mismatch():
         ValueError,
         match="instructions must have the same length as actors",
     ):
-        manager.run_take(
-            actors=[
-                _actor("actor-anna", "Actor Anna"),
-                _actor("actor-vronsky", "Actor Vronsky"),
-            ],
-            instructions=[_instruction("actor-anna")],
-            scene=_scene(),
-            max_turns=1,
+        _run(
+            manager.run_take(
+                actors=[
+                    _actor("actor-anna", "Actor Anna"),
+                    _actor("actor-vronsky", "Actor Vronsky"),
+                ],
+                instructions=[_instruction("actor-anna")],
+                scene=_scene(),
+                max_turns=1,
+            )
         )

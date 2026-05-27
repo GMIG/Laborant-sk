@@ -115,7 +115,7 @@ class ActorService:
             return prompt_path
         return self.settings.project_root / prompt_path
 
-    def generate_turn(
+    async def generate_turn(
         self,
         actor: ActorConfig,
         instruction: ActorRehearsalInstruction,
@@ -150,7 +150,7 @@ class ActorService:
             settings=self.settings,
             llm_settings=settings,
         )
-        response = chat.invoke(messages)
+        response = await chat.ainvoke(messages)
         raw_reply = str(response.content).strip()
         return self._parse_actor_turn(raw_reply)
 

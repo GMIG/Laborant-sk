@@ -19,7 +19,7 @@ class TakeManager:
             actor_service if actor_service is not None else ActorService()
         )
 
-    def run_take(
+    async def run_take(
         self,
         actors: list[ActorConfig],
         instructions: list[ActorRehearsalInstruction],
@@ -51,7 +51,7 @@ class TakeManager:
             actor_index = turn_index % len(actors)
             actor = actors[actor_index]
             instruction = instructions[actor_index]
-            turn = self.actor_service.generate_turn(
+            turn = await self.actor_service.generate_turn(
                 actor=actor,
                 instruction=instruction,
                 scene=scene,
