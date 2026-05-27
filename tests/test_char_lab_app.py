@@ -25,6 +25,23 @@ def _result() -> ProducerAgentResult:
     )
 
 
+def test_invoke_agent_worker_runs_async_agent_and_queues_result() -> None:
+    event_queue: Queue[dict[str, Any]] = Queue()
+
+    class FakeAgent:
+        async def ainvoke(self, prompt: str, event_sink=None) -> ProducerAgentResult:
+            assert prompt == "run it"
+            return _result()
+
+    agent = FakeAgent()
+    app._invoke_agent_worker(agent, "run it", event_queue)
+
+    item = event_queue.get_nowait()
+    assert item["kind"] == "result"
+    assert item["result"] == _result()
+    assert item["agent"] is agent
+
+
 def test_apply_started_event_replaces_thinking_and_sets_pending_director() -> None:
     session_state: dict[str, Any] = {
         state.CHAT_KEY: [

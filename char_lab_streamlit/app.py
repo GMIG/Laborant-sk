@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 from queue import Empty, Queue
@@ -179,7 +180,9 @@ def _invoke_agent_worker(
     event_queue: Queue[dict[str, Any]],
 ) -> None:
     try:
-        result = agent.invoke(prompt, event_sink=QueueRuntimeEventSink(event_queue))
+        result = asyncio.run(
+            agent.ainvoke(prompt, event_sink=QueueRuntimeEventSink(event_queue))
+        )
     except Exception as exc:  # pragma: no cover - defensive thread boundary
         event_queue.put({"kind": "fatal_error", "message": str(exc)})
         return
