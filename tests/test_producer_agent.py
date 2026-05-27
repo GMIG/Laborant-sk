@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-
-import logging
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
@@ -24,6 +24,10 @@ from storylab.rag_lab.models import (
     TakeResult,
 )
 from storylab.rag_lab.producer_agent import ProducerAgent
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 def _settings(tmp_path) -> Settings:
@@ -93,13 +97,13 @@ class FakeSessionService:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    def start_rehearsal(self, session: CoreSession) -> CoreSession:
+    async def start_rehearsal(self, session: CoreSession) -> CoreSession:
         self.calls.append(("start_rehearsal", {}))
         return session.model_copy(
             update={"status": "ready", "rehearsal_results": [_result()]}
         )
 
-    def run_take(
+    async def run_take(
         self,
         session: CoreSession,
         director_instruction: str,
@@ -164,7 +168,7 @@ class FakeAgentApp:
         self.response = response
         self.seen_inputs: list[dict[str, Any]] = []
 
-    def invoke(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def ainvoke(self, payload: dict[str, Any]) -> dict[str, Any]:
         self.seen_inputs.append(payload)
         return self.response
 
@@ -196,6 +200,41 @@ def test_producer_agent_exposes_runtime_session_tools(tmp_path):
     assert agent.tool_names == ["start_rehearsal", "run_take", "save_session"]
 
 
+def test_producer_agent_serializes_concurrent_invocations(tmp_path):
+    class BlockingApp:
+        def __init__(self) -> None:
+            self.active = 0
+            self.peak = 0
+            self.first_entered = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def ainvoke(self, payload):
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            self.first_entered.set()
+            await self.release.wait()
+            self.active -= 1
+            return {"messages": [AIMessage(content="No action.")]}
+
+    async def scenario() -> int:
+        app = BlockingApp()
+        agent = ProducerAgent(
+            session=_session(),
+            session_service=FakeSessionService(),
+            settings=_settings(tmp_path),
+            agent_app=app,
+        )
+        first = asyncio.create_task(agent.ainvoke("first"))
+        await app.first_entered.wait()
+        second = asyncio.create_task(agent.ainvoke("second"))
+        await asyncio.sleep(0)
+        app.release.set()
+        await asyncio.gather(first, second)
+        return app.peak
+
+    assert asyncio.run(scenario()) == 1
+
+
 def test_producer_agent_save_session_uses_default_path_when_filename_missing(tmp_path):
     app = FakeAgentApp(
         {
@@ -221,7 +260,7 @@ def test_producer_agent_save_session_uses_default_path_when_filename_missing(tmp
         agent_app=app,
     )
 
-    result = agent.invoke("save this")
+    result = _run(agent.ainvoke("save this"))
 
     assert result.tool_name == "save_session"
     assert result.tool_error is None
@@ -264,7 +303,7 @@ def test_producer_agent_save_session_resolves_filename_under_runs_sessions(tmp_p
         agent_app=app,
     )
 
-    result = agent.invoke("save as scene_take_1")
+    result = _run(agent.ainvoke("save as scene_take_1"))
     expected_path = tmp_path / "runs" / "sessions" / "scene_take_1.json"
 
     assert result.tool_name == "save_session"
@@ -302,7 +341,7 @@ def test_producer_agent_save_session_rejects_directory_path_filename(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("save as nested/session")
+    result = _run(agent.ainvoke("save as nested/session"))
 
     assert result.tool_name is None
     assert result.tool_error == "filename must be a file name without directories"
@@ -349,7 +388,7 @@ def test_producer_agent_updates_session_and_stores_control_summary_only(tmp_path
         agent_app=app,
     )
 
-    result = agent.invoke("run two turns, quieter")
+    result = _run(agent.ainvoke("run two turns, quieter"))
 
     assert isinstance(result, ProducerAgentResult)
     assert result.tool_name == "run_take"
@@ -415,7 +454,7 @@ def test_producer_agent_logs_tool_invocation(tmp_path, caplog):
     )
 
     with caplog.at_level(logging.INFO, logger="storylab.rag_lab.producer_agent"):
-        result = agent.invoke("run two turns, quieter")
+        result = _run(agent.ainvoke("run two turns, quieter"))
 
     assert result.tool_name == "run_take"
     assert "ProducerAgent invoking tool run_take" in caplog.text
@@ -430,7 +469,7 @@ def test_producer_agent_sends_active_session_state_to_model(tmp_path):
         agent_app=app,
     )
 
-    agent.invoke("what can we do next?")
+    _run(agent.ainvoke("what can we do next?"))
 
     message_text = "\n".join(
         str(message.content) for message in app.seen_inputs[0]["messages"]
@@ -470,7 +509,7 @@ def test_producer_agent_blocks_take_when_rehearsal_is_missing(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("run two turns, quieter")
+    result = _run(agent.ainvoke("run two turns, quieter"))
 
     assert result.tool_name == "run_take"
     assert result.tool_error is None
@@ -508,7 +547,7 @@ def test_producer_agent_start_rehearsal_event_uses_safe_session_args(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("start rehearsal")
+    result = _run(agent.ainvoke("start rehearsal"))
 
     assert result.tool_name == "start_rehearsal"
     assert result.tool_events[0].message == (
@@ -528,7 +567,7 @@ def test_producer_agent_emits_live_started_event_before_service_call(tmp_path):
             super().__init__()
             self.seen_events = seen_events
 
-        def run_take(
+        async def run_take(
             self,
             session: CoreSession,
             director_instruction: str,
@@ -536,7 +575,7 @@ def test_producer_agent_emits_live_started_event_before_service_call(tmp_path):
             on_turn: Callable[[RecentDialogueEntry], None] | None = None,
         ) -> CoreSession:
             self.seen_events.append("service_call")
-            return super().run_take(
+            return await super().run_take(
                 session,
                 director_instruction=director_instruction,
                 max_turns=max_turns,
@@ -585,9 +624,11 @@ def test_producer_agent_emits_live_started_event_before_service_call(tmp_path):
     )
     sink = OrderedSink(seen_events)
 
-    result = agent.invoke(
-        "run two turns, quieter",
-        event_sink=sink,
+    result = _run(
+        agent.ainvoke(
+            "run two turns, quieter",
+            event_sink=sink,
+        )
     )
 
     assert result.tool_name == "run_take"
@@ -629,7 +670,7 @@ def test_producer_agent_emits_tool_events_to_runtime_event_sink(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("start rehearsal", event_sink=sink)
+    result = _run(agent.ainvoke("start rehearsal", event_sink=sink))
 
     assert result.tool_name == "start_rehearsal"
     assert [event.phase for event in sink.started_events] == ["started"]
@@ -668,7 +709,7 @@ def test_producer_agent_forwards_actor_turns_to_runtime_event_sink(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("run two turns, quieter", event_sink=sink)
+    result = _run(agent.ainvoke("run two turns, quieter", event_sink=sink))
 
     assert result.tool_name == "run_take"
     assert [event.phase for event in sink.started_events] == ["started"]
@@ -725,7 +766,7 @@ def test_producer_agent_logs_runtime_event_sink_errors_and_continues(
     )
 
     with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.producer_agent"):
-        result = agent.invoke("run two turns, quieter", event_sink=ErrorSink())
+        result = _run(agent.ainvoke("run two turns, quieter", event_sink=ErrorSink()))
 
     assert result.tool_name == "run_take"
     assert result.tool_error is None
@@ -780,7 +821,7 @@ def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("do both")
+    result = _run(agent.ainvoke("do both"))
 
     assert result.tool_error == "ProducerAgent called more than one tool."
     assert result.tool_name is None
@@ -788,7 +829,7 @@ def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
 
 def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_path):
     class ErrorSessionService(FakeSessionService):
-        def run_take(
+        async def run_take(
             self,
             session: CoreSession,
             director_instruction: str,
@@ -820,7 +861,7 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
         agent_app=app,
     )
 
-    result = agent.invoke("save this")
+    result = _run(agent.ainvoke("save this"))
 
     assert result.tool_error == "take failed"
     assert [event.phase for event in result.tool_events] == ["started", "error"]
@@ -864,7 +905,7 @@ def test_producer_agent_save_session_reports_errors(tmp_path):
         agent_app=app,
     )
 
-    result = agent.invoke("save as session_backup")
+    result = _run(agent.ainvoke("save as session_backup"))
 
     assert result.tool_name is None
     assert result.tool_error == "save failed"

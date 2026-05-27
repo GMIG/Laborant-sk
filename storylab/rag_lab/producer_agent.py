@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -37,9 +38,9 @@ class RuntimeEventSink(Protocol):
 
 
 class ProducerSessionService(Protocol):
-    def start_rehearsal(self, session: CoreSession) -> CoreSession: ...
+    async def start_rehearsal(self, session: CoreSession) -> CoreSession: ...
 
-    def run_take(
+    async def run_take(
         self,
         session: CoreSession,
         director_instruction: str,
@@ -74,6 +75,7 @@ class ProducerAgent:
         self.chat_history = InMemoryChatMessageHistory()
         self._tool_events: list[ProducerToolEvent] = []
         self._event_sink: RuntimeEventSink | None = None
+        self._invoke_lock = asyncio.Lock()
         self.tools = self._build_tools()
         self.agent_app = agent_app
 
@@ -81,26 +83,56 @@ class ProducerAgent:
     def tool_names(self) -> list[str]:
         return [tool_item.name for tool_item in self.tools]
 
-    def invoke(
+    async def ainvoke(
         self,
         user_input: str,
         event_sink: RuntimeEventSink | None = None,
     ) -> ProducerAgentResult:
-        messages = [
-            *self.chat_history.messages,
-            HumanMessage(content=self._session_state_text()),
-            HumanMessage(content=user_input),
-        ]
-        self._tool_events = []
-        self._event_sink = event_sink
-        try:
-            if self.agent_app is None:
-                self.agent_app = self._build_agent_app()
-            output = self.agent_app.invoke({"messages": messages})
-            response_messages = self._extract_messages(output)
-            tool_calls = self._extract_tool_calls(response_messages)
-            if len(tool_calls) > 1 or len(self._started_tool_events()) > 1:
-                message = "ProducerAgent called more than one tool."
+        async with self._invoke_lock:
+            messages = [
+                *self.chat_history.messages,
+                HumanMessage(content=self._session_state_text()),
+                HumanMessage(content=user_input),
+            ]
+            self._tool_events = []
+            self._event_sink = event_sink
+            try:
+                if self.agent_app is None:
+                    self.agent_app = self._build_agent_app()
+                output = await self.agent_app.ainvoke({"messages": messages})
+                response_messages = self._extract_messages(output)
+                tool_calls = self._extract_tool_calls(response_messages)
+                if len(tool_calls) > 1 or len(self._started_tool_events()) > 1:
+                    message = "ProducerAgent called more than one tool."
+                    self._record_history(user_input, message)
+                    return ProducerAgentResult(
+                        message=message,
+                        session=self.session,
+                        tool_error=message,
+                        tool_events=list(self._tool_events),
+                    )
+                if not self._tool_events and tool_calls:
+                    tool_name, tool_args = tool_calls[0]
+                    await self._invoke_tool(tool_name, tool_args)
+
+                started_events = self._started_tool_events()
+                final_event = self._final_tool_event()
+                tool_name = started_events[0].tool_name if started_events else None
+                message = (
+                    final_event.message
+                    if final_event is not None
+                    else self._final_ai_message(response_messages)
+                )
+                self._record_history(user_input, message)
+                return ProducerAgentResult(
+                    message=message,
+                    session=self.session,
+                    tool_name=tool_name,
+                    tool_events=list(self._tool_events),
+                )
+            except Exception as exc:
+                message = str(exc)
+                logger.warning("ProducerAgent invocation error: %s", message)
                 self._record_history(user_input, message)
                 return ProducerAgentResult(
                     message=message,
@@ -108,46 +140,17 @@ class ProducerAgent:
                     tool_error=message,
                     tool_events=list(self._tool_events),
                 )
-            if not self._tool_events and tool_calls:
-                tool_name, tool_args = tool_calls[0]
-                self._invoke_tool(tool_name, tool_args)
-
-            started_events = self._started_tool_events()
-            final_event = self._final_tool_event()
-            tool_name = started_events[0].tool_name if started_events else None
-            message = (
-                final_event.message
-                if final_event is not None
-                else self._final_ai_message(response_messages)
-            )
-            self._record_history(user_input, message)
-            return ProducerAgentResult(
-                message=message,
-                session=self.session,
-                tool_name=tool_name,
-                tool_events=list(self._tool_events),
-            )
-        except Exception as exc:
-            message = str(exc)
-            logger.warning("ProducerAgent invocation error: %s", message)
-            self._record_history(user_input, message)
-            return ProducerAgentResult(
-                message=message,
-                session=self.session,
-                tool_error=message,
-                tool_events=list(self._tool_events),
-            )
-        finally:
-            self._event_sink = None
+            finally:
+                self._event_sink = None
 
     def _build_tools(self) -> list[BaseTool]:
         @tool("start_rehearsal")
-        def start_rehearsal() -> str:
+        async def start_rehearsal() -> str:
             """Start rehearsal for all actors in the active runtime session."""
-            return self._run_start_rehearsal_tool()
+            return await self._run_start_rehearsal_tool()
 
         @tool("run_take")
-        def run_take(
+        async def run_take(
             director_instruction: str,
             max_turns: int | None = None,
         ) -> str:
@@ -185,7 +188,7 @@ class ProducerAgent:
                 }
                 if self._event_sink is not None:
                     run_take_args["on_turn"] = self._emit_actor_turn
-                self.session = self.session_service.run_take(
+                self.session = await self.session_service.run_take(
                     self.session,
                     **run_take_args,
                 )
@@ -261,7 +264,7 @@ class ProducerAgent:
 
         return [start_rehearsal, run_take, save_session]
 
-    def _run_start_rehearsal_tool(self) -> str:
+    async def _run_start_rehearsal_tool(self) -> str:
         args = self._safe_session_args()
         self._emit_started_event(
             ProducerToolEvent(
@@ -280,7 +283,7 @@ class ProducerAgent:
             args,
         )
         try:
-            self.session = self.session_service.start_rehearsal(self.session)
+            self.session = await self.session_service.start_rehearsal(self.session)
             count = len(self.session.rehearsal_results)
             summary = f"Started rehearsal for {count} actor(s)."
             self._emit_ended_event(
@@ -442,10 +445,10 @@ class ProducerAgent:
             )
         return resolved
 
-    def _invoke_tool(self, name: str, args: dict[str, Any]) -> str:
+    async def _invoke_tool(self, name: str, args: dict[str, Any]) -> str:
         for tool_item in self.tools:
             if tool_item.name == name:
-                return str(tool_item.invoke(args))
+                return str(await tool_item.ainvoke(args))
         raise ValueError(f"unknown ProducerAgent tool: {name}")
 
     @staticmethod
