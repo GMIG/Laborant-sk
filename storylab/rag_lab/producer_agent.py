@@ -20,6 +20,7 @@ from storylab.rag_lab.models import (
     ProducerToolEvent,
     RecentDialogueEntry,
 )
+from storylab.rag_lab.runtime_logging import invocation_config
 
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,16 @@ class ProducerAgent:
             try:
                 if self.agent_app is None:
                     self.agent_app = self._build_agent_app()
-                output = await self.agent_app.ainvoke({"messages": messages})
+                llm_settings = self._resolve_llm_settings()
+                output = await self.agent_app.ainvoke(
+                    {"messages": messages},
+                    config=invocation_config(
+                        phase="producer_agent",
+                        session_id=self.session.session_id,
+                        provider="openrouter",
+                        model=llm_settings.model or "none",
+                    ),
+                )
                 response_messages = self._extract_messages(output)
                 tool_calls = self._extract_tool_calls(response_messages)
                 if len(tool_calls) > 1 or len(self._started_tool_events()) > 1:
@@ -132,7 +142,7 @@ class ProducerAgent:
                 )
             except Exception as exc:
                 message = str(exc)
-                logger.warning("ProducerAgent invocation error: %s", message)
+                logger.warning("ProducerAgent invocation error: %s", type(exc).__name__)
                 self._record_history(user_input, message)
                 return ProducerAgentResult(
                     message=message,
@@ -170,7 +180,6 @@ class ProducerAgent:
                     args=args,
                 )
             )
-            logger.info("ProducerAgent invoking tool run_take with args: %s", args)
             if not self._has_rehearsal_for_all_actors():
                 self._emit_ended_event(
                     ProducerToolEvent(
@@ -217,7 +226,8 @@ class ProducerAgent:
                         tool_name="run_take",
                         message=str(exc),
                         args=args,
-                    )
+                    ),
+                    error_type=type(exc).__name__,
                 )
                 raise
 
@@ -234,7 +244,6 @@ class ProducerAgent:
                     args=args,
                 )
             )
-            logger.info("ProducerAgent invoking tool save_session with args: %s", args)
             try:
                 save_path = self._resolve_save_path(normalized_filename)
                 saved_path = self.session_service.save_to_json_file(
@@ -258,7 +267,8 @@ class ProducerAgent:
                         tool_name="save_session",
                         message=str(exc),
                         args=args,
-                    )
+                    ),
+                    error_type=type(exc).__name__,
                 )
                 raise
 
@@ -277,10 +287,6 @@ class ProducerAgent:
                 ),
                 args=args,
             )
-        )
-        logger.info(
-            "ProducerAgent invoking tool start_rehearsal with args: %s",
-            args,
         )
         try:
             self.session = await self.session_service.start_rehearsal(self.session)
@@ -302,27 +308,59 @@ class ProducerAgent:
                     tool_name="start_rehearsal",
                     message=str(exc),
                     args=args,
-                )
+                ),
+                error_type=type(exc).__name__,
             )
             raise
 
     def _emit_started_event(self, event: ProducerToolEvent) -> None:
         self._tool_events.append(event)
+        logger.info(
+            "tool.start name=%s session_id=%s",
+            event.tool_name,
+            self.session.session_id,
+        )
         if self._event_sink is None:
             return
         try:
             self._event_sink.producer_tool_started_event(event)
         except Exception as exc:
-            logger.warning("ProducerAgent event sink start event error: %s", exc)
+            logger.warning(
+                "ProducerAgent event sink start event error: %s",
+                type(exc).__name__,
+            )
 
-    def _emit_ended_event(self, event: ProducerToolEvent) -> None:
+    def _emit_ended_event(
+        self,
+        event: ProducerToolEvent,
+        *,
+        error_type: str | None = None,
+    ) -> None:
         self._tool_events.append(event)
+        if error_type is None:
+            logger.info(
+                "tool.end name=%s session_id=%s outcome=%s",
+                event.tool_name,
+                self.session.session_id,
+                event.phase,
+            )
+        else:
+            logger.warning(
+                "tool.end name=%s session_id=%s outcome=%s error=%s",
+                event.tool_name,
+                self.session.session_id,
+                event.phase,
+                error_type,
+            )
         if self._event_sink is None:
             return
         try:
             self._event_sink.producer_tool_ended_event(event)
         except Exception as exc:
-            logger.warning("ProducerAgent event sink end event error: %s", exc)
+            logger.warning(
+                "ProducerAgent event sink end event error: %s",
+                type(exc).__name__,
+            )
 
     def _emit_actor_turn(self, entry: RecentDialogueEntry) -> None:
         if self._event_sink is None:
@@ -330,7 +368,10 @@ class ProducerAgent:
         try:
             self._event_sink.actor_turn(entry)
         except Exception as exc:
-            logger.warning("ProducerAgent event sink actor turn error: %s", exc)
+            logger.warning(
+                "ProducerAgent event sink actor turn error: %s",
+                type(exc).__name__,
+            )
 
     def _started_tool_events(self) -> list[ProducerToolEvent]:
         return [event for event in self._tool_events if event.phase == "started"]

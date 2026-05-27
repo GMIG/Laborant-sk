@@ -167,9 +167,15 @@ class FakeAgentApp:
     def __init__(self, response: dict[str, Any]) -> None:
         self.response = response
         self.seen_inputs: list[dict[str, Any]] = []
+        self.seen_configs: list[object | None] = []
 
-    async def ainvoke(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def ainvoke(
+        self,
+        payload: dict[str, Any],
+        config: object | None = None,
+    ) -> dict[str, Any]:
         self.seen_inputs.append(payload)
+        self.seen_configs.append(config)
         return self.response
 
 
@@ -208,7 +214,7 @@ def test_producer_agent_serializes_concurrent_invocations(tmp_path):
             self.first_entered = asyncio.Event()
             self.release = asyncio.Event()
 
-        async def ainvoke(self, payload):
+        async def ainvoke(self, payload, config=None):
             self.active += 1
             self.peak = max(self.peak, self.active)
             self.first_entered.set()
@@ -457,7 +463,12 @@ def test_producer_agent_logs_tool_invocation(tmp_path, caplog):
         result = _run(agent.ainvoke("run two turns, quieter"))
 
     assert result.tool_name == "run_take"
-    assert "ProducerAgent invoking tool run_take" in caplog.text
+    assert "tool.start name=run_take session_id=session-room" in caplog.text
+    assert (
+        "tool.end name=run_take session_id=session-room outcome=completed"
+        in caplog.text
+    )
+    assert "make it quieter" not in caplog.text
 
 
 def test_producer_agent_sends_active_session_state_to_model(tmp_path):
@@ -479,6 +490,27 @@ def test_producer_agent_sends_active_session_state_to_model(tmp_path):
     assert "status: draft" in message_text
     assert "actor_count: 1" in message_text
     assert "rehearsal_result_count: 0" in message_text
+
+
+def test_producer_agent_passes_safe_model_callback_metadata(tmp_path):
+    app = FakeAgentApp({"messages": [AIMessage(content="No action.")]})
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=_settings(tmp_path),
+        agent_app=app,
+    )
+
+    _run(agent.ainvoke("SECRET USER COMMAND"))
+
+    config = app.seen_configs[0]
+    assert isinstance(config, dict)
+    assert config["metadata"] == {
+        "phase": "producer_agent",
+        "session_id": "session-room",
+        "provider": "openrouter",
+        "model": "producer-model",
+    }
 
 
 def test_producer_agent_blocks_take_when_rehearsal_is_missing(tmp_path):
@@ -827,7 +859,10 @@ def test_producer_agent_reports_multiple_tool_calls_as_error(tmp_path):
     assert result.tool_name is None
 
 
-def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_path):
+def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(
+    tmp_path,
+    caplog,
+):
     class ErrorSessionService(FakeSessionService):
         async def run_take(
             self,
@@ -861,7 +896,8 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
         agent_app=app,
     )
 
-    result = _run(agent.ainvoke("save this"))
+    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.producer_agent"):
+        result = _run(agent.ainvoke("save this"))
 
     assert result.tool_error == "take failed"
     assert [event.phase for event in result.tool_events] == ["started", "error"]
@@ -871,6 +907,12 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(tmp_p
     )
     assert "take failed" in history_text
     assert "ACTION:" not in history_text
+    assert (
+        "tool.end name=run_take session_id=session-room "
+        "outcome=error error=ValueError"
+        in caplog.text
+    )
+    assert "take failed" not in caplog.text
 
 
 def test_producer_agent_save_session_reports_errors(tmp_path):
