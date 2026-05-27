@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from storylab.rag_lab.async_limits import AsyncLimits
 from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
@@ -18,6 +20,10 @@ from storylab.rag_lab.models import (
     SourceReference,
 )
 from storylab.rag_lab.rehearsal import RehearsalService
+
+
+def _run(coro):
+    return asyncio.run(coro)
 
 
 class FakeCorpusService:
@@ -34,12 +40,14 @@ class FakeCorpusService:
             ),
         }
 
-    def retrieve(
+    async def retrieve(
         self,
         corpus_id: str,
         query: str,
         top_k: int = 3,
         filters: dict[str, object] | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
         self.calls.append(
             {
@@ -94,12 +102,14 @@ class DuplicateCorpusService:
             ],
         }
 
-    def retrieve(
+    async def retrieve(
         self,
         corpus_id: str,
         query: str,
         top_k: int = 3,
         filters: dict[str, object] | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
         self.calls.append(
             {
@@ -184,7 +194,7 @@ def _install_rehearsal_chat(monkeypatch) -> None:
         def __init__(self, **kwargs: object) -> None:
             self.model = kwargs["model"]
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             message_list = cast(list[Any], messages)
             human_content = str(message_list[1].content)
 
@@ -232,7 +242,7 @@ def test_pre_read_query_requires_configured_model(tmp_path):
     )
 
     with pytest.raises(RuntimeError, match="pre-read query model unavailable"):
-        service.generate_pre_read_query(actor, _scene())
+        _run(service.generate_pre_read_query(actor, _scene()))
 
 
 def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
@@ -242,7 +252,7 @@ def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             class Response:
                 content = raw_response
 
@@ -262,7 +272,7 @@ def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
         source_corpus_id="corpus-a",
     )
 
-    query_plan = service.generate_pre_read_query(actor, _scene())
+    query_plan = _run(service.generate_pre_read_query(actor, _scene()))
 
     assert len(query_plan.items) == 4
     assert query_plan.source_corpus_id == "corpus-a"
@@ -300,7 +310,7 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -336,7 +346,7 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
         source_corpus_id="corpus-a",
     )
 
-    query_plan = service.generate_pre_read_query(actor, _scene())
+    query_plan = _run(service.generate_pre_read_query(actor, _scene()))
 
     messages = cast(list[Any], captured["messages"])
     assert len(query_plan.items) == 2
@@ -356,7 +366,7 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -378,10 +388,12 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
         source_corpus_id="corpus-a",
     )
 
-    query_plan = service.generate_pre_read_query(
-        actor,
-        _scene(),
-        evidence_category_count=1,
+    query_plan = _run(
+        service.generate_pre_read_query(
+            actor,
+            _scene(),
+            evidence_category_count=1,
+        )
     )
 
     messages = cast(list[Any], captured["messages"])
@@ -401,7 +413,7 @@ def test_pre_read_uses_effective_llm_settings_and_reasoning(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -441,14 +453,16 @@ def test_pre_read_uses_effective_llm_settings_and_reasoning(
     )
     prompt_path.write_text("CONSTRUCTOR PRE PROMPT", encoding="utf-8")
 
-    service.generate_pre_read_query(
-        actor,
-        scene,
-        llm_settings=LLMSettings(
-            model="override-pre-model",
-            max_tokens=123,
-            reasoning={"effort": "low"},
-        ),
+    _run(
+        service.generate_pre_read_query(
+            actor,
+            scene,
+            llm_settings=LLMSettings(
+                model="override-pre-model",
+                max_tokens=123,
+                reasoning={"effort": "low"},
+            ),
+        )
     )
 
     messages = cast(list[Any], captured["messages"])
@@ -476,7 +490,7 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             class Response:
                 content = raw_response
 
@@ -511,7 +525,7 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
     )
 
     with pytest.raises(ValueError, match="query response must contain exactly 2 queries"):
-        service.generate_pre_read_query(actor, _scene())
+        _run(service.generate_pre_read_query(actor, _scene()))
 
 
 def test_run_read_rehearsal_retrieves_only_the_passed_actor(
@@ -547,7 +561,7 @@ def test_run_read_rehearsal_retrieves_only_the_passed_actor(
         ),
     ]
 
-    instruction = service.run_read_rehearsal(actors[0], scene)
+    instruction = _run(service.run_read_rehearsal(actors[0], scene))
 
     assert isinstance(instruction, ActorRehearsalInstruction)
     assert len(fake_corpus_service.calls) == 3
@@ -610,7 +624,9 @@ def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
         created_at="2026-05-08T00:00:00+00:00",
     )
 
-    fragments = service.retrieve_rehearsal_fragments(actor, query_plan, top_k=2)
+    fragments = _run(
+        service.retrieve_rehearsal_fragments(actor, query_plan, top_k=2)
+    )
 
     assert [fragment.chunk_id for fragment in fragments] == [
         "chunk-a",
@@ -624,6 +640,71 @@ def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
         "query four",
     ]
     assert all(call["top_k"] == 2 for call in corpus_service.calls)
+
+
+def test_retrieval_queries_overlap_and_merge_in_query_plan_order(tmp_path):
+    class OrderedAsyncCorpusService:
+        def __init__(self) -> None:
+            self.release = asyncio.Event()
+            self.entered = 0
+            self.all_entered = asyncio.Event()
+
+        async def retrieve(
+            self,
+            corpus_id,
+            query,
+            top_k=3,
+            filters=None,
+            *,
+            limits=None,
+        ):
+            self.entered += 1
+            if self.entered == 2:
+                self.all_entered.set()
+            await self.release.wait()
+            chunk_id = "chunk-a" if query == "query one" else "chunk-b"
+            return [RetrievedChunk(corpus_id=corpus_id, chunk_id=chunk_id, text=query)]
+
+    async def scenario() -> list[RetrievedChunk]:
+        corpus = OrderedAsyncCorpusService()
+        service = RehearsalService(
+            corpus_service=corpus,
+            settings=_settings(tmp_path),
+        )
+        actor = ActorConfig(
+            actor_id="actor-anna",
+            character_name="Anna",
+            based_on_character="Anna",
+            source_corpus_id="corpus-a",
+        )
+        query = RehearsalQuery(
+            query_id="query",
+            actor_id=actor.actor_id,
+            source_corpus_id=actor.source_corpus_id,
+            scene_id="scene-1",
+            items=[
+                RehearsalQueryItem(
+                    selected_category="a",
+                    why_this_category="a",
+                    query="query one",
+                ),
+                RehearsalQueryItem(
+                    selected_category="b",
+                    why_this_category="b",
+                    query="query two",
+                ),
+            ],
+            created_at="2026-05-27T00:00:00+00:00",
+        )
+        task = asyncio.create_task(
+            service.retrieve_rehearsal_fragments(actor, query)
+        )
+        await corpus.all_entered.wait()
+        corpus.release.set()
+        return await task
+
+    chunks = asyncio.run(scenario())
+    assert [chunk.chunk_id for chunk in chunks] == ["chunk-a", "chunk-b"]
 
 
 def test_rehearsal_retrieval_uses_settings_top_k_when_omitted(tmp_path):
@@ -659,7 +740,7 @@ def test_rehearsal_retrieval_uses_settings_top_k_when_omitted(tmp_path):
         created_at="2026-05-08T00:00:00+00:00",
     )
 
-    service.retrieve_rehearsal_fragments(actor, query_plan)
+    _run(service.retrieve_rehearsal_fragments(actor, query_plan))
 
     assert [call["top_k"] for call in corpus_service.calls] == [4, 4]
 
@@ -697,8 +778,8 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
         ),
     ]
 
-    anna_instruction = service.run_read_rehearsal(actors[0], scene)
-    vronsky_instruction = service.run_read_rehearsal(actors[1], scene)
+    anna_instruction = _run(service.run_read_rehearsal(actors[0], scene))
+    vronsky_instruction = _run(service.run_read_rehearsal(actors[1], scene))
 
     assert [call["corpus_id"] for call in fake_corpus_service.calls] == [
         "corpus-a",
@@ -762,15 +843,17 @@ def test_post_read_instruction_requires_configured_model(tmp_path):
     ]
 
     with pytest.raises(RuntimeError, match="post-read model unavailable"):
-        service.generate_post_read_instruction(
-            actor=ActorConfig(
-                actor_id="actor-anna",
-                character_name="Anna",
-                based_on_character="Anna",
-                source_corpus_id="corpus-a",
-            ),
-            scene=_scene(),
-            fragments=fragments,
+        _run(
+            service.generate_post_read_instruction(
+                actor=ActorConfig(
+                    actor_id="actor-anna",
+                    character_name="Anna",
+                    based_on_character="Anna",
+                    source_corpus_id="corpus-a",
+                ),
+                scene=_scene(),
+                fragments=fragments,
+            )
         )
 
 
@@ -795,7 +878,7 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -836,15 +919,17 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
         )
     ]
 
-    instruction = service.generate_post_read_instruction(
-        actor=ActorConfig(
-            actor_id="actor-anna",
-            character_name="Performer Anna",
-            based_on_character="Anna",
-            source_corpus_id="corpus-a",
-        ),
-        scene=_scene(),
-        fragments=fragments,
+    instruction = _run(
+        service.generate_post_read_instruction(
+            actor=ActorConfig(
+                actor_id="actor-anna",
+                character_name="Performer Anna",
+                based_on_character="Anna",
+                source_corpus_id="corpus-a",
+            ),
+            scene=_scene(),
+            fragments=fragments,
+        )
     )
 
     messages = cast(list[Any], captured["messages"])
@@ -873,7 +958,7 @@ def test_post_read_uses_effective_llm_settings_without_reasoning_key(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        def invoke(self, messages: object) -> object:
+        async def ainvoke(self, messages: object) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -907,11 +992,13 @@ def test_post_read_uses_effective_llm_settings_without_reasoning_key(
         corpus_service=FakeCorpusService(),
     )
 
-    service.generate_post_read_instruction(
-        actor,
-        scene,
-        fragments,
-        llm_settings=LLMSettings(prompt_path=prompt_path, max_tokens=321),
+    _run(
+        service.generate_post_read_instruction(
+            actor,
+            scene,
+            fragments,
+            llm_settings=LLMSettings(prompt_path=prompt_path, max_tokens=321),
+        )
     )
 
     messages = cast(list[Any], captured["messages"])

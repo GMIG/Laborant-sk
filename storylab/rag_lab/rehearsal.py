@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -9,6 +10,7 @@ from typing import Any, Protocol
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from storylab.rag_lab.async_limits import AsyncLimits
 from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
 from storylab.rag_lab.corpus_service import CorpusService
 from storylab.rag_lab.llm_client import build_chat_openai_kwargs
@@ -25,12 +27,14 @@ from storylab.rag_lab.models import (
 
 
 class CorpusRetriever(Protocol):
-    def retrieve(
+    async def retrieve(
         self,
         corpus_id: str,
         query: str,
         top_k: int = 3,
         filters: dict[str, Any] | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
         ...
 
@@ -165,7 +169,7 @@ class RehearsalService:
             raise RuntimeError("rehearsal post-read prompt path unavailable")
         return prompt_path
 
-    def generate_pre_read_query(
+    async def generate_pre_read_query(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -198,7 +202,7 @@ class RehearsalService:
                 llm_settings=effective_llm,
             )
         )
-        response = chat.invoke(
+        response = await chat.ainvoke(
             [
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=human_prompt),
@@ -217,35 +221,49 @@ class RehearsalService:
             raw_response=raw_response,
         )
 
-    def run_read_rehearsal(
+    async def run_read_rehearsal(
         self, actor: ActorConfig, scene: Scene
     ) -> ActorRehearsalInstruction:
-        query_plan = self.generate_pre_read_query(actor, scene)
-        fragments = self.retrieve_rehearsal_fragments(actor, query_plan)
-        return self.generate_post_read_instruction(
+        limits = AsyncLimits.from_settings(self.settings)
+        query_plan = await self.generate_pre_read_query(actor, scene)
+        fragments = await self.retrieve_rehearsal_fragments(
+            actor,
+            query_plan,
+            limits=limits,
+        )
+        return await self.generate_post_read_instruction(
             actor=actor,
             scene=scene,
             fragments=fragments,
         )
 
-    def retrieve_rehearsal_fragments(
+    async def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
         query_plan: RehearsalQuery,
         top_k: int | None = None,
+        *,
+        limits: AsyncLimits | None = None,
     ) -> list[RetrievedChunk]:
+        active_limits = limits or AsyncLimits.from_settings(self.settings)
         resolved_top_k = (
             self.settings.rehearsal_retrieval_top_k if top_k is None else top_k
         )
         selected: list[RetrievedChunk] = []
         selected_chunk_ids: set[tuple[str, str]] = set()
 
-        for item in query_plan.items:
-            candidates = self.corpus_service.retrieve(
-                corpus_id=actor.source_corpus_id,
-                query=item.query,
-                top_k=resolved_top_k,
+        candidate_lists = await asyncio.gather(
+            *(
+                self.corpus_service.retrieve(
+                    corpus_id=actor.source_corpus_id,
+                    query=item.query,
+                    top_k=resolved_top_k,
+                    limits=active_limits,
+                )
+                for item in query_plan.items
             )
+        )
+        for candidates in candidate_lists:
             for chunk in candidates:
                 chunk_key = (chunk.corpus_id, chunk.chunk_id)
                 if chunk_key in selected_chunk_ids:
@@ -256,7 +274,7 @@ class RehearsalService:
 
         return selected
 
-    def generate_post_read_instruction(
+    async def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
@@ -280,7 +298,7 @@ class RehearsalService:
                 llm_settings=effective_llm,
             )
         )
-        response = chat.invoke(
+        response = await chat.ainvoke(
             [
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=human_prompt),
