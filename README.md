@@ -124,7 +124,7 @@ clears any previous ProducerAgent chat or live dialogue.
 The top control exposes max turns. The left panel exposes the editable session
 configuration:
 
-- session id and rehearsal retrieval top-k
+- session id, rehearsal retrieval top-k, and pre-read evidence category count
 - two actor configs: actor id, character name, based-on character, corpus id, model, temperature, max tokens, prompt path, and reasoning JSON
 - scene fields: scene id, description, stage description, surroundings, premise, initial conversation item, and constraints JSON
 - optional director config
@@ -132,7 +132,7 @@ configuration:
 While settings are unlocked, the saved-session dropdown loads JSON files from
 `runs/sessions/`. Selecting a saved session imports its editable values into the
 form using `SessionService.create_from_json_file`. Saved runtime artifacts such
-as rehearsal instruction counts, save-path counts, latest take turn count, and
+as rehearsal result counts, save-path counts, latest take turn count, and
 timestamps are shown read-only. If no saved session is loaded, `Start session`
 creates a fresh draft runtime session from the current form values. If a saved
 session is loaded, `Start session` resumes that saved session with the editable
@@ -349,12 +349,13 @@ Operations:
   `draft`, runs rehearsal for each actor, and saves the session with `status`
   `ready`.
 - `start_rehearsal_from_ready`: loads an input session whose `status` is
-  `ready`, regenerates rehearsal instructions, clears any latest take, and saves
+  `ready`, regenerates rehearsal results, clears any latest take, and saves
   the refreshed `ready` session.
 
 The input file must be a complete `CoreSession` JSON object with `status`,
-`scene`, and at least one actor. For ready-session inputs, one rehearsal
-instruction per actor is required before the runner can refresh rehearsal.
+`scene`, and at least one actor. For ready-session inputs, one rehearsal result
+per actor is required before the runner can refresh rehearsal. Legacy saved
+sessions containing only final rehearsal instructions are migrated when loaded.
 
 
 

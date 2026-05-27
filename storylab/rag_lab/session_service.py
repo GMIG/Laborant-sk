@@ -12,8 +12,11 @@ from storylab.rag_lab.config import Settings, load_settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     CoreSession,
     RecentDialogueEntry,
+    RehearsalQuery,
+    RetrievedChunk,
     Scene,
     SessionStatus,
     TakeResult,
@@ -24,23 +27,25 @@ from storylab.rag_lab.take_manager import TakeManager
 
 class RehearsalRunner(Protocol):
     def generate_pre_read_query(
-        self, 
-        actor: ActorConfig, 
-        scene: Scene
-    ) -> Any: ...
+        self,
+        actor: ActorConfig,
+        scene: Scene,
+        *,
+        evidence_category_count: int | None = None,
+    ) -> RehearsalQuery: ...
 
     def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
-        query_plan: Any,
+        query_plan: RehearsalQuery,
         top_k: int | None = None,
-    ) -> list[Any]: ...
+    ) -> list[RetrievedChunk]: ...
 
     def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
-        fragments: list[Any],
+        fragments: list[RetrievedChunk],
     ) -> ActorRehearsalInstruction: ...
 
 
@@ -67,12 +72,6 @@ def _filename_timestamp() -> str:
 
 def _filename_part(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_") or "session"
-
-
-def _instruction_actor_id(instruction: ActorRehearsalInstruction) -> str | None:
-    if not instruction.supporting_sources:
-        return None
-    return instruction.supporting_sources[0].actor_id
 
 
 class SessionService:
@@ -106,6 +105,7 @@ class SessionService:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError("session file must be a JSON object")
+        payload = self._migrate_legacy_rehearsal_payload(payload)
         if "status" not in payload:
             raise ValueError("status is required")
         if "scene" not in payload:
@@ -116,9 +116,51 @@ class SessionService:
         session = CoreSession.model_validate(payload)
         if session.status != phase:
             raise ValueError(f"session status must be {phase}")
-        if phase == "ready":
-            self._instructions_by_actor(session)
+        if phase in {"ready", "take_completed"}:
+            self._results_by_actor(session)
         return session
+
+    @staticmethod
+    def _migrate_legacy_rehearsal_payload(payload: dict[str, Any]) -> dict[str, Any]:
+        has_legacy = "rehearsal_instructions" in payload
+        has_results = "rehearsal_results" in payload
+        if has_legacy and has_results:
+            raise ValueError(
+                "session file cannot contain both rehearsal_instructions and "
+                "rehearsal_results"
+            )
+        if not has_legacy:
+            return payload
+
+        raw_instructions = payload.get("rehearsal_instructions")
+        if not isinstance(raw_instructions, list):
+            raise ValueError("rehearsal_instructions must be a list")
+
+        results: list[dict[str, Any]] = []
+        for raw_instruction in raw_instructions:
+            instruction = ActorRehearsalInstruction.model_validate(raw_instruction)
+            source_owners = {
+                (source.actor_id, source.corpus_id)
+                for source in instruction.supporting_sources
+            }
+            if len(source_owners) != 1:
+                raise ValueError(
+                    "legacy rehearsal instruction must preserve exactly one "
+                    "actor and source corpus"
+                )
+            actor_id, corpus_id = next(iter(source_owners))
+            result = ActorRehearsalResult(
+                actor_id=actor_id,
+                source_corpus_id=corpus_id,
+                status="legacy_instruction_only",
+                post_read_instruction=instruction,
+            )
+            results.append(result.model_dump(mode="json"))
+
+        migrated = dict(payload)
+        migrated.pop("rehearsal_instructions")
+        migrated["rehearsal_results"] = results
+        return migrated
 
     def save_to_json_file(
         self,
@@ -147,26 +189,54 @@ class SessionService:
         return self.runs_dir / "sessions" / filename
 
     def start_rehearsal(self, session: CoreSession) -> CoreSession:
-        instructions: list[ActorRehearsalInstruction] = []
+        effective_top_k = (
+            session.rehearsal_top_k
+            if session.rehearsal_top_k is not None
+            else self.settings.rehearsal_retrieval_top_k
+        )
+        effective_evidence_category_count = (
+            session.rehearsal_evidence_category_count
+            if session.rehearsal_evidence_category_count is not None
+            else self.settings.rehearsal_pre_read_query_count
+        )
+        if effective_top_k <= 0:
+            raise ValueError("rehearsal_top_k must be greater than zero")
+        if effective_evidence_category_count <= 0:
+            raise ValueError(
+                "rehearsal_evidence_category_count must be greater than zero"
+            )
+
+        results: list[ActorRehearsalResult] = []
         for actor in session.actors:
             query_plan = self.rehearsal_service.generate_pre_read_query(
                 actor,
                 session.scene,
+                evidence_category_count=effective_evidence_category_count,
             )
             fragments = self.rehearsal_service.retrieve_rehearsal_fragments(
                 actor,
                 query_plan,
-                top_k=session.rehearsal_top_k,
+                top_k=effective_top_k,
             )
-            instructions.append(
-                self.rehearsal_service.generate_post_read_instruction(
-                    actor,
-                    session.scene,
-                    fragments,
+            instruction = self.rehearsal_service.generate_post_read_instruction(
+                actor,
+                session.scene,
+                fragments,
+            )
+            results.append(
+                ActorRehearsalResult(
+                    actor_id=actor.actor_id,
+                    source_corpus_id=actor.source_corpus_id,
+                    status="complete",
+                    retrieval_top_k=effective_top_k,
+                    evidence_category_count=effective_evidence_category_count,
+                    pre_read_query=query_plan,
+                    retrieved_chunks=fragments,
+                    post_read_instruction=instruction,
                 )
             )
 
-        session.rehearsal_instructions = instructions
+        session.rehearsal_results = results
         self._clear_latest_take(session)
         session.status = "ready"
         session.updated_at = _utc_now()
@@ -179,8 +249,9 @@ class SessionService:
         max_turns: int | None = None,
         on_turn: Callable[[RecentDialogueEntry], None] | None = None,
     ) -> CoreSession:
+        results_by_actor = self._results_by_actor(session)
         instructions = [
-            self._instructions_by_actor(session)[actor.actor_id]
+            results_by_actor[actor.actor_id].post_read_instruction
             for actor in session.actors
         ]
         resolved_max_turns = (
@@ -214,19 +285,32 @@ class SessionService:
         session.latest_take_result = None
         session.latest_director_instruction = ""
 
-    def _instructions_by_actor(
+    def _results_by_actor(
         self,
         session: CoreSession,
-    ) -> dict[str, ActorRehearsalInstruction]:
-        if len(session.rehearsal_instructions) != len(session.actors):
-            raise ValueError("one rehearsal instruction per actor is required")
-        instructions_by_actor: dict[str, ActorRehearsalInstruction] = {}
-        for instruction in session.rehearsal_instructions:
-            actor_id = _instruction_actor_id(instruction)
-            if actor_id is None:
-                raise ValueError("rehearsal instructions must preserve actor ids")
-            instructions_by_actor[actor_id] = instruction
-        actor_ids = {actor.actor_id for actor in session.actors}
-        if set(instructions_by_actor) != actor_ids:
-            raise ValueError("one rehearsal instruction per actor is required")
-        return instructions_by_actor
+    ) -> dict[str, ActorRehearsalResult]:
+        if len(session.rehearsal_results) != len(session.actors):
+            raise ValueError("one rehearsal result per actor is required")
+        results_by_actor: dict[str, ActorRehearsalResult] = {}
+        for result in session.rehearsal_results:
+            if result.actor_id in results_by_actor:
+                raise ValueError("one rehearsal result per actor is required")
+            results_by_actor[result.actor_id] = result
+
+        actors_by_id = {actor.actor_id: actor for actor in session.actors}
+        if set(results_by_actor) != set(actors_by_id):
+            raise ValueError("one rehearsal result per actor is required")
+        for actor_id, result in results_by_actor.items():
+            actor = actors_by_id[actor_id]
+            if result.source_corpus_id != actor.source_corpus_id:
+                raise ValueError(
+                    "rehearsal result source corpus must match actor source corpus"
+                )
+            if (
+                result.pre_read_query is not None
+                and result.pre_read_query.scene_id != session.scene.scene_id
+            ):
+                raise ValueError(
+                    "rehearsal result pre-read query scene must match session scene"
+                )
+        return results_by_actor

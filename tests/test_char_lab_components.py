@@ -13,6 +13,7 @@ from char_lab_streamlit.components import (
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     ActorTurn,
     CoreSession,
     ProducerToolEvent,
@@ -43,21 +44,27 @@ def _session() -> CoreSession:
         ],
         default_max_turns=6,
         rehearsal_top_k=3,
-        rehearsal_instructions=[
-            ActorRehearsalInstruction(
-                instruction_id="instruction_fekla",
-                instruction=(
-                    "Use the pressure of practical work while resisting "
-                    "sentimental explanation."
+        rehearsal_evidence_category_count=3,
+        rehearsal_results=[
+            ActorRehearsalResult(
+                actor_id="actor_1",
+                source_corpus_id="chekhov",
+                status="legacy_instruction_only",
+                post_read_instruction=ActorRehearsalInstruction(
+                    instruction_id="instruction_fekla",
+                    instruction=(
+                        "Use the pressure of practical work while resisting "
+                        "sentimental explanation."
+                    ),
+                    supporting_sources=[
+                        SourceReference(
+                            actor_id="actor_1",
+                            corpus_id="chekhov",
+                            chunk_id="chunk_1",
+                        )
+                    ],
+                    created_at="2026-05-18T10:00:00Z",
                 ),
-                supporting_sources=[
-                    SourceReference(
-                        actor_id="actor_1",
-                        corpus_id="chekhov",
-                        chunk_id="chunk_1",
-                    )
-                ],
-                created_at="2026-05-18T10:00:00Z",
             )
         ],
         latest_director_instruction="Preserve the pressure.",
@@ -206,14 +213,15 @@ def test_session_info_includes_status_and_rehearsal_summary() -> None:
     assert "Active runtime" in html
     assert "Status" in html
     assert "draft" in html
-    assert "Rehearsal instructions" in html
+    assert "Rehearsal results" in html
     assert ">1<" in html
     assert "Latest take turns" in html
     assert "Fekla" in html
     assert "instruction_fekla" in html
+    assert "legacy_instruction_only" in html
     assert "chekhov:chunk_1" in html
     assert "Papa Molo" in html
-    assert "No rehearsal instruction." in html
+    assert "No rehearsal result." in html
     assert "\n                <div" not in html
 
 
@@ -235,48 +243,60 @@ def test_session_info_counts_latest_take_turns() -> None:
     assert ">2<" in html
 
 
-def test_session_info_assigns_distinct_rehearsals_when_actor_ids_are_ambiguous() -> None:
+def test_session_info_assigns_results_by_explicit_actor_id() -> None:
     session = _session()
-    session.rehearsal_instructions = [
-        ActorRehearsalInstruction(
-            instruction_id="instruction_fekla",
-            instruction="Use pressure from practical work.",
-            supporting_sources=[
-                SourceReference(
-                    actor_id="actor_1",
-                    corpus_id="chekhov",
-                    chunk_id="chunk_1",
-                )
-            ],
-            created_at="2026-05-18T10:00:00Z",
+    session.rehearsal_results = [
+        ActorRehearsalResult(
+            actor_id="actor_1",
+            source_corpus_id="chekhov",
+            status="legacy_instruction_only",
+            post_read_instruction=ActorRehearsalInstruction(
+                instruction_id="instruction_fekla",
+                instruction="Use pressure from practical work.",
+                supporting_sources=[
+                    SourceReference(
+                        actor_id="actor_1",
+                        corpus_id="chekhov",
+                        chunk_id="chunk_1",
+                    )
+                ],
+                created_at="2026-05-18T10:00:00Z",
+            ),
         ),
-        ActorRehearsalInstruction(
-            instruction_id="instruction_papa",
-            instruction="Stay practical and preserve what matters.",
-            supporting_sources=[
-                SourceReference(
-                    actor_id="actor_1",
-                    corpus_id="doyle",
-                    chunk_id="chunk_2",
-                )
-            ],
-            created_at="2026-05-18T10:00:00Z",
+        ActorRehearsalResult(
+            actor_id="actor_2",
+            source_corpus_id="doyle",
+            status="legacy_instruction_only",
+            post_read_instruction=ActorRehearsalInstruction(
+                instruction_id="instruction_papa",
+                instruction="Stay practical and preserve what matters.",
+                supporting_sources=[
+                    SourceReference(
+                        actor_id="actor_2",
+                        corpus_id="doyle",
+                        chunk_id="chunk_2",
+                    )
+                ],
+                created_at="2026-05-18T10:00:00Z",
+            ),
         ),
     ]
 
     html = _session_info_html(session, "Loaded source")
 
     assert (
-        'Fekla</div><div class="char-session-muted">instruction_fekla</div>'
+        'Fekla</div><div class="char-session-muted">instruction_fekla | '
+        "legacy_instruction_only</div>"
         in html
     )
     assert (
-        'Papa Molo</div><div class="char-session-muted">instruction_papa</div>'
+        'Papa Molo</div><div class="char-session-muted">instruction_papa | '
+        "legacy_instruction_only</div>"
         in html
     )
     assert "chekhov:chunk_1" in html
     assert "doyle:chunk_2" in html
-    assert "No rehearsal instruction." not in html
+    assert "No rehearsal result." not in html
 
 
 def test_session_info_styles_define_panel_contrast() -> None:

@@ -281,7 +281,7 @@ class ProducerAgent:
         )
         try:
             self.session = self.session_service.start_rehearsal(self.session)
-            count = len(self.session.rehearsal_instructions)
+            count = len(self.session.rehearsal_results)
             summary = f"Started rehearsal for {count} actor(s)."
             self._emit_ended_event(
                 ProducerToolEvent(
@@ -389,22 +389,23 @@ class ProducerAgent:
                 f"session_id: {self.session.session_id}",
                 f"status: {self.session.status}",
                 f"actor_count: {len(self.session.actors)}",
-                "rehearsal_instruction_count: "
-                f"{len(self.session.rehearsal_instructions)}",
+                "rehearsal_result_count: "
+                f"{len(self.session.rehearsal_results)}",
                 f"has_latest_take: {self.session.latest_take_result is not None}",
             ]
         )
 
     def _has_rehearsal_for_all_actors(self) -> bool:
-        if len(self.session.rehearsal_instructions) != len(self.session.actors):
+        if len(self.session.rehearsal_results) != len(self.session.actors):
             return False
-        actor_ids = {actor.actor_id for actor in self.session.actors}
-        instruction_actor_ids: set[str] = set()
-        for instruction in self.session.rehearsal_instructions:
-            if not instruction.supporting_sources:
-                return False
-            instruction_actor_ids.add(instruction.supporting_sources[0].actor_id)
-        return instruction_actor_ids == actor_ids
+        actor_corpora = {
+            actor.actor_id: actor.source_corpus_id for actor in self.session.actors
+        }
+        result_corpora = {
+            result.actor_id: result.source_corpus_id
+            for result in self.session.rehearsal_results
+        }
+        return result_corpora == actor_corpora
 
     def _build_agent_app(self) -> Any:
         settings = self._resolve_llm_settings()

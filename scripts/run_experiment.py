@@ -110,6 +110,7 @@ def _call_generate_pre_read_query(
         actor=args["actor"],
         scene=args["scene"],
         llm_settings=args["llm_settings"],
+        evidence_category_count=args["evidence_category_count"],
     )
 
 
@@ -162,8 +163,9 @@ OPERATION_SPECS: dict[str, OperationSpec] = {
             "actor": ActorConfig,
             "scene": Scene,
             "llm_settings": LLMSettings | None,
+            "evidence_category_count": int | None,
         },
-        defaults={"llm_settings": None},
+        defaults={"llm_settings": None, "evidence_category_count": None},
         call=_call_generate_pre_read_query,
     ),
     "retrieve_rehearsal_fragments": OperationSpec(

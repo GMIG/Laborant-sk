@@ -31,6 +31,7 @@ class EditableSessionConfig:
     director: DirectorConfig | None
     default_max_turns: int
     rehearsal_top_k: int | None
+    rehearsal_evidence_category_count: int | None
 
 
 def default_editable_config(settings: Settings, corpus_ids: list[str]) -> EditableSessionConfig:
@@ -65,6 +66,7 @@ def default_editable_config(settings: Settings, corpus_ids: list[str]) -> Editab
         director=None,
         default_max_turns=6,
         rehearsal_top_k=settings.rehearsal_retrieval_top_k,
+        rehearsal_evidence_category_count=settings.rehearsal_pre_read_query_count,
     )
 
 
@@ -82,6 +84,7 @@ def editable_config_from_session(session: CoreSession) -> EditableSessionConfig:
         ),
         default_max_turns=session.default_max_turns or 1,
         rehearsal_top_k=session.rehearsal_top_k,
+        rehearsal_evidence_category_count=session.rehearsal_evidence_category_count,
     )
 
 
@@ -97,6 +100,11 @@ def validate_editable_config(config: EditableSessionConfig) -> list[str]:
         errors.append("Max turns must be greater than zero.")
     if config.rehearsal_top_k is not None and config.rehearsal_top_k < 1:
         errors.append("Rehearsal top k must be greater than zero.")
+    if (
+        config.rehearsal_evidence_category_count is not None
+        and config.rehearsal_evidence_category_count < 1
+    ):
+        errors.append("Rehearsal evidence category count must be greater than zero.")
     if len(config.actors) != 2:
         errors.append("Exactly two actors are required.")
 
@@ -150,6 +158,13 @@ def build_core_session(
         if settings is not None
         else None
     )
+    rehearsal_evidence_category_count = (
+        config.rehearsal_evidence_category_count
+        if config.rehearsal_evidence_category_count is not None
+        else settings.rehearsal_pre_read_query_count
+        if settings is not None
+        else None
+    )
     return CoreSession(
         session_id=config.session_id.strip(),
         status="draft",
@@ -162,6 +177,7 @@ def build_core_session(
         ),
         default_max_turns=config.default_max_turns,
         rehearsal_top_k=rehearsal_top_k,
+        rehearsal_evidence_category_count=rehearsal_evidence_category_count,
         created_at=_utc_now(),
         updated_at=None,
     )
@@ -186,6 +202,7 @@ def resume_core_session(
             ),
             "default_max_turns": config.default_max_turns,
             "rehearsal_top_k": config.rehearsal_top_k,
+            "rehearsal_evidence_category_count": config.rehearsal_evidence_category_count,
         },
         deep=True,
     )
@@ -202,7 +219,7 @@ def loaded_session_summary(session: CoreSession, source_path: Path | str) -> dic
         "status": session.status,
         "created_at": session.created_at or "",
         "updated_at": session.updated_at or "",
-        "rehearsal_instruction_count": str(len(session.rehearsal_instructions)),
+        "rehearsal_result_count": str(len(session.rehearsal_results)),
         "rehearsal_save_path_count": str(len(session.rehearsal_save_paths)),
         "latest_take_turn_count": str(latest_take_count),
         "latest_director_instruction": session.latest_director_instruction,

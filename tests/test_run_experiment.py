@@ -128,11 +128,17 @@ class FakeRehearsalService:
         actor: ActorConfig,
         scene: Scene,
         llm_settings: LLMSettings | None = None,
+        evidence_category_count: int | None = None,
     ) -> RehearsalQuery:
         self.calls.append(
             (
                 "generate_pre_read_query",
-                {"actor": actor, "scene": scene, "llm_settings": llm_settings},
+                {
+                    "actor": actor,
+                    "scene": scene,
+                    "llm_settings": llm_settings,
+                    "evidence_category_count": evidence_category_count,
+                },
             )
         )
         return RehearsalQuery.model_validate(_query_payload())
@@ -275,12 +281,33 @@ def test_inline_raw_input_is_validated_dispatched_and_written(tmp_path: Path) ->
     assert isinstance(call["actor"], ActorConfig)
     assert isinstance(call["scene"], Scene)
     assert call["llm_settings"] is None
+    assert call["evidence_category_count"] is None
     assert output_path.name.endswith("_generate_pre_read_query_output.json")
     assert output["experiment_version"] == 1
     assert output["operation"] == "generate_pre_read_query"
     assert output["input"]["actor"]["actor_id"] == "anna"
     assert output["result"]["query_id"] == "query-1"
     assert output["settings"]["openrouter_api_key"] is None
+
+
+def test_pre_read_accepts_explicit_evidence_category_count(tmp_path: Path) -> None:
+    service = FakeRehearsalService()
+    input_path = _write_json(
+        tmp_path / "input.json",
+        {
+            "actor": _actor_payload(),
+            "scene": _scene_payload(),
+            "evidence_category_count": 4,
+        },
+    )
+
+    _runner(tmp_path, rehearsal_service=service).run(
+        "generate_pre_read_query",
+        input_path,
+    )
+
+    _, call = service.calls[0]
+    assert call["evidence_category_count"] == 4
 
 
 def test_plain_path_reference_uses_previous_output_result(tmp_path: Path) -> None:

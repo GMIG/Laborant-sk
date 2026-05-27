@@ -20,5 +20,6 @@
     }
   ],
   "default_max_turns": 10,
-  "rehearsal_top_k": 3
+  "rehearsal_top_k": 3,
+  "rehearsal_evidence_category_count": 3
 }

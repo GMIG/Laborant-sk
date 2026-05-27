@@ -11,7 +11,7 @@ import streamlit.components.v1 as st_components
 
 from storylab.rag_lab.corpus_registry import CorpusInfo
 from storylab.rag_lab.models import (
-    ActorRehearsalInstruction,
+    ActorRehearsalResult,
     CoreSession,
     ProducerToolEvent,
     RecentDialogueEntry,
@@ -74,6 +74,11 @@ def render_setup_sidebar(
     st.sidebar.text_input(
         "Rehearsal top k",
         key=state.REHEARSAL_TOP_K_KEY,
+        disabled=disabled,
+    )
+    st.sidebar.text_input(
+        "Rehearsal evidence category count",
+        key=state.REHEARSAL_EVIDENCE_CATEGORY_COUNT_KEY,
         disabled=disabled,
     )
 
@@ -140,8 +145,8 @@ def render_loaded_session_summary(summary: dict[str, str]) -> None:
         _readonly_value("Created", summary.get("created_at", ""))
         _readonly_value("Updated", summary.get("updated_at", ""))
         _readonly_value(
-            "Rehearsal instructions",
-            summary.get("rehearsal_instruction_count", "0"),
+            "Rehearsal results",
+            summary.get("rehearsal_result_count", "0"),
         )
         _readonly_value(
             "Rehearsal save paths",
@@ -188,8 +193,12 @@ def _session_info_html(session: CoreSession, source_label: str) -> str:
         _info_item_html("Session id", session.session_id),
         _info_item_html("Scene id", session.scene.scene_id),
         _info_item_html("Actors", str(len(session.actors))),
-        _info_item_html("Rehearsal instructions", str(len(session.rehearsal_instructions))),
+        _info_item_html("Rehearsal results", str(len(session.rehearsal_results))),
         _info_item_html("Rehearsal top k", _optional_display(session.rehearsal_top_k)),
+        _info_item_html(
+            "Evidence categories",
+            _optional_display(session.rehearsal_evidence_category_count),
+        ),
         _info_item_html("Latest take turns", str(latest_turn_count)),
         _info_item_html("Created", session.created_at or "None"),
         _info_item_html("Updated", session.updated_at or "None"),
@@ -206,18 +215,19 @@ def _session_info_html(session: CoreSession, source_label: str) -> str:
 def _rehearsal_actor_summary_html(session: CoreSession) -> str:
     if not session.actors:
         return '<div class="char-session-muted">No actors configured.</div>'
-    instructions_by_actor = _assign_instructions_to_actors(session)
+    results_by_actor = _assign_results_to_actors(session)
     rows = []
     for actor in session.actors:
-        instruction = instructions_by_actor.get(actor.actor_id)
-        if instruction is None:
+        result = results_by_actor.get(actor.actor_id)
+        if result is None:
             rows.append(
                 '<div class="char-session-actor">'
                 f'<div class="char-session-actor-name">{escape(actor.character_name)}</div>'
-                '<div class="char-session-muted">No rehearsal instruction.</div>'
+                '<div class="char-session-muted">No rehearsal result.</div>'
                 "</div>"
             )
             continue
+        instruction = result.post_read_instruction
         sources = ", ".join(
             f"{source.corpus_id}:{source.chunk_id}"
             for source in instruction.supporting_sources
@@ -225,7 +235,9 @@ def _rehearsal_actor_summary_html(session: CoreSession) -> str:
         rows.append(
             '<div class="char-session-actor">'
             f'<div class="char-session-actor-name">{escape(actor.character_name)}</div>'
-            f'<div class="char-session-muted">{escape(instruction.instruction_id)}</div>'
+            '<div class="char-session-muted">'
+            f"{escape(instruction.instruction_id)} | {escape(result.status)}"
+            "</div>"
             '<div class="char-session-preview">'
             f"{escape(_instruction_preview(instruction.instruction))}"
             "</div>"
@@ -235,61 +247,10 @@ def _rehearsal_actor_summary_html(session: CoreSession) -> str:
     return "".join(rows)
 
 
-def _assign_instructions_to_actors(
+def _assign_results_to_actors(
     session: CoreSession,
-) -> dict[str, ActorRehearsalInstruction]:
-    assignments: dict[str, ActorRehearsalInstruction] = {}
-    used_instruction_ids: set[str] = set()
-
-    def assign_unique_match(
-        actor_id: str,
-        matcher: Any,
-    ) -> None:
-        if actor_id in assignments:
-            return
-        matches = [
-            instruction
-            for instruction in session.rehearsal_instructions
-            if instruction.instruction_id not in used_instruction_ids
-            and matcher(instruction)
-        ]
-        if len(matches) != 1:
-            return
-        instruction = matches[0]
-        assignments[actor_id] = instruction
-        used_instruction_ids.add(instruction.instruction_id)
-
-    for actor in session.actors:
-        assign_unique_match(
-            actor.actor_id,
-            lambda instruction, actor_id=actor.actor_id: any(
-                source.actor_id == actor_id
-                for source in instruction.supporting_sources
-            ),
-        )
-
-    for actor in session.actors:
-        assign_unique_match(
-            actor.actor_id,
-            lambda instruction, corpus_id=actor.source_corpus_id: any(
-                source.corpus_id == corpus_id
-                for source in instruction.supporting_sources
-            ),
-        )
-
-    remaining_actors = [
-        actor for actor in session.actors if actor.actor_id not in assignments
-    ]
-    remaining_instructions = [
-        instruction
-        for instruction in session.rehearsal_instructions
-        if instruction.instruction_id not in used_instruction_ids
-    ]
-    for actor, instruction in zip(remaining_actors, remaining_instructions, strict=False):
-        assignments[actor.actor_id] = instruction
-        used_instruction_ids.add(instruction.instruction_id)
-
-    return assignments
+) -> dict[str, ActorRehearsalResult]:
+    return {result.actor_id: result for result in session.rehearsal_results}
 
 
 def _instruction_preview(value: str, limit: int = 220) -> str:

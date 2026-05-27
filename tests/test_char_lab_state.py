@@ -9,6 +9,7 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     ActorTurn,
     CoreSession,
     LLMSettings,
@@ -70,30 +71,41 @@ def _session() -> CoreSession:
         ],
         default_max_turns=7,
         rehearsal_top_k=4,
-        rehearsal_instructions=[
-            ActorRehearsalInstruction(
-                instruction_id="instruction_fekla",
-                instruction="Use pressure.",
-                supporting_sources=[
-                    SourceReference(
-                        actor_id="actor_1",
-                        corpus_id="chekhov",
-                        chunk_id="chunk_1",
-                    )
-                ],
-                created_at="2026-05-18T10:00:00Z",
+        rehearsal_evidence_category_count=2,
+        rehearsal_results=[
+            ActorRehearsalResult(
+                actor_id="actor_1",
+                source_corpus_id="chekhov",
+                status="legacy_instruction_only",
+                post_read_instruction=ActorRehearsalInstruction(
+                    instruction_id="instruction_fekla",
+                    instruction="Use pressure.",
+                    supporting_sources=[
+                        SourceReference(
+                            actor_id="actor_1",
+                            corpus_id="chekhov",
+                            chunk_id="chunk_1",
+                        )
+                    ],
+                    created_at="2026-05-18T10:00:00Z",
+                ),
             ),
-            ActorRehearsalInstruction(
-                instruction_id="instruction_papa",
-                instruction="Stay practical.",
-                supporting_sources=[
-                    SourceReference(
-                        actor_id="actor_2",
-                        corpus_id="doyle",
-                        chunk_id="chunk_2",
-                    )
-                ],
-                created_at="2026-05-18T10:00:00Z",
+            ActorRehearsalResult(
+                actor_id="actor_2",
+                source_corpus_id="doyle",
+                status="legacy_instruction_only",
+                post_read_instruction=ActorRehearsalInstruction(
+                    instruction_id="instruction_papa",
+                    instruction="Stay practical.",
+                    supporting_sources=[
+                        SourceReference(
+                            actor_id="actor_2",
+                            corpus_id="doyle",
+                            chunk_id="chunk_2",
+                        )
+                    ],
+                    created_at="2026-05-18T10:00:00Z",
+                ),
             ),
         ],
         latest_director_instruction="Loaded instruction.",
@@ -167,6 +179,7 @@ def test_load_session_file_populates_form_without_creating_agent(tmp_path: Path)
     assert session_state[state.ACTOR_2_PROVIDER_KEY] == "ollama"
     assert session_state[state.ACTOR_1_REASONING_KEY] == '{\n  "effort": "low"\n}'
     assert session_state[state.MAX_TURNS_KEY] == 7
+    assert session_state[state.REHEARSAL_EVIDENCE_CATEGORY_COUNT_KEY] == "2"
     assert state.SESSION_KEY not in session_state
     assert state.AGENT_KEY not in session_state
     assert state.current_loaded_session(session_state) is not None
@@ -184,7 +197,7 @@ def test_collect_editable_config_reports_invalid_json(tmp_path: Path) -> None:
     assert errors == ["Scene constraints must be valid JSON: Expecting property name enclosed in double quotes"]
 
 
-def test_start_session_with_loaded_ready_preserves_instructions_and_status(
+def test_start_session_with_loaded_ready_preserves_results_and_status(
     tmp_path: Path,
 ) -> None:
     settings = _settings(tmp_path)
@@ -207,7 +220,7 @@ def test_start_session_with_loaded_ready_preserves_instructions_and_status(
     assert runtime_session is not None
     assert runtime_session.status == "ready"
     assert runtime_session.session_id == "saved-session"
-    assert len(runtime_session.rehearsal_instructions) == 2
+    assert len(runtime_session.rehearsal_results) == 2
     assert runtime_session.latest_take_result is None
     assert runtime_session.latest_director_instruction == "Loaded instruction."
     assert session_state[state.CHAT_KEY] == []
@@ -265,7 +278,7 @@ def test_start_session_with_loaded_session_patches_sidebar_edits(
     assert runtime_session.actors[1].llm_settings.provider == "ollama"
     assert runtime_session.default_max_turns == 11
     assert runtime_session.status == "ready"
-    assert runtime_session.rehearsal_instructions == saved_session.rehearsal_instructions
+    assert runtime_session.rehearsal_results == saved_session.rehearsal_results
 
 
 def test_clearing_loaded_session_returns_start_to_fresh_draft(tmp_path: Path) -> None:
@@ -285,7 +298,7 @@ def test_clearing_loaded_session_returns_start_to_fresh_draft(tmp_path: Path) ->
     runtime_session = state.current_session(session_state)
     assert runtime_session is not None
     assert runtime_session.status == "draft"
-    assert runtime_session.rehearsal_instructions == []
+    assert runtime_session.rehearsal_results == []
     assert runtime_session.latest_director_instruction == ""
     assert state.current_loaded_session(session_state) is None
     assert session_state[state.LOADED_SESSION_PATH_KEY] == ""

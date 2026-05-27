@@ -15,5 +15,6 @@
     "initial_conversation_item": null,
     "constraints": []
   },
+  "evidence_category_count": null,
   "llm_settings": null
 }

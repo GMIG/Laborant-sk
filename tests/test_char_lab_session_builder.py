@@ -17,6 +17,7 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     ActorTurn,
     CoreSession,
     DirectorConfig,
@@ -89,6 +90,7 @@ def _config() -> EditableSessionConfig:
         ),
         default_max_turns=6,
         rehearsal_top_k=4,
+        rehearsal_evidence_category_count=3,
     )
 
 
@@ -99,6 +101,7 @@ def test_default_editable_config_uses_stable_ids_and_defaults() -> None:
     assert config.scene.scene_id == SCENE_ID
     assert config.default_max_turns == 6
     assert config.rehearsal_top_k == 5
+    assert config.rehearsal_evidence_category_count == 3
     assert [actor.actor_id for actor in config.actors] == [ACTOR_1_ID, ACTOR_2_ID]
     assert [actor.source_corpus_id for actor in config.actors] == [
         "chekhov",
@@ -119,7 +122,8 @@ def test_build_core_session_round_trips_editable_domain_fields() -> None:
     assert session.director == _config().director
     assert session.default_max_turns == 6
     assert session.rehearsal_top_k == 4
-    assert session.rehearsal_instructions == []
+    assert session.rehearsal_evidence_category_count == 3
+    assert session.rehearsal_results == []
     assert session.rehearsal_save_paths == []
     assert session.latest_take_result is None
     assert session.latest_director_instruction == ""
@@ -149,6 +153,7 @@ def test_validate_editable_config_reports_required_and_duplicate_actor_fields() 
         director=DirectorConfig(director_id=""),
         default_max_turns=0,
         rehearsal_top_k=0,
+        rehearsal_evidence_category_count=0,
     )
 
     errors = validate_editable_config(config)
@@ -159,6 +164,7 @@ def test_validate_editable_config_reports_required_and_duplicate_actor_fields() 
         "Scene description is required.",
         "Max turns must be greater than zero.",
         "Rehearsal top k must be greater than zero.",
+        "Rehearsal evidence category count must be greater than zero.",
         "Actor 1 character name is required.",
         "Actor 1 based-on character is required.",
         "Actor 1 corpus id is required.",
@@ -218,6 +224,7 @@ def test_resume_core_session_patches_editable_fields() -> None:
         ],
         default_max_turns=2,
         rehearsal_top_k=1,
+        rehearsal_evidence_category_count=1,
     )
 
     resumed = resume_core_session(loaded, _config())
@@ -228,6 +235,7 @@ def test_resume_core_session_patches_editable_fields() -> None:
     assert resumed.director == _config().director
     assert resumed.default_max_turns == 6
     assert resumed.rehearsal_top_k == 4
+    assert resumed.rehearsal_evidence_category_count == 3
 
 
 def test_resume_core_session_preserves_runtime_artifacts() -> None:
@@ -236,18 +244,23 @@ def test_resume_core_session_preserves_runtime_artifacts() -> None:
         status="take_completed",
         scene=Scene(scene_id="old-scene", description="Old scene."),
         actors=_config().actors,
-        rehearsal_instructions=[
-            ActorRehearsalInstruction(
-                instruction_id="instruction",
-                instruction="Use pressure.",
-                supporting_sources=[
-                    SourceReference(
-                        actor_id="actor_a",
-                        corpus_id="chekhov",
-                        chunk_id="chunk_1",
-                    )
-                ],
-                created_at="2026-05-18T10:00:00Z",
+        rehearsal_results=[
+            ActorRehearsalResult(
+                actor_id="actor_a",
+                source_corpus_id="chekhov",
+                status="legacy_instruction_only",
+                post_read_instruction=ActorRehearsalInstruction(
+                    instruction_id="instruction",
+                    instruction="Use pressure.",
+                    supporting_sources=[
+                        SourceReference(
+                            actor_id="actor_a",
+                            corpus_id="chekhov",
+                            chunk_id="chunk_1",
+                        )
+                    ],
+                    created_at="2026-05-18T10:00:00Z",
+                ),
             )
         ],
         rehearsal_save_paths=["runs/rehearsal.json"],
@@ -271,7 +284,7 @@ def test_resume_core_session_preserves_runtime_artifacts() -> None:
     resumed = resume_core_session(loaded, _config())
 
     assert resumed.status == "take_completed"
-    assert resumed.rehearsal_instructions == loaded.rehearsal_instructions
+    assert resumed.rehearsal_results == loaded.rehearsal_results
     assert resumed.rehearsal_save_paths == ["runs/rehearsal.json"]
     assert resumed.latest_director_instruction == "Keep going."
     assert resumed.latest_take_result == loaded.latest_take_result

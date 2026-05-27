@@ -12,6 +12,7 @@ from storylab.rag_lab.config import Settings
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     ActorTurn,
     CoreSession,
     LLMSettings,
@@ -60,7 +61,7 @@ def _session() -> CoreSession:
 
 def _ready_session() -> CoreSession:
     return _session().model_copy(
-        update={"status": "ready", "rehearsal_instructions": [_instruction()]}
+        update={"status": "ready", "rehearsal_results": [_result()]}
     )
 
 
@@ -79,6 +80,15 @@ def _instruction() -> ActorRehearsalInstruction:
     )
 
 
+def _result() -> ActorRehearsalResult:
+    return ActorRehearsalResult(
+        actor_id="fekla",
+        source_corpus_id="chekhov",
+        status="legacy_instruction_only",
+        post_read_instruction=_instruction(),
+    )
+
+
 class FakeSessionService:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -86,7 +96,7 @@ class FakeSessionService:
     def start_rehearsal(self, session: CoreSession) -> CoreSession:
         self.calls.append(("start_rehearsal", {}))
         return session.model_copy(
-            update={"status": "ready", "rehearsal_instructions": [_instruction()]}
+            update={"status": "ready", "rehearsal_results": [_result()]}
         )
 
     def run_take(
@@ -429,7 +439,7 @@ def test_producer_agent_sends_active_session_state_to_model(tmp_path):
     assert "session_id: session-room" in message_text
     assert "status: draft" in message_text
     assert "actor_count: 1" in message_text
-    assert "rehearsal_instruction_count: 0" in message_text
+    assert "rehearsal_result_count: 0" in message_text
 
 
 def test_producer_agent_blocks_take_when_rehearsal_is_missing(tmp_path):

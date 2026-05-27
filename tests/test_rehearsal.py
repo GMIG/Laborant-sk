@@ -348,6 +348,47 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
     assert query_plan.raw_response == raw_response
 
 
+def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatch):
+    captured: dict[str, Any] = {}
+    raw_response = _query_response("Anna", count=1)
+
+    class FakeChatOpenAI:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def invoke(self, messages: object) -> object:
+            captured["messages"] = messages
+
+            class Response:
+                content = raw_response
+
+            return Response()
+
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=_settings(tmp_path, query_count=4, pre_read_model="query-model"),
+        query_prompt_path=_write_prompt(tmp_path / "pre_read.md"),
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Performer Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    query_plan = service.generate_pre_read_query(
+        actor,
+        _scene(),
+        evidence_category_count=1,
+    )
+
+    messages = cast(list[Any], captured["messages"])
+    assert len(query_plan.items) == 1
+    assert "evidence_category_count: 1" in messages[1].content
+
+
 def test_pre_read_uses_effective_llm_settings_and_reasoning(
     tmp_path, monkeypatch
 ):

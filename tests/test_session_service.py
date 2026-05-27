@@ -11,8 +11,12 @@ import pytest
 from storylab.rag_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
+    ActorRehearsalResult,
     ActorTurn,
     RecentDialogueEntry,
+    RehearsalQuery,
+    RehearsalQueryItem,
+    RetrievedChunk,
     Scene,
     SourceReference,
     TakeResult,
@@ -44,6 +48,7 @@ def _session_payload(status: str = "draft") -> dict[str, Any]:
         ],
         "default_max_turns": 4,
         "rehearsal_top_k": 2,
+        "rehearsal_evidence_category_count": 4,
     }
 
 
@@ -79,6 +84,15 @@ def _instruction(actor_id: str, corpus_id: str) -> ActorRehearsalInstruction:
     )
 
 
+def _legacy_result(actor_id: str, corpus_id: str) -> ActorRehearsalResult:
+    return ActorRehearsalResult(
+        actor_id=actor_id,
+        source_corpus_id=corpus_id,
+        status="legacy_instruction_only",
+        post_read_instruction=_instruction(actor_id, corpus_id),
+    )
+
+
 class FakeRehearsalService:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
@@ -88,28 +102,52 @@ class FakeRehearsalService:
         self,
         actor: ActorConfig,
         scene: Scene,
-    ) -> object:
-        self.calls.append({"stage": "query", "actor": actor, "scene": scene})
-
-        class QueryPlan:
-            items: list[object] = []
-
-        return QueryPlan()
+        *,
+        evidence_category_count: int | None = None,
+    ) -> RehearsalQuery:
+        self.calls.append(
+            {
+                "stage": "query",
+                "actor": actor,
+                "scene": scene,
+                "evidence_category_count": evidence_category_count,
+            }
+        )
+        return RehearsalQuery(
+            query_id=f"{actor.actor_id}-query",
+            actor_id=actor.actor_id,
+            source_corpus_id=actor.source_corpus_id,
+            scene_id=scene.scene_id,
+            items=[
+                RehearsalQueryItem(
+                    selected_category="pressure",
+                    why_this_category="needed",
+                    query=f"{actor.based_on_character} pressure",
+                )
+            ],
+            created_at="2026-05-14T00:00:00+00:00",
+        )
 
     def retrieve_rehearsal_fragments(
         self,
         actor: ActorConfig,
-        query_plan: object,
+        query_plan: RehearsalQuery,
         top_k: int | None = None,
-    ) -> list[object]:
+    ) -> list[RetrievedChunk]:
         self.calls.append({"stage": "retrieve", "actor": actor, "top_k": top_k})
-        return []
+        return [
+            RetrievedChunk(
+                corpus_id=actor.source_corpus_id,
+                chunk_id="chunk_00001",
+                text="Relevant source text.",
+            )
+        ]
 
     def generate_post_read_instruction(
         self,
         actor: ActorConfig,
         scene: Scene,
-        fragments: list[object],
+        fragments: list[RetrievedChunk],
     ) -> ActorRehearsalInstruction:
         self.calls.append({"stage": "post", "actor": actor, "scene": scene})
         self.version += 1
@@ -174,6 +212,18 @@ class FakeTakeManager:
         return result
 
 
+class FailingRehearsalService(FakeRehearsalService):
+    def generate_post_read_instruction(
+        self,
+        actor: ActorConfig,
+        scene: Scene,
+        fragments: list[RetrievedChunk],
+    ) -> ActorRehearsalInstruction:
+        if actor.actor_id == "papa":
+            raise RuntimeError("post-read failed")
+        return super().generate_post_read_instruction(actor, scene, fragments)
+
+
 def _service(
     tmp_path: Path,
 ) -> tuple[SessionService, FakeRehearsalService, FakeTakeManager]:
@@ -206,9 +256,14 @@ def test_create_from_json_file_requires_explicit_phase_and_imports_full_session(
     assert [actor.actor_id for actor in session.actors] == ["fekla", "papa"]
     assert session.default_max_turns == 4
     assert session.rehearsal_top_k == 2
+    assert session.rehearsal_evidence_category_count == 4
     assert [
-        instruction.instruction_id for instruction in session.rehearsal_instructions
+        result.post_read_instruction.instruction_id
+        for result in session.rehearsal_results
     ] == ["fekla-instruction", "papa-instruction"]
+    assert {result.status for result in session.rehearsal_results} == {
+        "legacy_instruction_only"
+    }
     assert session.created_at == "2026-05-14T00:00:00+00:00"
     assert session.updated_at == "2026-05-14T01:00:00+00:00"
 
@@ -232,7 +287,21 @@ def test_create_from_json_file_rejects_ready_session_without_complete_rehearsal(
     ]
     service, _, _ = _service(tmp_path)
 
-    with pytest.raises(ValueError, match="one rehearsal instruction per actor"):
+    with pytest.raises(ValueError, match="one rehearsal result per actor"):
+        service.create_from_json_file(
+            _write_session_seed(tmp_path, payload),
+            phase="ready",
+        )
+
+
+def test_create_from_json_file_rejects_mixed_legacy_and_current_rehearsal_fields(
+    tmp_path,
+):
+    payload = _ready_session_payload()
+    payload["rehearsal_results"] = []
+    service, _, _ = _service(tmp_path)
+
+    with pytest.raises(ValueError, match="both rehearsal_instructions and"):
         service.create_from_json_file(
             _write_session_seed(tmp_path, payload),
             phase="ready",
@@ -263,7 +332,7 @@ def test_create_from_json_file_rejects_missing_required_runtime_state(
         )
 
 
-def test_start_rehearsal_runs_all_actors_replaces_instructions_and_clears_take(
+def test_start_rehearsal_runs_all_actors_replaces_results_and_clears_take(
     tmp_path,
 ):
     service, rehearsal_service, _ = _service(tmp_path)
@@ -276,7 +345,8 @@ def test_start_rehearsal_runs_all_actors_replaces_instructions_and_clears_take(
 
     ready = service.start_rehearsal(session)
     first_ids = [
-        instruction.instruction_id for instruction in ready.rehearsal_instructions
+        result.post_read_instruction.instruction_id
+        for result in ready.rehearsal_results
     ]
     ready = service.start_rehearsal(ready)
 
@@ -286,12 +356,39 @@ def test_start_rehearsal_runs_all_actors_replaces_instructions_and_clears_take(
         for call in rehearsal_service.calls
         if call["stage"] == "retrieve"
     ] == [2, 2, 2, 2]
-    assert len(ready.rehearsal_instructions) == 2
     assert [
-        instruction.instruction_id for instruction in ready.rehearsal_instructions
+        call["evidence_category_count"]
+        for call in rehearsal_service.calls
+        if call["stage"] == "query"
+    ] == [4, 4, 4, 4]
+    assert len(ready.rehearsal_results) == 2
+    assert all(result.status == "complete" for result in ready.rehearsal_results)
+    assert [
+        result.post_read_instruction.instruction_id
+        for result in ready.rehearsal_results
     ] != first_ids
     assert ready.latest_take_result is None
     assert ready.latest_director_instruction == ""
+
+
+def test_failed_rehearsal_rerun_preserves_previous_results_and_take(tmp_path):
+    service, _, _ = _service(tmp_path)
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path),
+        phase="draft",
+    )
+    ready = service.start_rehearsal(session)
+    ready.latest_director_instruction = "existing pressure"
+    ready.latest_take_result = TakeResult(scene_id="room", max_turns=1)
+    previous_results = ready.rehearsal_results.copy()
+    service.rehearsal_service = FailingRehearsalService()
+
+    with pytest.raises(RuntimeError, match="post-read failed"):
+        service.start_rehearsal(ready)
+
+    assert ready.rehearsal_results == previous_results
+    assert ready.latest_director_instruction == "existing pressure"
+    assert ready.latest_take_result == TakeResult(scene_id="room", max_turns=1)
 
 
 def test_save_to_json_file_writes_complete_session_object(tmp_path):
@@ -306,6 +403,8 @@ def test_save_to_json_file_writes_complete_session_object(tmp_path):
 
     payload = json.loads(saved_path.read_text(encoding="utf-8"))
     assert payload == session.model_dump(mode="json")
+    assert "rehearsal_instructions" not in payload
+    assert "rehearsal_results" in payload
     loaded = service.create_from_json_file(saved_path, phase="ready")
     assert loaded == session
 
@@ -394,13 +493,13 @@ def test_run_take_passes_turn_callback_events_through(tmp_path):
     assert events[0].turn.line == "I will not move it."
 
 
-def test_run_take_rejects_missing_rehearsal_instruction_for_actor(tmp_path):
+def test_run_take_rejects_missing_rehearsal_result_for_actor(tmp_path):
     service, _, _ = _service(tmp_path)
     session = service.create_from_json_file(
         _write_session_seed(tmp_path),
         phase="draft",
     )
-    session.rehearsal_instructions = [_instruction("fekla", "chekhov")]
+    session.rehearsal_results = [_legacy_result("fekla", "chekhov")]
 
-    with pytest.raises(ValueError, match="one rehearsal instruction per actor"):
+    with pytest.raises(ValueError, match="one rehearsal result per actor"):
         service.run_take(session, director_instruction="try again")

@@ -64,6 +64,7 @@ DIRECTOR_MODEL_KEY = "char_lab_director_model"
 DIRECTOR_TEMPERATURE_KEY = "char_lab_director_temperature"
 MAX_TURNS_KEY = "char_lab_max_turns"
 REHEARSAL_TOP_K_KEY = "char_lab_rehearsal_top_k"
+REHEARSAL_EVIDENCE_CATEGORY_COUNT_KEY = "char_lab_rehearsal_evidence_category_count"
 
 ACTOR_1_ID_KEY = "char_lab_actor_1_id"
 ACTOR_1_NAME_KEY = "char_lab_actor_1_name"
@@ -189,6 +190,9 @@ def _form_values_from_config(config: EditableSessionConfig) -> dict[str, Any]:
         ),
         MAX_TURNS_KEY: config.default_max_turns,
         REHEARSAL_TOP_K_KEY: _optional_number_text(config.rehearsal_top_k),
+        REHEARSAL_EVIDENCE_CATEGORY_COUNT_KEY: _optional_number_text(
+            config.rehearsal_evidence_category_count
+        ),
         **_actor_form_values("1", actor_1),
         **_actor_form_values("2", actor_2),
     }
@@ -255,6 +259,11 @@ def collect_editable_config(
         "Rehearsal top k",
         errors,
     )
+    rehearsal_evidence_category_count = _optional_int(
+        session_state.get(REHEARSAL_EVIDENCE_CATEGORY_COUNT_KEY),
+        "Rehearsal evidence category count",
+        errors,
+    )
 
     if errors:
         return None, errors
@@ -278,6 +287,7 @@ def collect_editable_config(
         director=director,
         default_max_turns=int(session_state.get(MAX_TURNS_KEY, 0)),
         rehearsal_top_k=rehearsal_top_k,
+        rehearsal_evidence_category_count=rehearsal_evidence_category_count,
     )
     validation_errors = validate_editable_config(config)
     return (None, validation_errors) if validation_errors else (config, [])

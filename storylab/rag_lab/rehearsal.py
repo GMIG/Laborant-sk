@@ -170,16 +170,24 @@ class RehearsalService:
         actor: ActorConfig,
         scene: Scene,
         llm_settings: LLMSettings | None = None,
+        evidence_category_count: int | None = None,
     ) -> RehearsalQuery:
         effective_llm = self.resolve_pre_read_llm_settings(llm_settings)
         if not effective_llm.model or not self.settings.openrouter_api_key:
             raise RuntimeError("rehearsal pre-read query model unavailable")
         if effective_llm.prompt_path is None:
             raise RuntimeError("rehearsal pre-read prompt path unavailable")
+        resolved_evidence_category_count = (
+            self.settings.rehearsal_pre_read_query_count
+            if evidence_category_count is None
+            else evidence_category_count
+        )
+        if resolved_evidence_category_count <= 0:
+            raise ValueError("evidence_category_count must be greater than zero")
 
         system_prompt = effective_llm.prompt_path.read_text(encoding="utf-8")
         human_prompt = _pre_read_human_input(
-            actor, scene, self.settings.rehearsal_pre_read_query_count
+            actor, scene, resolved_evidence_category_count
         )
 
         from langchain_openai import ChatOpenAI
@@ -197,7 +205,11 @@ class RehearsalService:
             ]
         )
         raw_response = str(response.content).strip()
-        items = self._parse_query_items(raw_response, actor)
+        items = self._parse_query_items(
+            raw_response,
+            actor,
+            resolved_evidence_category_count,
+        )
         return self._build_rehearsal_query(
             actor=actor,
             scene=scene,
@@ -287,13 +299,16 @@ class RehearsalService:
         )
 
     def _parse_query_items(
-        self, raw_response: str, actor: ActorConfig
+        self,
+        raw_response: str,
+        actor: ActorConfig,
+        evidence_category_count: int,
     ) -> list[RehearsalQueryItem]:
         payload = self._load_json_object(raw_response)
         raw_items = payload.get("queries")
         if not isinstance(raw_items, list):
             raise ValueError("query response must contain a queries list")
-        expected_count = self.settings.rehearsal_pre_read_query_count
+        expected_count = evidence_category_count
         if len(raw_items) != expected_count:
             raise ValueError(
                 f"query response must contain exactly {expected_count} queries"
