@@ -791,7 +791,9 @@ def test_retrieval_logs_safe_summary_without_query_or_fragment_text(
     assert "Anna speaks with restraint" not in caplog.text
 
 
-def test_retrieval_error_logs_type_without_query_content(tmp_path, caplog) -> None:
+def test_retrieval_error_logs_type_and_message_without_query_content(
+    tmp_path, caplog
+) -> None:
     class FailingCorpusService:
         async def retrieve(
             self,
@@ -837,8 +839,8 @@ def test_retrieval_error_logs_type_without_query_content(tmp_path, caplog) -> No
         "retrieval.error actor_id=actor-anna corpus_id=corpus-a "
         "error=RuntimeError"
     ) in caplog.text
+    assert "message='SECRET RETRIEVAL DETAIL'" in caplog.text
     assert "SECRET SEARCH QUERY" not in caplog.text
-    assert "SECRET RETRIEVAL DETAIL" not in caplog.text
 
 
 def test_rehearsal_instructions_preserve_actor_corpus_boundaries(

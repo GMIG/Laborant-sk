@@ -287,10 +287,12 @@ class RehearsalService:
                     break
         except Exception as exc:
             logger.warning(
-                "retrieval.error actor_id=%s corpus_id=%s error=%s duration_ms=%s",
+                "retrieval.error actor_id=%s corpus_id=%s error=%s message=%r "
+                "duration_ms=%s",
                 actor.actor_id,
                 actor.source_corpus_id,
                 type(exc).__name__,
+                str(exc),
                 duration_ms(started_at),
             )
             raise
