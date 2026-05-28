@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -254,3 +255,67 @@ def test_corpus_index_retrieval_obeys_shared_limit(tmp_path, monkeypatch):
 
     asyncio.run(scenario())
     assert peak == 1
+
+
+def test_corpus_index_serializes_retrievals_for_same_vector_store(
+    tmp_path, monkeypatch
+):
+    settings = Settings(
+        project_root=tmp_path,
+        max_concurrent_retrievals=2,
+    )
+    info = CorpusInfo(
+        corpus_id="tiny",
+        title="Tiny",
+        source_path=str(tmp_path / "source.txt"),
+        vector_store_path=str(tmp_path / "vector_store"),
+        embedding_model="deterministic-hash-v1",
+        splitter_config={},
+        chunk_count=1,
+        created_at="2026-05-27T00:00:00+00:00",
+    )
+    index = CorpusIndex(info, settings)
+    state_lock = threading.Lock()
+    first_entered = threading.Event()
+    release_first = threading.Event()
+    entered: list[str] = []
+    active = 0
+    peak = 0
+
+    class FakeStore:
+        def similarity_search_with_score(self, query, **kwargs):
+            nonlocal active, peak
+            del kwargs
+            with state_lock:
+                active += 1
+                peak = max(peak, active)
+                entered.append(query)
+                if query == "one":
+                    first_entered.set()
+            if query == "one":
+                assert release_first.wait(timeout=2)
+            with state_lock:
+                active -= 1
+            document = SimpleNamespace(
+                metadata={"corpus_id": "tiny", "chunk_id": f"chunk-{query}"},
+                page_content=f"text {query}",
+            )
+            return [(document, 0.1)]
+
+    monkeypatch.setattr(index, "_vector_store", lambda: FakeStore())
+
+    async def scenario():
+        limits = AsyncLimits.from_settings(settings)
+        first = asyncio.create_task(index.retrieve("one", limits=limits))
+        assert await asyncio.to_thread(first_entered.wait, 2)
+        second = asyncio.create_task(index.retrieve("two", limits=limits))
+        try:
+            await asyncio.sleep(0.05)
+            assert entered == ["one"]
+        finally:
+            release_first.set()
+        await asyncio.gather(first, second)
+
+    asyncio.run(scenario())
+    assert peak == 1
+    assert entered == ["one", "two"]

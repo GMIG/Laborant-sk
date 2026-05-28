@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import shutil
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
@@ -22,6 +23,16 @@ from storylab.rag_lab.runtime_logging import duration_ms
 
 
 logger = logging.getLogger(__name__)
+_CHROMA_LOCKS_GUARD = threading.Lock()
+_CHROMA_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _chroma_store_lock(vector_store_path: Path | str) -> threading.Lock:
+    key = str(Path(vector_store_path).resolve())
+    with _CHROMA_LOCKS_GUARD:
+        if key not in _CHROMA_LOCKS:
+            _CHROMA_LOCKS[key] = threading.Lock()
+        return _CHROMA_LOCKS[key]
 
 
 def slugify(value: str) -> str:
@@ -88,15 +99,16 @@ class CorpusIndex:
         if not query.strip():
             raise ValueError("Retrieval query must not be empty.")
 
-        store = self._vector_store()
-        kwargs: dict[str, Any] = {"k": top_k}
-        if filters:
-            kwargs["filter"] = filters
+        with _chroma_store_lock(self.corpus_info.vector_store_path):
+            store = self._vector_store()
+            kwargs: dict[str, Any] = {"k": top_k}
+            if filters:
+                kwargs["filter"] = filters
 
-        try:
-            docs_and_scores = store.similarity_search_with_score(query, **kwargs)
-        finally:
-            release_chroma_store(store)
+            try:
+                docs_and_scores = store.similarity_search_with_score(query, **kwargs)
+            finally:
+                release_chroma_store(store)
 
         chunks: list[RetrievedChunk] = []
         for document, score in docs_and_scores:
@@ -286,18 +298,19 @@ class CorpusService:
     ) -> None:
         from langchain_chroma import Chroma
 
-        store = Chroma.from_documents(
-            documents=documents,
-            embedding=get_embedding_function(self.settings),
-            ids=chunk_ids,
-            persist_directory=str(vector_store_path),
-        )
-        try:
-            persist = getattr(store, "persist", None)
-            if callable(persist):
-                persist()
-        finally:
-            release_chroma_store(store)
+        with _chroma_store_lock(vector_store_path):
+            store = Chroma.from_documents(
+                documents=documents,
+                embedding=get_embedding_function(self.settings),
+                ids=chunk_ids,
+                persist_directory=str(vector_store_path),
+            )
+            try:
+                persist = getattr(store, "persist", None)
+                if callable(persist):
+                    persist()
+            finally:
+                release_chroma_store(store)
 
     def load_corpus(self, corpus_id: str) -> CorpusIndex:
         return CorpusIndex(self.registry.load_info(corpus_id), self.settings)
