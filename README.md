@@ -407,6 +407,7 @@ sessions containing only final rehearsal instructions are migrated when loaded.
 ## Tests
 
 ```powershell
+ruff format .
 pytest -q
 ruff check .
 pyright

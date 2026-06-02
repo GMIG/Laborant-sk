@@ -330,6 +330,8 @@ Activate local virtual environment.
  
 When the local virtual environment is activated, run:
 
+- Format:
+  - `ruff format .`
 - Unit/integration tests:
   - `pytest -q`
 - Lint:
