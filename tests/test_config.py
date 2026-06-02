@@ -74,6 +74,8 @@ def test_load_settings_reads_json_defaults_and_env_key(
         encoding="utf-8",
     )
     monkeypatch.setenv("OPENROUTER_API_KEY", "secret-key")
+    monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
 
     settings = load_settings(project_root=tmp_path)
 
