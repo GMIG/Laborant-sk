@@ -27,7 +27,7 @@ from char_lab.runtime_logging import (
 from char_lab.services.session import SessionService
 
 
-DEFAULT_SESSION_PATH = Path("preset") / "sample_runtime_session.json"
+DEFAULT_SESSION_PATH = Path("examples") / "sessions" / "sample_runtime_session.json"
 EXIT_COMMANDS = {"exit", "quit"}
 SESSION_PHASES: tuple[SessionStatus, ...] = ("draft", "ready", "take_completed")
 

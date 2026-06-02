@@ -10,3 +10,7 @@ __pycache__/
 corpora/*
 !corpora/.gitkeep
 runs/legacy/*
+runs/experiments/*
+!runs/experiments/.gitkeep
+runs/sessions/*
+!runs/sessions/.gitkeep

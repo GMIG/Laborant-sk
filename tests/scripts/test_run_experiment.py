@@ -512,7 +512,7 @@ def test_run_take_validates_inputs_and_passes_director_instruction(
 
 
 def test_only_approved_input_templates_exist() -> None:
-    template_dir = Path("experiment_input_templates")
+    template_dir = Path("examples") / "experiment_input_templates"
 
     assert sorted(path.name for path in template_dir.glob("*.json")) == [
         "generate_post_read_instruction_input.json",

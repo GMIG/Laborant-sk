@@ -246,8 +246,8 @@ Approved experiment operations are:
 The runner must use an explicit operation registry. Do not use unrestricted
 `getattr` dispatch against service objects.
 
-Experiment inputs live only as complete operation envelopes in
-`experiment_input_templates/`:
+Experiment input templates live only as complete operation envelopes in
+`examples/experiment_input_templates/`:
 
 - `generate_pre_read_query_input.json`
 - `retrieve_rehearsal_fragments_input.json`
@@ -255,10 +255,16 @@ Experiment inputs live only as complete operation envelopes in
 - `generate_turn_input.json`
 - `run_take_input.json`
 
-Do not add separate object templates such as `actor_config.json`, `scene.json`,
-or `llm_settings.json`. Objects inside input envelopes should be raw JSON forms
-of models from `char_lab/models.py`, primitive JSON values, or lists and
-dictionaries containing those values.
+Named concrete example inputs may live in `examples/experiment_inputs/`, but
+they must also be complete operation envelopes. Do not add separate object
+templates such as `actor_config.json`, `scene.json`, or `llm_settings.json`.
+
+Curated session examples live in `examples/sessions/`. Generated session
+outputs live in `runs/sessions/`.
+
+Objects inside input envelopes should be raw JSON forms of models from
+`char_lab/models.py`, primitive JSON values, or lists and dictionaries
+containing those values.
 
 Experiment input fields may reference previous experiment outputs:
 
@@ -267,8 +273,8 @@ Experiment input fields may reference previous experiment outputs:
 - Explicit references may select only `result` or `input.<field_name>`.
 - There is no inherit-all mechanism.
 
-Experiment outputs are written to `runs/experiments/` with filenames ending in
-`_output.json`. The output wrapper contains `experiment_version`,
+Experiment outputs are generated local artifacts written to
+`runs/experiments/` with filenames ending in `_output.json`. The output wrapper contains `experiment_version`,
 `experiment_id`, `operation`, `timestamp`, resolved `input`, raw `result`, and
 sanitized `settings`. Never write secrets to experiment outputs; save
 `openrouter_api_key` as `null`.

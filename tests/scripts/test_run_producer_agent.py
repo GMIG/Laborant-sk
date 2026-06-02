@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 from char_lab.models import (
     CoreSession,
@@ -77,6 +78,12 @@ def test_parse_args_defaults_session_phase_to_draft_and_warning_logs():
     assert args.session == DEFAULT_SESSION_PATH
     assert args.phase == "draft"
     assert args.log_level == "WARNING"
+
+
+def test_default_session_path_points_to_examples_session_seed():
+    assert DEFAULT_SESSION_PATH == (
+        Path("examples") / "sessions" / "sample_runtime_session.json"
+    )
 
 
 def test_parse_args_accepts_session_phase():

@@ -179,15 +179,15 @@ instruction passed to `run_take`.
 For a terminal-based ProducerAgent loop, run:
 
 ```powershell
-python scripts/run_producer_agent.py --session preset/sample_runtime_session.json --phase draft
+python scripts/run_producer_agent.py --session examples/sessions/sample_runtime_session.json --phase draft
 ```
 
 All operational scripts accept the same startup logging option:
 
 ```powershell
-python scripts/run_producer_agent.py --session preset/sample_runtime_session.json --phase draft --log-level INFO
-python scripts/run_experiment.py generate_turn --input experiment_input_templates/generate_turn_input.json --log-level INFO
-python scripts/run_session.py start_rehearsal_from_draft --input preset/sample_runtime_session.json --log-level INFO
+python scripts/run_producer_agent.py --session examples/sessions/sample_runtime_session.json --phase draft --log-level INFO
+python scripts/run_experiment.py generate_turn --input examples/experiment_input_templates/generate_turn_input.json --log-level INFO
+python scripts/run_session.py start_rehearsal_from_draft --input examples/sessions/sample_runtime_session.json --log-level INFO
 python scripts/ingest_corpus.py --source path\to\book.txt --title "Book Title" --log-level INFO
 ```
 
@@ -256,7 +256,7 @@ Chroma server.
 Use `scripts/run_experiment.py` for Char Lab experiments. One invocation loads one complete input JSON file, calls one approved operation, and writes one output JSON file to `runs/experiments/`.
 
 ```powershell
-python scripts/run_experiment.py generate_pre_read_query --input experiment_input_templates/generate_pre_read_query_input.json
+python scripts/run_experiment.py generate_pre_read_query --input examples/experiment_input_templates/generate_pre_read_query_input.json
 ```
 
 The runner prints the created output path, for example:
@@ -273,13 +273,15 @@ Approved operations:
 - `generate_turn`
 - `run_take`
 
-Input templates live in `experiment_input_templates/`. Each template is a full input envelope for one operation:
+Input templates live in `examples/experiment_input_templates/`. Each template is a full input envelope for one operation:
 
 - `generate_pre_read_query_input.json`
 - `retrieve_rehearsal_fragments_input.json`
 - `generate_post_read_instruction_input.json`
 - `generate_turn_input.json`
 - `run_take_input.json`
+
+Named example inputs live in `examples/experiment_inputs/`. Generated experiment outputs remain under `runs/experiments/` and are local runtime artifacts.
 
 Edit the relevant template values before running. The template objects use the same raw JSON shape as the Pydantic models in `char_lab/models.py`; there are no separate `actor.json`, `scene.json`, or `llm_settings.json` sidecar files.
 
@@ -333,31 +335,31 @@ Supported selectors are `result` and `input.<field_name>`. The runner rejects mi
 Run pre-read query generation:
 
 ```powershell
-python scripts/run_experiment.py generate_pre_read_query --input experiment_input_templates/generate_pre_read_query_input.json
+python scripts/run_experiment.py generate_pre_read_query --input examples/experiment_input_templates/generate_pre_read_query_input.json
 ```
 
 Put the printed output path into `retrieve_rehearsal_fragments_input.json`, then run retrieval:
 
 ```powershell
-python scripts/run_experiment.py retrieve_rehearsal_fragments --input experiment_input_templates/retrieve_rehearsal_fragments_input.json
+python scripts/run_experiment.py retrieve_rehearsal_fragments --input examples/experiment_input_templates/retrieve_rehearsal_fragments_input.json
 ```
 
 Put the retrieval output path into `generate_post_read_instruction_input.json`, then generate actor rehearsal instructions:
 
 ```powershell
-python scripts/run_experiment.py generate_post_read_instruction --input experiment_input_templates/generate_post_read_instruction_input.json
+python scripts/run_experiment.py generate_post_read_instruction --input examples/experiment_input_templates/generate_post_read_instruction_input.json
 ```
 
 Use the post-read output to generate one actor turn:
 
 ```powershell
-python scripts/run_experiment.py generate_turn --input experiment_input_templates/generate_turn_input.json
+python scripts/run_experiment.py generate_turn --input examples/experiment_input_templates/generate_turn_input.json
 ```
 
 Use two actor instruction outputs to run a disposable take:
 
 ```powershell
-python scripts/run_experiment.py run_take --input experiment_input_templates/run_take_input.json
+python scripts/run_experiment.py run_take --input examples/experiment_input_templates/run_take_input.json
 ```
 
 ## Session Runner
@@ -370,7 +372,7 @@ Start rehearsal from a draft session:
 
 ```powershell
 python scripts/run_session.py start_rehearsal_from_draft `
-  --input preset/sample_runtime_session.json `
+  --input examples/sessions/sample_runtime_session.json `
   --output runs/sessions/room-clearout-ready.json
 ```
 
@@ -385,7 +387,7 @@ python scripts/run_session.py start_rehearsal_from_ready `
 Omit `--output` to use the default save path under `runs/sessions/`:
 
 ```powershell
-python scripts/run_session.py start_rehearsal_from_draft --input preset/sample_runtime_session.json
+python scripts/run_session.py start_rehearsal_from_draft --input examples/sessions/sample_runtime_session.json
 ```
 
 Operations:
