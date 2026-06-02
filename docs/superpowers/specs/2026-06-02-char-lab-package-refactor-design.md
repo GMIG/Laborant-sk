@@ -29,6 +29,8 @@ logging semantics, or UI behavior.
 - Include scripts and Streamlit import updates in the refactor.
 - Keep the UI clearly separated from core runtime logic.
 - Give corpus code a cleaner internal boundary.
+- Document the new package layout and terminology in `README.md` and
+  `AGENTS.MD`.
 - Avoid premature vertical slicing for rehearsal, actors, takes, sessions, and
   ProducerAgent.
 - Keep the phase-1 diff focused on package layout and import paths.
@@ -162,6 +164,22 @@ on rehearsal, session, take, ProducerAgent, scripts, or UI modules.
 `char_lab_streamlit/` should remain UI state, rendering, and event display. It
 may import core services and models, but core modules must not import the UI.
 
+## Documentation Updates
+
+Phase 1 should update project-facing documentation alongside the import move.
+
+`README.md` should describe the new `char_lab` package layout at a practical
+level and update any stale `storylab.rag_lab` references, script descriptions,
+or setup examples affected by the rename.
+
+`AGENTS.MD` should be updated so future agents follow the new package
+boundaries. It should name `char_lab` as the core package, keep
+`char_lab_streamlit/` as the separate UI package, and preserve the rule that
+core modules must not import UI modules.
+
+These documentation updates should explain the new structure; they should not
+introduce new architecture requirements beyond this spec.
+
 ## Dependency Rules
 
 Allowed dependency direction:
@@ -186,7 +204,8 @@ Do:
 - move the current `storylab/rag_lab` modules into the selected structure;
 - update imports in core code, scripts, Streamlit code, and tests;
 - keep existing test file locations;
-- update package references in docs only where needed for consistency;
+- update `README.md`, `AGENTS.MD`, and package references in docs where needed
+  for consistency;
 - run the normal verification workflow.
 
 Do not:
