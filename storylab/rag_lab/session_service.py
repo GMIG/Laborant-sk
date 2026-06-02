@@ -104,7 +104,9 @@ class SessionService:
             if take_manager is not None
             else TakeManager(actor_service=ActorService(settings=self.settings))
         )
-        self.runs_dir = Path(runs_dir) if runs_dir is not None else self.settings.runs_dir
+        self.runs_dir = (
+            Path(runs_dir) if runs_dir is not None else self.settings.runs_dir
+        )
 
     def create_from_json_file(
         self,
@@ -183,7 +185,9 @@ class SessionService:
         session: CoreSession,
         path: Path | str | None = None,
     ) -> Path:
-        output_path = Path(path) if path is not None else self._default_save_path(session)
+        output_path = (
+            Path(path) if path is not None else self._default_save_path(session)
+        )
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(
             json.dumps(
@@ -267,8 +271,7 @@ class SessionService:
 
         started_at = perf_counter()
         logger.info(
-            "rehearsal.start session_id=%s actors=%s top_k=%s "
-            "evidence_categories=%s",
+            "rehearsal.start session_id=%s actors=%s top_k=%s evidence_categories=%s",
             session.session_id,
             len(session.actors),
             effective_top_k,

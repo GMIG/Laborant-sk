@@ -118,7 +118,9 @@ def test_complete_actor_rehearsal_result_allows_empty_retrieval_output() -> None
     assert result.retrieved_chunks == []
 
 
-def test_complete_actor_rehearsal_result_rejects_unpersisted_supporting_source() -> None:
+def test_complete_actor_rehearsal_result_rejects_unpersisted_supporting_source() -> (
+    None
+):
     with pytest.raises(ValidationError, match="identify a retrieved chunk"):
         ActorRehearsalResult(
             actor_id="actor-fekla",

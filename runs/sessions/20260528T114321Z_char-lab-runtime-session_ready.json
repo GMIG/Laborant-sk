@@ -1,0 +1,360 @@
+{
+  "session_id": "char-lab-runtime-session",
+  "status": "ready",
+  "scene": {
+    "scene_id": "room-scene-silver",
+    "description": "Two people must clear out someone else's room after the Irma's death. Fekla, her daughter wants to preserve the belongings. Papa Molo, her uncle must empty the room by evening. They were never close.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "actors": [
+    {
+      "actor_id": "fekla_silver",
+      "character_name": "Fekla",
+      "based_on_character": "Silver",
+      "source_corpus_id": "treasure",
+      "llm_settings": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.2",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    },
+    {
+      "actor_id": "papa_holmes",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.4",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    }
+  ],
+  "director": null,
+  "default_max_turns": 6,
+  "rehearsal_top_k": 6,
+  "rehearsal_evidence_category_count": 6,
+  "rehearsal_results": [
+    {
+      "actor_id": "fekla_silver",
+      "source_corpus_id": "treasure",
+      "status": "complete",
+      "retrieval_top_k": 6,
+      "evidence_category_count": 6,
+      "pre_read_query": {
+        "query_id": "query_0e737ea78765",
+        "actor_id": "fekla_silver",
+        "source_corpus_id": "treasure",
+        "scene_id": "room-scene-silver",
+        "items": [
+          {
+            "selected_category": "relationships",
+            "why_this_category": "Understanding Silver's interactions and emotional connections with others will help shape how they might relate to Fekla and Papa Molo in a tense, emotionally charged situation.",
+            "query": "What are Silver's key relationships and how do they behave with others, including feelings of love, loyalty, rivalry, or resentment?"
+          },
+          {
+            "selected_category": "given_circumstances",
+            "why_this_category": "Knowing Silver's social and environmental context will provide insight into how they might approach the task of clearing out a room under time pressure and family tension.",
+            "query": "What are the given circumstances surrounding Silver's life, including time, place, family, social rules, and recent events?"
+          },
+          {
+            "selected_category": "objective_or_need",
+            "why_this_category": "Identifying Silver's core desires and needs will clarify what motivates their actions and decisions in emotionally difficult or pressured situations.",
+            "query": "What does Silver tend to want, seek, protect, avoid, or obtain in their life?"
+          },
+          {
+            "selected_category": "obstacle_or_pressure",
+            "why_this_category": "Understanding the obstacles or pressures Silver faces will help anticipate conflicts or internal struggles during the room clearing task.",
+            "query": "What obstacles or pressures block Silver, such as social rules, fear, guilt, or other people?"
+          },
+          {
+            "selected_category": "adaptation",
+            "why_this_category": "Knowing how Silver adapts to changing circumstances or resistance will inform how they might respond to the emotional and practical challenges of the scene.",
+            "query": "How does Silver change tactics when circumstances change, when resisted, interrupted, humiliated, loved, threatened, or abandoned?"
+          },
+          {
+            "selected_category": "subtext_and_silence",
+            "why_this_category": "Exploring what Silver avoids saying or hides beneath their speech will reveal deeper emotional layers and tensions relevant to the scene's delicate nature.",
+            "query": "What does Silver avoid saying directly or hide under their speech, including contradictions between speech and inner feelings?"
+          }
+        ],
+        "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"Understanding Silver's interactions and emotional connections with others will help shape how they might relate to Fekla and Papa Molo in a tense, emotionally charged situation.\",\n      \"query\": \"What are Silver's key relationships and how do they behave with others, including feelings of love, loyalty, rivalry, or resentment?\"\n    },\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Knowing Silver's social and environmental context will provide insight into how they might approach the task of clearing out a room under time pressure and family tension.\",\n      \"query\": \"What are the given circumstances surrounding Silver's life, including time, place, family, social rules, and recent events?\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Identifying Silver's core desires and needs will clarify what motivates their actions and decisions in emotionally difficult or pressured situations.\",\n      \"query\": \"What does Silver tend to want, seek, protect, avoid, or obtain in their life?\"\n    },\n    {\n      \"selected_category\": \"obstacle_or_pressure\",\n      \"why_this_category\": \"Understanding the obstacles or pressures Silver faces will help anticipate conflicts or internal struggles during the room clearing task.\",\n      \"query\": \"What obstacles or pressures block Silver, such as social rules, fear, guilt, or other people?\"\n    },\n    {\n      \"selected_category\": \"adaptation\",\n      \"why_this_category\": \"Knowing how Silver adapts to changing circumstances or resistance will inform how they might respond to the emotional and practical challenges of the scene.\",\n      \"query\": \"How does Silver change tactics when circumstances change, when resisted, interrupted, humiliated, loved, threatened, or abandoned?\"\n    },\n    {\n      \"selected_category\": \"subtext_and_silence\",\n      \"why_this_category\": \"Exploring what Silver avoids saying or hides beneath their speech will reveal deeper emotional layers and tensions relevant to the scene's delicate nature.\",\n      \"query\": \"What does Silver avoid saying directly or hide under their speech, including contradictions between speech and inner feelings?\"\n    }\n  ]\n}",
+        "created_at": "2026-05-28T11:16:05.866518+00:00"
+      },
+      "retrieved_chunks": [
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00376",
+          "text": "Silver took a whiff or two of his pipe with great composure and then ran on again.\n\n\u201cNow, you see, Jim, so be as you ARE here,\u201d says he, \u201cI\u2019ll give you a piece of my mind. I\u2019ve always liked you, I have, for a lad of spirit, and the picter of my own self when I was young and handsome. I always wanted you to jine and take your share, and die a gentleman, and now, my cock, you\u2019ve got to. Cap\u2019n Smollett\u2019s a fine seaman, as I\u2019ll own up to any day, but stiff on discipline. \u2018Dooty is dooty,\u2019 says he, and right he is. Just you keep clear of the cap\u2019n. The doctor himself is gone dead again\u2019 you--\u2018ungrateful scamp\u2019 was what he said; and the short and the long of the whole story is about here: you can\u2019t go back to your own lot, for they won\u2019t have you; and without you start a third ship\u2019s company all by yourself, which might be lonely, you\u2019ll have to jine with Cap\u2019n Silver.\u201d",
+          "score": 1.2507014274597168,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 376,
+            "chunk_id": "chunk_00376"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00423",
+          "text": "Silver\u2019s face was radiant. \u201cYou couldn\u2019t say more, I\u2019m sure, sir, not if you was my mother,\u201d he cried.\n\n\u201cWell, that\u2019s my first concession,\u201d added the doctor. \u201cMy second is a piece of advice: keep the boy close beside you, and when you need help, halloo. I\u2019m off to seek it for you, and that itself will show you if I speak at random. Good-bye, Jim.\u201d\n\nAnd Dr. Livesey shook hands with me through the stockade, nodded to Silver, and set off at a brisk pace into the wood.\n\nXXXI\nThe Treasure-hunt--Flint\u2019s Pointer",
+          "score": 1.0554805994033813,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 423,
+            "chunk_id": "chunk_00423"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00452",
+          "text": "Silver hobbled, grunting, on his crutch; his nostrils stood out and quivered; he cursed like a madman when the flies settled on his hot and shiny countenance; he plucked furiously at the line that held me to him and from time to time turned his eyes upon me with a deadly look. Certainly he took no pains to hide his thoughts, and certainly I read them like print. In the immediate nearness of the gold, all else had been forgotten: his promise and the doctor\u2019s warning were both things of the past, and I could not doubt that he hoped to seize upon the treasure, find and board the HISPANIOLA under cover of night, cut every honest throat about that island, and sail away as he had at first intended, laden with crimes and riches.",
+          "score": 1.2520257234573364,
+          "metadata": {
+            "chunk_index": 452,
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00452"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00387",
+          "text": "There was a long pause after this. I stood straight up against the wall, my heart still going like a sledge-hammer, but with a ray of hope now shining in my bosom. Silver leant back against the wall, his arms crossed, his pipe in the corner of his mouth, as calm as though he had been in church; yet his eye kept wandering furtively, and he kept the tail of it on his unruly followers. They, on their part, drew gradually together towards the far end of the block house, and the low hiss of their whispering sounded in my ear continuously, like a stream. One after another, they would look up, and the red light of the torch would fall for a second on their nervous faces; but it was not towards me, it was towards Silver that they turned their eyes.\n\n\u201cYou seem to have a lot to say,\u201d remarked Silver, spitting far into the air. \u201cPipe up and let me hear it, or lay to.\u201d",
+          "score": 1.252516508102417,
+          "metadata": {
+            "chunk_id": "chunk_00387",
+            "corpus_id": "treasure",
+            "chunk_index": 387
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00272",
+          "text": "Silver\u2019s face was a picture; his eyes started in his head with wrath. He shook the fire out of his pipe.\n\n\u201cGive me a hand up!\u201d he cried.\n\n\u201cNot I,\u201d returned the captain.\n\n\u201cWho\u2019ll give me a hand up?\u201d he roared.\n\nNot a man among us moved. Growling the foulest imprecations, he crawled along the sand till he got hold of the porch and could hoist himself again upon his crutch. Then he spat into the spring.\n\n\u201cThere!\u201d he cried. \u201cThat\u2019s what I think of ye. Before an hour\u2019s out, I\u2019ll stove in your old block house like a rum puncheon. Laugh, by thunder, laugh! Before an hour\u2019s out, ye\u2019ll laugh upon the other side. Them that die\u2019ll be the lucky ones.\u201d\n\nAnd with a dreadful oath he stumbled off, ploughed down the sand, was helped across the stockade, after four or five failures, by the man with the flag of truce, and disappeared in an instant afterwards among the trees.\n\nXXI\nThe Attack",
+          "score": 1.0872246026992798,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 272,
+            "chunk_id": "chunk_00272"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00192",
+          "text": "\u201cSilver,\u201d said the other man--and I observed he was not only red in the face, but spoke as hoarse as a crow, and his voice shook too, like a taut rope--\u201cSilver,\u201d says he, \u201cyou\u2019re old, and you\u2019re honest, or has the name for it; and you\u2019ve money too, which lots of poor sailors hasn\u2019t; and you\u2019re brave, or I\u2019m mistook. And will you tell me you\u2019ll let yourself be led away with that kind of a mess of swabs? Not you! As sure as God sees me, I\u2019d sooner lose my hand. If I turn agin my dooty--\u201d",
+          "score": 1.2134499549865723,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 192,
+            "chunk_id": "chunk_00192"
+          }
+        }
+      ],
+      "post_read_instruction": {
+        "instruction_id": "instruction_caf0b4165fb3",
+        "instruction": "1. Lived past Carry the weight of past leadership and hard-won respect, showing a mix of composure and simmering frustration. You\u2019ve faced betrayal and mutiny before, and your authority was challenged, but you endured with a fierce pride and sharp tongue. 2. Objective You are trying to assert control over the chaotic task of clearing the room, insisting on order and discipline despite the emotional stakes and resistance from others. You want to impose your will calmly but firmly, making sure the job is done your way. 3. Obstacle Externally, you face resistance from Fekla\u2019s desire to preserve the belongings, which conflicts with the need to empty the room quickly. Internally, your pride and old wounds about loyalty and betrayal make it hard to soften your stance or show vulnerability. 4. Do not play Avoid melodrama or overt anger; don\u2019t explain your past or motivations aloud; steer clear of generic sadness or sentimentality. Do not quote or mimic past speeches\u2014ground your actions in the present tension and your need to command respect.",
+        "supporting_sources": [
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00376"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00423"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00452"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00387"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00272"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00192"
+          }
+        ],
+        "created_at": "2026-05-28T11:22:29.834402+00:00",
+        "raw_response": "1. Lived past  \nCarry the weight of past leadership and hard-won respect, showing a mix of composure and simmering frustration. You\u2019ve faced betrayal and mutiny before, and your authority was challenged, but you endured with a fierce pride and sharp tongue.\n\n2. Objective  \nYou are trying to assert control over the chaotic task of clearing the room, insisting on order and discipline despite the emotional stakes and resistance from others. You want to impose your will calmly but firmly, making sure the job is done your way.\n\n3. Obstacle  \nExternally, you face resistance from Fekla\u2019s desire to preserve the belongings, which conflicts with the need to empty the room quickly. Internally, your pride and old wounds about loyalty and betrayal make it hard to soften your stance or show vulnerability.\n\n4. Do not play  \nAvoid melodrama or overt anger; don\u2019t explain your past or motivations aloud; steer clear of generic sadness or sentimentality. Do not quote or mimic past speeches\u2014ground your actions in the present tension and your need to command respect."
+      }
+    },
+    {
+      "actor_id": "papa_holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "status": "complete",
+      "retrieval_top_k": 6,
+      "evidence_category_count": 6,
+      "pre_read_query": {
+        "query_id": "query_f514cb755693",
+        "actor_id": "papa_holmes",
+        "source_corpus_id": "doyle-ethude-part1-openai",
+        "scene_id": "room-scene-silver",
+        "items": [
+          {
+            "selected_category": "given_circumstances",
+            "why_this_category": "Understanding the character's social and environmental context is crucial for navigating a scene involving family tension and conflicting duties.",
+            "query": "Sherlock Holmes given circumstances including his social environment, family relations, and recent events affecting his status or responsibilities."
+          },
+          {
+            "selected_category": "relationships",
+            "why_this_category": "The scene involves family members with strained connections, so insights into the character's interactions and attitudes toward others are essential.",
+            "query": "Sherlock Holmes relationships with family members, acquaintances, and others, focusing on dynamics of loyalty, conflict, and emotional distance."
+          },
+          {
+            "selected_category": "objective_or_need",
+            "why_this_category": "Clarifying what the character typically wants or seeks helps in understanding motivations during a conflict over preserving or clearing belongings.",
+            "query": "Sherlock Holmes objectives, needs, and desires, especially what he tends to protect, obtain, or avoid in personal and social contexts."
+          },
+          {
+            "selected_category": "obstacle_or_pressure",
+            "why_this_category": "The character may face internal or external pressures that influence how he handles difficult interpersonal situations like this one.",
+            "query": "Sherlock Holmes obstacles and pressures including social rules, personal fears, moral inhibitions, or conflicts with others."
+          },
+          {
+            "selected_category": "action_and_tactics",
+            "why_this_category": "Knowing how the character typically acts to influence others is important for portraying interactions in a tense family scenario.",
+            "query": "Sherlock Holmes typical actions and tactics used to persuade, manipulate, withdraw, or protect in challenging social situations."
+          },
+          {
+            "selected_category": "worldview_and_values",
+            "why_this_category": "The character's beliefs and values will shape his approach to sensitive matters like death, family duty, and respect for belongings.",
+            "query": "Sherlock Holmes worldview and values, including what he admires, fears, condemns, or considers meaningful in life and relationships."
+          }
+        ],
+        "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Understanding the character's social and environmental context is crucial for navigating a scene involving family tension and conflicting duties.\",\n      \"query\": \"Sherlock Holmes given circumstances including his social environment, family relations, and recent events affecting his status or responsibilities.\"\n    },\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"The scene involves family members with strained connections, so insights into the character's interactions and attitudes toward others are essential.\",\n      \"query\": \"Sherlock Holmes relationships with family members, acquaintances, and others, focusing on dynamics of loyalty, conflict, and emotional distance.\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Clarifying what the character typically wants or seeks helps in understanding motivations during a conflict over preserving or clearing belongings.\",\n      \"query\": \"Sherlock Holmes objectives, needs, and desires, especially what he tends to protect, obtain, or avoid in personal and social contexts.\"\n    },\n    {\n      \"selected_category\": \"obstacle_or_pressure\",\n      \"why_this_category\": \"The character may face internal or external pressures that influence how he handles difficult interpersonal situations like this one.\",\n      \"query\": \"Sherlock Holmes obstacles and pressures including social rules, personal fears, moral inhibitions, or conflicts with others.\"\n    },\n    {\n      \"selected_category\": \"action_and_tactics\",\n      \"why_this_category\": \"Knowing how the character typically acts to influence others is important for portraying interactions in a tense family scenario.\",\n      \"query\": \"Sherlock Holmes typical actions and tactics used to persuade, manipulate, withdraw, or protect in challenging social situations.\"\n    },\n    {\n      \"selected_category\": \"worldview_and_values\",\n      \"why_this_category\": \"The character's beliefs and values will shape his approach to sensitive matters like death, family duty, and respect for belongings.\",\n      \"query\": \"Sherlock Holmes worldview and values, including what he admires, fears, condemns, or considers meaningful in life and relationships.\"\n    }\n  ]\n}",
+        "created_at": "2026-05-28T11:16:05.988346+00:00"
+      },
+      "retrieved_chunks": [
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023",
+          "text": "Holmes was certainly not a difficult man to live with. He was quiet in his ways, and his habits were regular. It was rare for him to be up after ten at night, and he had invariably breakfasted and gone out before I rose in the morning. Sometimes he spent his day at the chemical laboratory, sometimes in the dissecting-rooms, and occasionally in long walks, which appeared to take him into the lowest portions of the City. Nothing could exceed his energy when the working fit was upon him; but now and again a reaction would seize him, and for days on end he would lie upon the sofa in the sitting-room, hardly uttering a word or moving a muscle from morning to night. On these occasions I have noticed such a dreamy, vacant expression in his eyes, that I might have suspected him of being addicted to the use of some narcotic, had not the temperance and cleanliness of his whole life forbidden such a notion.",
+          "score": 0.9393808841705322,
+          "metadata": {
+            "chunk_id": "chunk_00023",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 23
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00030",
+          "text": "SHERLOCK HOLMES\u2014his limits.\n\n1. Knowledge of Literature.\u2014Nil. 2. Philosophy.\u2014Nil. 3. Astronomy.\u2014Nil. 4. Politics.\u2014Feeble. 5. Botany.\u2014Variable. Well up in belladonna, opium, and poisons generally. Knows nothing of practical gardening. 6. Geology.\u2014Practical, but limited. Tells at a glance different soils from each other. After walks has shown me splashes upon his trousers, and told me by their colour and consistence in what part of London he had received them. 7. Chemistry.\u2014Profound. 8. Anatomy.\u2014Accurate, but unsystematic. 9. Sensational Literature.\u2014Immense. He appears to know every detail of every horror perpetrated in the century. 10. Plays the violin well. 11. Is an expert singlestick player, boxer, and swordsman. 12. Has a good practical knowledge of British law.",
+          "score": 1.0821369886398315,
+          "metadata": {
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 30,
+            "chunk_id": "chunk_00030"
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00029",
+          "text": "\u201cBut the Solar System!\u201d I protested.\n\n\u201cWhat the deuce is it to me?\u201d he interrupted impatiently; \u201cyou say that we go round the sun. If we went round the moon it would not make a pennyworth of difference to me or to my work.\u201d\n\nI was on the point of asking him what that work might be, but something in his manner showed me that the question would be an unwelcome one. I pondered over our short conversation, however, and endeavoured to draw my deductions from it. He said that he would acquire no knowledge which did not bear upon his object. Therefore all the knowledge which he possessed was such as would be useful to him. I enumerated in my own mind all the various points upon which he had shown me that he was exceptionally well-informed. I even took a pencil and jotted them down. I could not help smiling at the document when I had completed it. It ran in this way\u2014\n\nSHERLOCK HOLMES\u2014his limits.",
+          "score": 1.118101716041565,
+          "metadata": {
+            "chunk_id": "chunk_00029",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 29
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00010",
+          "text": "\u201cIt is not easy to express the inexpressible,\u201d he answered with a laugh. \u201cHolmes is a little too scientific for my tastes\u2014it approaches to cold-bloodedness. I could imagine his giving a friend a little pinch of the latest vegetable alkaloid, not out of malevolence, you understand, but simply out of a spirit of inquiry in order to have an accurate idea of the effects. To do him justice, I think that he would take it himself with the same readiness. He appears to have a passion for definite and exact knowledge.\u201d\n\n\u201cVery right too.\u201d\n\n\u201cYes, but it may be pushed to excess. When it comes to beating the subjects in the dissecting-rooms with a stick, it is certainly taking rather a bizarre shape.\u201d\n\n\u201cBeating the subjects!\u201d\n\n\u201cYes, to verify how far bruises may be produced after death. I saw him at it with my own eyes.\u201d\n\n\u201cAnd yet you say he is not a medical student?\u201d",
+          "score": 1.125808835029602,
+          "metadata": {
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 10,
+            "chunk_id": "chunk_00010"
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00022",
+          "text": "\u201cGood-bye,\u201d I answered, and strolled on to my hotel, considerably interested in my new acquaintance.\n\nCHAPTER II.\nTHE SCIENCE OF DEDUCTION.\n\nWe met next day as he had arranged, and inspected the rooms at No. 221B, Baker Street, of which he had spoken at our meeting. They consisted of a couple of comfortable bed-rooms and a single large airy sitting-room, cheerfully furnished, and illuminated by two broad windows. So desirable in every way were the apartments, and so moderate did the terms seem when divided between us, that the bargain was concluded upon the spot, and we at once entered into possession. That very evening I moved my things round from the hotel, and on the following morning Sherlock Holmes followed me with several boxes and portmanteaus. For a day or two we were busily employed in unpacking and laying out our property to the best advantage. That done, we gradually began to settle down and to accommodate ourselves to our new surroundings.",
+          "score": 1.2514910697937012,
+          "metadata": {
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00022",
+            "chunk_index": 22
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00007",
+          "text": "Young Stamford looked rather strangely at me over his wine-glass. \u201cYou don\u2019t know Sherlock Holmes yet,\u201d he said; \u201cperhaps you would not care for him as a constant companion.\u201d\n\n\u201cWhy, what is there against him?\u201d\n\n\u201cOh, I didn\u2019t say there was anything against him. He is a little queer in his ideas\u2014an enthusiast in some branches of science. As far as I know he is a decent fellow enough.\u201d\n\n\u201cA medical student, I suppose?\u201d said I.\n\n\u201cNo\u2014I have no idea what he intends to go in for. I believe he is well up in anatomy, and he is a first-class chemist; but, as far as I know, he has never taken out any systematic medical classes. His studies are very desultory and eccentric, but he has amassed a lot of out-of-the-way knowledge which would astonish his professors.\u201d\n\n\u201cDid you never ask him what he was going in for?\u201d I asked.\n\n\u201cNo; he is not a man that it is easy to draw out, though he can be communicative enough when the fancy seizes him.\u201d",
+          "score": 1.1164175271987915,
+          "metadata": {
+            "chunk_id": "chunk_00007",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 7
+          }
+        }
+      ],
+      "post_read_instruction": {
+        "instruction_id": "instruction_020ac652738b",
+        "instruction": "1. Lived past Carry the weight of a man used to solitude and intense focus, who often retreats into himself for days. This isolation colors your interactions now, making you reserved and quietly observant amid the emotional tension of clearing the room. 2. Objective You are trying to efficiently clear the room by evening, balancing the practical need to empty it with a scientific, methodical approach that avoids unnecessary sentimentality or delay. 3. Obstacle Externally, you face resistance from the daughter who wants to preserve the belongings, creating a conflict of purpose. Internally, your habitual detachment and preference for logic over emotion make it difficult to engage with the personal loss and family dynamics. 4. Do not play Avoid melodrama or overt emotional displays; do not explain your thoughts or feelings aloud; do not fall into generic sadness or anger\u2014stay precise, controlled, and quietly purposeful.",
+        "supporting_sources": [
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00023"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00030"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00029"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00010"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00022"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00007"
+          }
+        ],
+        "created_at": "2026-05-28T11:26:05.644518+00:00",
+        "raw_response": "1. Lived past  \nCarry the weight of a man used to solitude and intense focus, who often retreats into himself for days. This isolation colors your interactions now, making you reserved and quietly observant amid the emotional tension of clearing the room.\n\n2. Objective  \nYou are trying to efficiently clear the room by evening, balancing the practical need to empty it with a scientific, methodical approach that avoids unnecessary sentimentality or delay.\n\n3. Obstacle  \nExternally, you face resistance from the daughter who wants to preserve the belongings, creating a conflict of purpose. Internally, your habitual detachment and preference for logic over emotion make it difficult to engage with the personal loss and family dynamics.\n\n4. Do not play  \nAvoid melodrama or overt emotional displays; do not explain your thoughts or feelings aloud; do not fall into generic sadness or anger\u2014stay precise, controlled, and quietly purposeful."
+      }
+    }
+  ],
+  "rehearsal_save_paths": [],
+  "latest_director_instruction": "",
+  "latest_take_result": null,
+  "created_at": "2026-05-19T15:22:25.393040+00:00",
+  "updated_at": "2026-05-28T11:26:05.644706+00:00"
+}

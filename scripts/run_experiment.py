@@ -49,8 +49,11 @@ class OperationSpec:
 
 
 def _utc_timestamp() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace(
-        "+00:00", "Z"
+    return (
+        datetime.now(timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
     )
 
 
@@ -244,7 +247,9 @@ class ExperimentRunner:
             actor_service=self.actor_service
         )
         self.output_dir = (
-            Path(output_dir) if output_dir is not None else self.settings.runs_dir / "experiments"
+            Path(output_dir)
+            if output_dir is not None
+            else self.settings.runs_dir / "experiments"
         )
 
     async def run(self, operation: str, input_path: Path | str) -> Path:
@@ -316,8 +321,7 @@ class ExperimentRunner:
         stamp = uuid.uuid4().hex[:8]
         experiment_id = f"exp_{stamp}"
         output_path = (
-            self.output_dir
-            / f"{_filename_timestamp()}_{stamp}_{operation}_output.json"
+            self.output_dir / f"{_filename_timestamp()}_{stamp}_{operation}_output.json"
         )
         payload = {
             "experiment_version": EXPERIMENT_VERSION,

@@ -201,7 +201,7 @@ def test_scrollable_embed_document_scrolls_to_bottom() -> None:
     )
 
     assert "requestAnimationFrame" in html
-    assert 'document.querySelector(scrollSelector)' in html
+    assert "document.querySelector(scrollSelector)" in html
     assert 'const scrollSelector = ".char-producer-window";' in html
     assert "scrollTarget.scrollTop = scrollTarget.scrollHeight;" in html
 
@@ -286,13 +286,11 @@ def test_session_info_assigns_results_by_explicit_actor_id() -> None:
 
     assert (
         'Fekla</div><div class="char-session-muted">instruction_fekla | '
-        "legacy_instruction_only</div>"
-        in html
+        "legacy_instruction_only</div>" in html
     )
     assert (
         'Papa Molo</div><div class="char-session-muted">instruction_papa | '
-        "legacy_instruction_only</div>"
-        in html
+        "legacy_instruction_only</div>" in html
     )
     assert "chekhov:chunk_1" in html
     assert "doyle:chunk_2" in html

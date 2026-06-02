@@ -136,18 +136,14 @@ def test_take_manager_runs_round_robin_and_accumulates_recent_dialogue():
     ]
     assert actor_service.calls[0].recent_dialogue == []
     assert [
-        entry.dialogue_number
-        for entry in actor_service.calls[1].recent_dialogue
+        entry.dialogue_number for entry in actor_service.calls[1].recent_dialogue
     ] == [1]
     assert actor_service.calls[1].recent_dialogue[0].character_name == "Actor Anna"
     assert actor_service.calls[1].recent_dialogue[0].turn.line == "line 1"
     assert [
-        entry.dialogue_number
-        for entry in actor_service.calls[2].recent_dialogue
+        entry.dialogue_number for entry in actor_service.calls[2].recent_dialogue
     ] == [1, 2]
-    assert actor_service.calls[2].recent_dialogue[1].character_name == (
-        "Actor Vronsky"
-    )
+    assert actor_service.calls[2].recent_dialogue[1].character_name == ("Actor Vronsky")
     assert actor_service.calls[2].recent_dialogue[1].turn.action == "action 2"
 
     assert result.scene_id == "scene-1"

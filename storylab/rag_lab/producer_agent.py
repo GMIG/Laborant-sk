@@ -433,8 +433,7 @@ class ProducerAgent:
                 f"session_id: {self.session.session_id}",
                 f"status: {self.session.status}",
                 f"actor_count: {len(self.session.actors)}",
-                "rehearsal_result_count: "
-                f"{len(self.session.rehearsal_results)}",
+                f"rehearsal_result_count: {len(self.session.rehearsal_results)}",
                 f"has_latest_take: {self.session.latest_take_result is not None}",
             ]
         )
@@ -495,11 +494,7 @@ class ProducerAgent:
     @staticmethod
     def _extract_messages(output: Any) -> list[BaseMessage]:
         raw_messages = output.get("messages", []) if isinstance(output, dict) else []
-        return [
-            message
-            for message in raw_messages
-            if isinstance(message, BaseMessage)
-        ]
+        return [message for message in raw_messages if isinstance(message, BaseMessage)]
 
     @staticmethod
     def _extract_tool_calls(

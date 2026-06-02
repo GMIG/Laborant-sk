@@ -46,9 +46,7 @@ def _format_scene_state(scene: Scene | None) -> str:
     if scene.premise:
         lines.append(f"premise: {scene.premise}")
     if scene.initial_conversation_item:
-        lines.append(
-            f"initial_conversation_item: {scene.initial_conversation_item}"
-        )
+        lines.append(f"initial_conversation_item: {scene.initial_conversation_item}")
     if scene.constraints:
         lines.append("constraints:")
         lines.extend(f"- {constraint}" for constraint in scene.constraints)

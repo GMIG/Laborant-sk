@@ -134,7 +134,9 @@ def _write_session(path: Path, session: CoreSession) -> None:
     )
 
 
-def test_initialize_state_populates_defaults_without_runtime_session(tmp_path: Path) -> None:
+def test_initialize_state_populates_defaults_without_runtime_session(
+    tmp_path: Path,
+) -> None:
     session_state: dict[str, Any] = {}
 
     state.initialize_state(session_state, _settings(tmp_path), [])
@@ -162,7 +164,9 @@ def test_saved_session_paths_lists_json_newest_first(tmp_path: Path) -> None:
     assert paths == [newer, older]
 
 
-def test_load_session_file_populates_form_without_creating_agent(tmp_path: Path) -> None:
+def test_load_session_file_populates_form_without_creating_agent(
+    tmp_path: Path,
+) -> None:
     settings = _settings(tmp_path)
     session_path = settings.runs_dir / "sessions" / "saved.json"
     _write_session(session_path, _session())
@@ -184,7 +188,9 @@ def test_load_session_file_populates_form_without_creating_agent(tmp_path: Path)
     assert state.SESSION_KEY not in session_state
     assert state.AGENT_KEY not in session_state
     assert state.current_loaded_session(session_state) is not None
-    assert session_state[state.LOADED_SESSION_SUMMARY_KEY]["latest_take_turn_count"] == "1"
+    assert (
+        session_state[state.LOADED_SESSION_SUMMARY_KEY]["latest_take_turn_count"] == "1"
+    )
 
 
 def test_collect_editable_config_reports_invalid_json(tmp_path: Path) -> None:
@@ -195,7 +201,9 @@ def test_collect_editable_config_reports_invalid_json(tmp_path: Path) -> None:
     config, errors = state.collect_editable_config(session_state)
 
     assert config is None
-    assert errors == ["Scene constraints must be valid JSON: Expecting property name enclosed in double quotes"]
+    assert errors == [
+        "Scene constraints must be valid JSON: Expecting property name enclosed in double quotes"
+    ]
 
 
 def test_start_session_with_loaded_ready_preserves_results_and_status(

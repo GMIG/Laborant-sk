@@ -362,9 +362,7 @@ def test_start_rehearsal_runs_all_actors_replaces_results_and_clears_take(
 
     assert ready.status == "ready"
     assert [
-        call["top_k"]
-        for call in rehearsal_service.calls
-        if call["stage"] == "retrieve"
+        call["top_k"] for call in rehearsal_service.calls if call["stage"] == "retrieve"
     ] == [2, 2, 2, 2]
     assert [
         call["evidence_category_count"]
@@ -593,7 +591,9 @@ def test_run_take_stores_explicit_director_instruction(tmp_path):
 
 def test_rehearsal_and_take_logs_exclude_director_instruction(tmp_path, caplog):
     service, _, _ = _service(tmp_path)
-    session = service.create_from_json_file(_write_session_seed(tmp_path), phase="draft")
+    session = service.create_from_json_file(
+        _write_session_seed(tmp_path), phase="draft"
+    )
 
     with caplog.at_level(logging.INFO, logger="storylab.rag_lab.session_service"):
         ready = _run(service.start_rehearsal(session))

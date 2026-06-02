@@ -206,7 +206,9 @@ class CorpusService:
                 text = clean_corpus_text(text)
             if max_chars is not None:
                 text = text[:max_chars]
-            chunks = split_text(text, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+            chunks = split_text(
+                text, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+            )
             if max_chunks is not None:
                 chunks = chunks[:max_chunks]
             if not chunks:
@@ -226,7 +228,9 @@ class CorpusService:
                         "chunk_id": chunk_id,
                         "chunk_index": index,
                     }
-                    documents.append(Document(page_content=chunk_text, metadata=metadata))
+                    documents.append(
+                        Document(page_content=chunk_text, metadata=metadata)
+                    )
                     chunk_ids.append(chunk_id)
                     handle.write(
                         json.dumps(

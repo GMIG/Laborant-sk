@@ -34,7 +34,9 @@ class EditableSessionConfig:
     rehearsal_evidence_category_count: int | None
 
 
-def default_editable_config(settings: Settings, corpus_ids: list[str]) -> EditableSessionConfig:
+def default_editable_config(
+    settings: Settings, corpus_ids: list[str]
+) -> EditableSessionConfig:
     first_corpus = corpus_ids[0] if corpus_ids else ""
     second_corpus = corpus_ids[1] if len(corpus_ids) > 1 else first_corpus
     return EditableSessionConfig(
@@ -171,9 +173,7 @@ def build_core_session(
         scene=_clean_scene(config.scene),
         actors=[_clean_actor(actor) for actor in config.actors],
         director=(
-            _clean_director(config.director)
-            if config.director is not None
-            else None
+            _clean_director(config.director) if config.director is not None else None
         ),
         default_max_turns=config.default_max_turns,
         rehearsal_top_k=rehearsal_top_k,
@@ -208,7 +208,9 @@ def resume_core_session(
     )
 
 
-def loaded_session_summary(session: CoreSession, source_path: Path | str) -> dict[str, str]:
+def loaded_session_summary(
+    session: CoreSession, source_path: Path | str
+) -> dict[str, str]:
     latest_take_count = (
         len(session.latest_take_result.recent_dialogue)
         if session.latest_take_result is not None
@@ -242,9 +244,7 @@ def _clean_scene(scene: Scene) -> Scene:
             "stage_description": _optional_str(scene.stage_description),
             "surroundings": _optional_str(scene.surroundings),
             "premise": _optional_str(scene.premise),
-            "initial_conversation_item": _optional_str(
-                scene.initial_conversation_item
-            ),
+            "initial_conversation_item": _optional_str(scene.initial_conversation_item),
         },
         deep=True,
     )

@@ -1,0 +1,234 @@
+{
+  "session_id": "char-lab-runtime-session",
+  "status": "ready",
+  "scene": {
+    "scene_id": "room-scene-silver",
+    "description": "Two people must clear out someone else's room after the Irma's death. Fekla, her daughter wants to preserve the belongings. Papa Molo, her uncle must empty the room by evening. They were never close.",
+    "stage_description": null,
+    "surroundings": null,
+    "premise": null,
+    "initial_conversation_item": null,
+    "constraints": []
+  },
+  "actors": [
+    {
+      "actor_id": "fekla_silver",
+      "character_name": "Fekla",
+      "based_on_character": "Silver",
+      "source_corpus_id": "treasure",
+      "llm_settings": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.2",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    },
+    {
+      "actor_id": "papa_holmes",
+      "character_name": "Papa Molo",
+      "based_on_character": "Sherlock Holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "llm_settings": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.4",
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "prompt_path": "G:\\My Drive\\_TURING_AIE\\Sprint2_LLMActorLab\\prompts\\take_actor_prompt.md",
+        "reasoning": null
+      }
+    }
+  ],
+  "director": null,
+  "default_max_turns": 6,
+  "rehearsal_top_k": 3,
+  "rehearsal_evidence_category_count": 3,
+  "rehearsal_results": [
+    {
+      "actor_id": "fekla_silver",
+      "source_corpus_id": "treasure",
+      "status": "complete",
+      "retrieval_top_k": 3,
+      "evidence_category_count": 3,
+      "pre_read_query": {
+        "query_id": "query_e1cd7f1d73cd",
+        "actor_id": "fekla_silver",
+        "source_corpus_id": "treasure",
+        "scene_id": "room-scene-silver",
+        "items": [
+          {
+            "selected_category": "relationships",
+            "why_this_category": "Understanding Silver's interactions and emotional connections with family members or others will help shape how they might approach a sensitive task involving a deceased person's belongings.",
+            "query": "What are Silver's relationships like with family members and others, including any emotional complexities, loyalties, or conflicts?"
+          },
+          {
+            "selected_category": "objective_or_need",
+            "why_this_category": "Knowing what Silver tends to want or seek will clarify their motivations and priorities when dealing with emotionally charged situations such as clearing out a room after a death.",
+            "query": "What does Silver typically want, seek, protect, or avoid in their life and interactions?"
+          },
+          {
+            "selected_category": "given_circumstances",
+            "why_this_category": "Details about Silver's world, including social status, recent events, and environment, will provide context for how they might handle the practical and emotional challenges of the new scene.",
+            "query": "What are the key aspects of Silver's world, including time, place, social status, recent events, and dependencies?"
+          }
+        ],
+        "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"Understanding Silver's interactions and emotional connections with family members or others will help shape how they might approach a sensitive task involving a deceased person's belongings.\",\n      \"query\": \"What are Silver's relationships like with family members and others, including any emotional complexities, loyalties, or conflicts?\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Knowing what Silver tends to want or seek will clarify their motivations and priorities when dealing with emotionally charged situations such as clearing out a room after a death.\",\n      \"query\": \"What does Silver typically want, seek, protect, or avoid in their life and interactions?\"\n    },\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Details about Silver's world, including social status, recent events, and environment, will provide context for how they might handle the practical and emotional challenges of the new scene.\",\n      \"query\": \"What are the key aspects of Silver's world, including time, place, social status, recent events, and dependencies?\"\n    }\n  ]\n}",
+        "created_at": "2026-05-26T17:37:14.878881+00:00"
+      },
+      "retrieved_chunks": [
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00423",
+          "text": "Silver\u2019s face was radiant. \u201cYou couldn\u2019t say more, I\u2019m sure, sir, not if you was my mother,\u201d he cried.\n\n\u201cWell, that\u2019s my first concession,\u201d added the doctor. \u201cMy second is a piece of advice: keep the boy close beside you, and when you need help, halloo. I\u2019m off to seek it for you, and that itself will show you if I speak at random. Good-bye, Jim.\u201d\n\nAnd Dr. Livesey shook hands with me through the stockade, nodded to Silver, and set off at a brisk pace into the wood.\n\nXXXI\nThe Treasure-hunt--Flint\u2019s Pointer",
+          "score": 1.1926817893981934,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 423,
+            "chunk_id": "chunk_00423"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00452",
+          "text": "Silver hobbled, grunting, on his crutch; his nostrils stood out and quivered; he cursed like a madman when the flies settled on his hot and shiny countenance; he plucked furiously at the line that held me to him and from time to time turned his eyes upon me with a deadly look. Certainly he took no pains to hide his thoughts, and certainly I read them like print. In the immediate nearness of the gold, all else had been forgotten: his promise and the doctor\u2019s warning were both things of the past, and I could not doubt that he hoped to seize upon the treasure, find and board the HISPANIOLA under cover of night, cut every honest throat about that island, and sail away as he had at first intended, laden with crimes and riches.",
+          "score": 1.2623299360275269,
+          "metadata": {
+            "corpus_id": "treasure",
+            "chunk_index": 452,
+            "chunk_id": "chunk_00452"
+          }
+        },
+        {
+          "corpus_id": "treasure",
+          "chunk_id": "chunk_00442",
+          "text": "Silver, as he sat, took certain bearings with his compass.\n\n\u201cThere are three \u2018tall trees,\u2019\u201d said he, \u201cabout in the right line from Skeleton Island. \u2018Spy-glass shoulder,\u2019 I take it, means that lower p\u2019int there. It\u2019s child\u2019s play to find the stuff now. I\u2019ve half a mind to dine first.\u201d\n\n\u201cI don\u2019t feel sharp,\u201d growled Morgan. \u201cThinkin\u2019 o\u2019 Flint--I think it were--as done me.\u201d\n\n\u201cAh, well, my son, you praise your stars he\u2019s dead,\u201d said Silver.\n\n\u201cHe were an ugly devil,\u201d cried a third pirate with a shudder; \u201cthat blue in the face too!\u201d\n\n\u201cThat was how the rum took him,\u201d added Merry. \u201cBlue! Well, I reckon he was blue. That\u2019s a true word.\u201d",
+          "score": 1.1872518062591553,
+          "metadata": {
+            "chunk_id": "chunk_00442",
+            "chunk_index": 442,
+            "corpus_id": "treasure"
+          }
+        }
+      ],
+      "post_read_instruction": {
+        "instruction_id": "instruction_8c3fdb52aac4",
+        "instruction": "1. Lived past Carry the weight of past betrayals and ruthless ambition, feeling the sting of broken promises and the hunger for control that once drove you to deadly schemes. 2. Objective You are trying to assert control over the clearing of the room, balancing the need to respect Irma\u2019s memory with the practical demand to empty the space by evening. 3. Obstacle You face resistance from Fekla\u2019s desire to preserve the belongings, while internally you wrestle with impatience and a simmering anger at having to compromise with someone you never trusted or cared for. 4. Do not play Avoid melodrama, no direct quoting or explaining your past schemes, and do not fall into generic sadness or exposition about the relationship.",
+        "supporting_sources": [
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00423"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00452"
+          },
+          {
+            "actor_id": "fekla_silver",
+            "corpus_id": "treasure",
+            "chunk_id": "chunk_00442"
+          }
+        ],
+        "created_at": "2026-05-26T17:39:54.122028+00:00",
+        "raw_response": "1. Lived past  \nCarry the weight of past betrayals and ruthless ambition, feeling the sting of broken promises and the hunger for control that once drove you to deadly schemes.\n\n2. Objective  \nYou are trying to assert control over the clearing of the room, balancing the need to respect Irma\u2019s memory with the practical demand to empty the space by evening.\n\n3. Obstacle  \nYou face resistance from Fekla\u2019s desire to preserve the belongings, while internally you wrestle with impatience and a simmering anger at having to compromise with someone you never trusted or cared for.\n\n4. Do not play  \nAvoid melodrama, no direct quoting or explaining your past schemes, and do not fall into generic sadness or exposition about the relationship."
+      }
+    },
+    {
+      "actor_id": "papa_holmes",
+      "source_corpus_id": "doyle-ethude-part1-openai",
+      "status": "complete",
+      "retrieval_top_k": 3,
+      "evidence_category_count": 3,
+      "pre_read_query": {
+        "query_id": "query_098c11f2b985",
+        "actor_id": "papa_holmes",
+        "source_corpus_id": "doyle-ethude-part1-openai",
+        "scene_id": "room-scene-silver",
+        "items": [
+          {
+            "selected_category": "relationships",
+            "why_this_category": "Understanding Sherlock Holmes's interactions and attitudes toward others can inform how he might approach a situation involving family tensions and conflicting desires.",
+            "query": "Sherlock Holmes's relationships with family members, acquaintances, and others, focusing on dynamics of loyalty, conflict, and emotional distance."
+          },
+          {
+            "selected_category": "objective_or_need",
+            "why_this_category": "Knowing Sherlock Holmes's typical goals and motivations helps to understand what he seeks to achieve or avoid in complex interpersonal situations.",
+            "query": "Sherlock Holmes's primary objectives, needs, and desires in various situations, including what he tends to protect, obtain, or escape."
+          },
+          {
+            "selected_category": "given_circumstances",
+            "why_this_category": "Details about Sherlock Holmes's environment, social context, and recent events provide essential background for how he might act under specific pressures or constraints.",
+            "query": "The given circumstances surrounding Sherlock Holmes, including his social status, work environment, recent events, and any relevant external pressures."
+          }
+        ],
+        "raw_response": "{\n  \"queries\": [\n    {\n      \"selected_category\": \"relationships\",\n      \"why_this_category\": \"Understanding Sherlock Holmes's interactions and attitudes toward others can inform how he might approach a situation involving family tensions and conflicting desires.\",\n      \"query\": \"Sherlock Holmes's relationships with family members, acquaintances, and others, focusing on dynamics of loyalty, conflict, and emotional distance.\"\n    },\n    {\n      \"selected_category\": \"objective_or_need\",\n      \"why_this_category\": \"Knowing Sherlock Holmes's typical goals and motivations helps to understand what he seeks to achieve or avoid in complex interpersonal situations.\",\n      \"query\": \"Sherlock Holmes's primary objectives, needs, and desires in various situations, including what he tends to protect, obtain, or escape.\"\n    },\n    {\n      \"selected_category\": \"given_circumstances\",\n      \"why_this_category\": \"Details about Sherlock Holmes's environment, social context, and recent events provide essential background for how he might act under specific pressures or constraints.\",\n      \"query\": \"The given circumstances surrounding Sherlock Holmes, including his social status, work environment, recent events, and any relevant external pressures.\"\n    }\n  ]\n}",
+        "created_at": "2026-05-26T17:39:57.032447+00:00"
+      },
+      "retrieved_chunks": [
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00023",
+          "text": "Holmes was certainly not a difficult man to live with. He was quiet in his ways, and his habits were regular. It was rare for him to be up after ten at night, and he had invariably breakfasted and gone out before I rose in the morning. Sometimes he spent his day at the chemical laboratory, sometimes in the dissecting-rooms, and occasionally in long walks, which appeared to take him into the lowest portions of the City. Nothing could exceed his energy when the working fit was upon him; but now and again a reaction would seize him, and for days on end he would lie upon the sofa in the sitting-room, hardly uttering a word or moving a muscle from morning to night. On these occasions I have noticed such a dreamy, vacant expression in his eyes, that I might have suspected him of being addicted to the use of some narcotic, had not the temperance and cleanliness of his whole life forbidden such a notion.",
+          "score": 1.0598829984664917,
+          "metadata": {
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 23,
+            "chunk_id": "chunk_00023"
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00030",
+          "text": "SHERLOCK HOLMES\u2014his limits.\n\n1. Knowledge of Literature.\u2014Nil. 2. Philosophy.\u2014Nil. 3. Astronomy.\u2014Nil. 4. Politics.\u2014Feeble. 5. Botany.\u2014Variable. Well up in belladonna, opium, and poisons generally. Knows nothing of practical gardening. 6. Geology.\u2014Practical, but limited. Tells at a glance different soils from each other. After walks has shown me splashes upon his trousers, and told me by their colour and consistence in what part of London he had received them. 7. Chemistry.\u2014Profound. 8. Anatomy.\u2014Accurate, but unsystematic. 9. Sensational Literature.\u2014Immense. He appears to know every detail of every horror perpetrated in the century. 10. Plays the violin well. 11. Is an expert singlestick player, boxer, and swordsman. 12. Has a good practical knowledge of British law.",
+          "score": 0.9770642518997192,
+          "metadata": {
+            "chunk_id": "chunk_00030",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_index": 30
+          }
+        },
+        {
+          "corpus_id": "doyle-ethude-part1-openai",
+          "chunk_id": "chunk_00017",
+          "text": "\u201cYou are to be congratulated,\u201d I remarked, considerably surprised at his enthusiasm.\n\n\u201cThere was the case of Von Bischoff at Frankfort last year. He would certainly have been hung had this test been in existence. Then there was Mason of Bradford, and the notorious Muller, and Lefevre of Montpellier, and Samson of New Orleans. I could name a score of cases in which it would have been decisive.\u201d\n\n\u201cYou seem to be a walking calendar of crime,\u201d said Stamford with a laugh. \u201cYou might start a paper on those lines. Call it the \u2018Police News of the Past.\u2019\u201d\n\n\u201cVery interesting reading it might be made, too,\u201d remarked Sherlock Holmes, sticking a small piece of plaster over the prick on his finger. \u201cI have to be careful,\u201d he continued, turning to me with a smile, \u201cfor I dabble with poisons a good deal.\u201d He held out his hand as he spoke, and I noticed that it was all mottled over with similar pieces of plaster, and discoloured with strong acids.",
+          "score": 1.0938835144042969,
+          "metadata": {
+            "chunk_id": "chunk_00017",
+            "chunk_index": 17,
+            "corpus_id": "doyle-ethude-part1-openai"
+          }
+        }
+      ],
+      "post_read_instruction": {
+        "instruction_id": "instruction_a124ed6b7bb9",
+        "instruction": "1. Lived past Carry the weight of habitual solitude and intense focus, as if your mind often drifts into deep, analytical thought even amid mundane tasks. You have a history of retreating into yourself, sometimes becoming almost motionless and silent, yet always alert beneath the surface. 2. Objective You are trying to efficiently clear the room while maintaining a detached curiosity about the belongings, seeking clues or patterns that might reveal something hidden about the deceased, despite the emotional tension with the other person present. 3. Obstacle Externally, you face the pressure of time and the other person\u2019s emotional attachment to the items, which conflicts with your practical need to empty the room quickly. Internally, your habitual withdrawal and occasional mental fog challenge your ability to engage fully with this emotionally charged task. 4. Do not play Avoid melodrama or overt sentimentality; do not explain your thoughts or feelings aloud; avoid generic sadness or anger; do not imitate detective clich\u00e9s or quote your past cases.",
+        "supporting_sources": [
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00023"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00030"
+          },
+          {
+            "actor_id": "papa_holmes",
+            "corpus_id": "doyle-ethude-part1-openai",
+            "chunk_id": "chunk_00017"
+          }
+        ],
+        "created_at": "2026-05-26T17:42:37.373014+00:00",
+        "raw_response": "1. Lived past  \nCarry the weight of habitual solitude and intense focus, as if your mind often drifts into deep, analytical thought even amid mundane tasks. You have a history of retreating into yourself, sometimes becoming almost motionless and silent, yet always alert beneath the surface.\n\n2. Objective  \nYou are trying to efficiently clear the room while maintaining a detached curiosity about the belongings, seeking clues or patterns that might reveal something hidden about the deceased, despite the emotional tension with the other person present.\n\n3. Obstacle  \nExternally, you face the pressure of time and the other person\u2019s emotional attachment to the items, which conflicts with your practical need to empty the room quickly. Internally, your habitual withdrawal and occasional mental fog challenge your ability to engage fully with this emotionally charged task.\n\n4. Do not play  \nAvoid melodrama or overt sentimentality; do not explain your thoughts or feelings aloud; avoid generic sadness or anger; do not imitate detective clich\u00e9s or quote your past cases."
+      }
+    }
+  ],
+  "rehearsal_save_paths": [],
+  "latest_director_instruction": "",
+  "latest_take_result": null,
+  "created_at": "2026-05-19T15:22:25.393040+00:00",
+  "updated_at": "2026-05-26T17:42:37.373097+00:00"
+}

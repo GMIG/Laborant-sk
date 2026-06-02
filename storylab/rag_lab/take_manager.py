@@ -39,14 +39,10 @@ class TakeManager:
         unknown_actor_ids = set(actor_llm_settings or {}) - actor_ids
         if unknown_actor_ids:
             unknown_actor_id = sorted(unknown_actor_ids)[0]
-            raise ValueError(
-                f"unknown actor_llm_settings actor_id: {unknown_actor_id}"
-            )
+            raise ValueError(f"unknown actor_llm_settings actor_id: {unknown_actor_id}")
 
         recent_dialogue: list[RecentDialogueEntry] = []
-        resolved_actor_llm_settings: dict[str, LLMSettings] = (
-            actor_llm_settings or {}
-        )
+        resolved_actor_llm_settings: dict[str, LLMSettings] = actor_llm_settings or {}
         for turn_index in range(max_turns):
             actor_index = turn_index % len(actors)
             actor = actors[actor_index]

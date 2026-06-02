@@ -31,9 +31,7 @@ def test_callback_logs_safe_model_lifecycle_without_content(caplog) -> None:
         "model": "llama3.1",
     }
     response = LLMResult(
-        generations=[
-            [ChatGeneration(message=AIMessage(content="SECRET OUTPUT"))]
-        ],
+        generations=[[ChatGeneration(message=AIMessage(content="SECRET OUTPUT"))]],
         llm_output={"token_usage": {"total_tokens": 17}},
     )
 
@@ -49,8 +47,7 @@ def test_callback_logs_safe_model_lifecycle_without_content(caplog) -> None:
         _run(callback.on_llm_end(response, run_id=run_id))
 
     assert (
-        "llm.start phase=actor_turn actor_id=actor-anna "
-        "provider=ollama model=llama3.1"
+        "llm.start phase=actor_turn actor_id=actor-anna provider=ollama model=llama3.1"
     ) in caplog.text
     assert "llm.end phase=actor_turn actor_id=actor-anna" in caplog.text
     assert "total_tokens=17" in caplog.text
@@ -108,9 +105,7 @@ def test_callback_keeps_concurrent_metadata_by_run_id(caplog) -> None:
 
     lines = caplog.text.splitlines()
     assert any("llm.end phase=actor_turn actor_id=anna" in line for line in lines)
-    assert any(
-        "llm.end phase=actor_turn actor_id=vronsky" in line for line in lines
-    )
+    assert any("llm.end phase=actor_turn actor_id=vronsky" in line for line in lines)
 
 
 def test_invocation_config_exposes_only_explicit_safe_metadata() -> None:
@@ -135,9 +130,7 @@ def test_invocation_config_exposes_only_explicit_safe_metadata() -> None:
     assert isinstance(callbacks[0], LocalInvocationCallback)
 
 
-def test_log_config_ready_does_not_expose_key_value(
-    caplog, tmp_path: Path
-) -> None:
+def test_log_config_ready_does_not_expose_key_value(caplog, tmp_path: Path) -> None:
     settings = Settings(
         project_root=tmp_path,
         runs_dir=tmp_path / "runs",

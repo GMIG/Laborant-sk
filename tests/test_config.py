@@ -146,9 +146,7 @@ def test_load_settings_uses_safe_defaults_without_settings_json(
     assert settings.max_concurrent_ingestions == 1
 
 
-def test_openrouter_base_url_env_overrides_json(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_openrouter_base_url_env_overrides_json(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "settings.json").write_text(
         json.dumps(
             {
@@ -166,9 +164,7 @@ def test_openrouter_base_url_env_overrides_json(
     assert settings.openrouter_base_url == "https://env.example/v1"
 
 
-def test_ollama_base_url_env_overrides_json(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_ollama_base_url_env_overrides_json(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "settings.json").write_text(
         json.dumps(
             {

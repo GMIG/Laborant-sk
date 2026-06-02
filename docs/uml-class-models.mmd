@@ -1,6 +1,8 @@
 classDiagram
-    class BaseModel {
-        <<Pydantic>>
+    class LLMProvider {
+        <<Literal>>
+        openrouter
+        ollama
     }
 
     class SessionStatus {
@@ -10,7 +12,14 @@ classDiagram
         take_completed
     }
 
+    class RehearsalResultStatus {
+        <<Literal>>
+        complete
+        legacy_instruction_only
+    }
+
     class LLMSettings {
+        +provider
         +model
         +temperature
         +max_tokens
@@ -61,7 +70,6 @@ classDiagram
     class TakeResult {
         +scene_id
         +max_turns
-        +turns
         +recent_dialogue
     }
 
@@ -119,6 +127,17 @@ classDiagram
         +raw_response
     }
 
+    class ActorRehearsalResult {
+        +actor_id
+        +source_corpus_id
+        +status
+        +retrieval_top_k
+        +evidence_category_count
+        +pre_read_query
+        +retrieved_chunks
+        +post_read_instruction
+    }
+
     class CoreSession {
         +session_id
         +status
@@ -127,13 +146,20 @@ classDiagram
         +director
         +default_max_turns
         +rehearsal_top_k
-        +rehearsal_instructions
+        +rehearsal_evidence_category_count
+        +rehearsal_results
         +rehearsal_save_paths
         +latest_director_instruction
         +latest_take_result
-        +latest_take_save_path
         +created_at
         +updated_at
+    }
+
+    class ProducerToolEvent {
+        +phase
+        +tool_name
+        +message
+        +args
     }
 
     class ProducerAgentResult {
@@ -141,38 +167,29 @@ classDiagram
         +session
         +tool_name
         +tool_error
+        +tool_events
     }
 
-    BaseModel <|-- LLMSettings
-    BaseModel <|-- CorpusInfo
-    BaseModel <|-- ValidationResult
-    BaseModel <|-- RetrievedChunk
-    BaseModel <|-- ActorTurn
-    BaseModel <|-- RecentDialogueEntry
-    BaseModel <|-- TakeResult
-    BaseModel <|-- Scene
-    BaseModel <|-- ActorConfig
-    BaseModel <|-- DirectorConfig
-    BaseModel <|-- RehearsalQueryItem
-    BaseModel <|-- RehearsalQuery
-    BaseModel <|-- SourceReference
-    BaseModel <|-- ActorRehearsalInstruction
-    BaseModel <|-- CoreSession
-    BaseModel <|-- ProducerAgentResult
+    LLMSettings --> LLMProvider
 
     RecentDialogueEntry --> ActorTurn
-    TakeResult --> ActorTurn
     TakeResult --> RecentDialogueEntry
 
     ActorConfig --> LLMSettings
 
     RehearsalQuery --> RehearsalQueryItem
     ActorRehearsalInstruction --> SourceReference
+    ActorRehearsalResult --> RehearsalResultStatus
+    ActorRehearsalResult --> RehearsalQuery
+    ActorRehearsalResult --> RetrievedChunk
+    ActorRehearsalResult --> ActorRehearsalInstruction
+
     CoreSession --> SessionStatus
     CoreSession --> Scene
     CoreSession --> ActorConfig
     CoreSession --> DirectorConfig
-    CoreSession --> ActorRehearsalInstruction
+    CoreSession --> ActorRehearsalResult
     CoreSession --> TakeResult
 
     ProducerAgentResult --> CoreSession
+    ProducerAgentResult --> ProducerToolEvent

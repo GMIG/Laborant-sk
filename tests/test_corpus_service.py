@@ -164,8 +164,7 @@ def test_ingest_logs_safe_summary_without_source_content(tmp_path, caplog):
 
     assert (
         "corpus.ingest.start corpus_id=logged-test "
-        "embedding_model=deterministic-hash-v1"
-        in caplog.text
+        "embedding_model=deterministic-hash-v1" in caplog.text
     )
     assert "corpus.ingest.end corpus_id=logged-test chunks=1" in caplog.text
     assert "SECRET SOURCE CONTENT" not in caplog.text

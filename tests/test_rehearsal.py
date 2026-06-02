@@ -195,7 +195,9 @@ def _install_rehearsal_chat(monkeypatch) -> None:
         def __init__(self, **kwargs: object) -> None:
             self.model = kwargs["model"]
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             message_list = cast(list[Any], messages)
             human_content = str(message_list[1].content)
 
@@ -253,7 +255,9 @@ def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             class Response:
                 content = raw_response
 
@@ -311,7 +315,9 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             captured["messages"] = messages
             captured["config"] = config
 
@@ -375,7 +381,9 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -410,9 +418,7 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
     assert "evidence_category_count: 1" in messages[1].content
 
 
-def test_pre_read_uses_effective_llm_settings_and_reasoning(
-    tmp_path, monkeypatch
-):
+def test_pre_read_uses_effective_llm_settings_and_reasoning(tmp_path, monkeypatch):
     prompt_path = tmp_path / "prompts" / "pre_constructor.md"
     prompt_path.parent.mkdir(parents=True)
     prompt_path.write_text("STALE PRE PROMPT", encoding="utf-8")
@@ -422,7 +428,9 @@ def test_pre_read_uses_effective_llm_settings_and_reasoning(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             captured["messages"] = messages
 
             class Response:
@@ -499,7 +507,9 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         def __init__(self, **kwargs: object) -> None:
             pass
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             class Response:
                 content = raw_response
 
@@ -533,13 +543,13 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
         source_corpus_id="corpus-a",
     )
 
-    with pytest.raises(ValueError, match="query response must contain exactly 2 queries"):
+    with pytest.raises(
+        ValueError, match="query response must contain exactly 2 queries"
+    ):
         _run(service.generate_pre_read_query(actor, _scene()))
 
 
-def test_run_read_rehearsal_retrieves_only_the_passed_actor(
-    tmp_path, monkeypatch
-):
+def test_run_read_rehearsal_retrieves_only_the_passed_actor(tmp_path, monkeypatch):
     _install_rehearsal_chat(monkeypatch)
     fake_corpus_service = FakeCorpusService()
     service = RehearsalService(
@@ -633,9 +643,7 @@ def test_rehearsal_retrieval_selects_unique_chunks_per_query_item(tmp_path):
         created_at="2026-05-08T00:00:00+00:00",
     )
 
-    fragments = _run(
-        service.retrieve_rehearsal_fragments(actor, query_plan, top_k=2)
-    )
+    fragments = _run(service.retrieve_rehearsal_fragments(actor, query_plan, top_k=2))
 
     assert [fragment.chunk_id for fragment in fragments] == [
         "chunk-a",
@@ -705,9 +713,7 @@ def test_retrieval_queries_overlap_and_merge_in_query_plan_order(tmp_path):
             ],
             created_at="2026-05-27T00:00:00+00:00",
         )
-        task = asyncio.create_task(
-            service.retrieve_rehearsal_fragments(actor, query)
-        )
+        task = asyncio.create_task(service.retrieve_rehearsal_fragments(actor, query))
         await corpus.all_entered.wait()
         corpus.release.set()
         return await task
@@ -836,16 +842,13 @@ def test_retrieval_error_logs_type_and_message_without_query_content(
             _run(service.retrieve_rehearsal_fragments(actor, query))
 
     assert (
-        "retrieval.error actor_id=actor-anna corpus_id=corpus-a "
-        "error=RuntimeError"
+        "retrieval.error actor_id=actor-anna corpus_id=corpus-a error=RuntimeError"
     ) in caplog.text
     assert "message='SECRET RETRIEVAL DETAIL'" in caplog.text
     assert "SECRET SEARCH QUERY" not in caplog.text
 
 
-def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
-    tmp_path, monkeypatch
-):
+def test_rehearsal_instructions_preserve_actor_corpus_boundaries(tmp_path, monkeypatch):
     _install_rehearsal_chat(monkeypatch)
     fake_corpus_service = FakeCorpusService()
     original_corpora = dict(fake_corpus_service.corpora)
@@ -894,11 +897,14 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
             chunk_id="chunk_00001",
         )
     ]
-    assert SourceReference(
-        actor_id="actor-anna",
-        corpus_id="corpus-b",
-        chunk_id="chunk_00001",
-    ) not in anna_instruction.supporting_sources
+    assert (
+        SourceReference(
+            actor_id="actor-anna",
+            corpus_id="corpus-b",
+            chunk_id="chunk_00001",
+        )
+        not in anna_instruction.supporting_sources
+    )
 
     assert vronsky_instruction.supporting_sources == [
         SourceReference(
@@ -907,20 +913,19 @@ def test_rehearsal_instructions_preserve_actor_corpus_boundaries(
             chunk_id="chunk_00001",
         )
     ]
-    assert SourceReference(
-        actor_id="actor-vronsky",
-        corpus_id="corpus-a",
-        chunk_id="chunk_00001",
-    ) not in vronsky_instruction.supporting_sources
+    assert (
+        SourceReference(
+            actor_id="actor-vronsky",
+            corpus_id="corpus-a",
+            chunk_id="chunk_00001",
+        )
+        not in vronsky_instruction.supporting_sources
+    )
 
     assert fake_corpus_service.corpora == original_corpora
+    assert fake_corpus_service.corpora["corpus-a"] not in anna_instruction.instruction
     assert (
-        fake_corpus_service.corpora["corpus-a"]
-        not in anna_instruction.instruction
-    )
-    assert (
-        fake_corpus_service.corpora["corpus-b"]
-        not in vronsky_instruction.instruction
+        fake_corpus_service.corpora["corpus-b"] not in vronsky_instruction.instruction
     )
 
 
@@ -976,7 +981,9 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             captured["messages"] = messages
             captured["config"] = config
 
@@ -1064,7 +1071,9 @@ def test_post_read_uses_effective_llm_settings_without_reasoning_key(
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-        async def ainvoke(self, messages: object, config: object | None = None) -> object:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
             captured["messages"] = messages
 
             class Response:

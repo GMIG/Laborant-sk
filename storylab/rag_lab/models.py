@@ -162,11 +162,10 @@ class ActorRehearsalResult(BaseModel):
             return self
 
         if self.retrieval_top_k is None or self.retrieval_top_k <= 0:
-            raise ValueError("complete rehearsal result retrieval_top_k must be positive")
-        if (
-            self.evidence_category_count is None
-            or self.evidence_category_count <= 0
-        ):
+            raise ValueError(
+                "complete rehearsal result retrieval_top_k must be positive"
+            )
+        if self.evidence_category_count is None or self.evidence_category_count <= 0:
             raise ValueError(
                 "complete rehearsal result evidence_category_count must be positive"
             )

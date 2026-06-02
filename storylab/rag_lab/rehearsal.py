@@ -41,8 +41,7 @@ class CorpusRetriever(Protocol):
         filters: dict[str, Any] | None = None,
         *,
         limits: AsyncLimits | None = None,
-    ) -> list[RetrievedChunk]:
-        ...
+    ) -> list[RetrievedChunk]: ...
 
 
 def _utc_now() -> str:
@@ -98,7 +97,9 @@ def _source_references(
     ]
 
 
-def _format_post_read_fragments(fragments: list[RetrievedChunk], max_chars: int = 900) -> str:
+def _format_post_read_fragments(
+    fragments: list[RetrievedChunk], max_chars: int = 900
+) -> str:
     formatted: list[str] = []
     for fragment in fragments:
         text = _normalize_whitespace(fragment.text)

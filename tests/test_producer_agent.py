@@ -909,8 +909,7 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(
     assert "ACTION:" not in history_text
     assert (
         "tool.end name=run_take session_id=session-room "
-        "outcome=error error=ValueError"
-        in caplog.text
+        "outcome=error error=ValueError" in caplog.text
     )
     assert "take failed" not in caplog.text
 

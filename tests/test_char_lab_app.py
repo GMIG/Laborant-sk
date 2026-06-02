@@ -72,7 +72,9 @@ def test_apply_started_event_replaces_thinking_and_sets_pending_director() -> No
     assert session_state[state.PENDING_DIRECTOR_KEY] == "Go."
 
 
-def test_apply_ended_event_appends_final_status_without_clearing_pending_director() -> None:
+def test_apply_ended_event_appends_final_status_without_clearing_pending_director() -> (
+    None
+):
     session_state: dict[str, Any] = {
         state.CHAT_KEY: [],
         state.PENDING_DIRECTOR_KEY: "Go.",

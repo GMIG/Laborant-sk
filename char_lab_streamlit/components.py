@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import streamlit as st
-import streamlit.components.v1 as st_components
 
 from storylab.rag_lab.corpus_registry import CorpusInfo
 from storylab.rag_lab.models import (
@@ -176,7 +175,9 @@ def render_session_info_panel(
         if session is None:
             st.info("Start or load a session to inspect rehearsal state.")
             return
-        source_label = "Active runtime" if active_session is not None else "Loaded source"
+        source_label = (
+            "Active runtime" if active_session is not None else "Loaded source"
+        )
         _session_info_styles()
         st.html(_session_info_html(session, source_label))
 
@@ -477,13 +478,12 @@ def render_dialogue(
                 resolved_max_turns,
             ),
         )
-        st_components.html(
+        st.iframe(
             _scrollable_embed_document(
                 _dialogue_body_html(session, resolved_entries),
                 scroll_selector=".char-dialogue-scroll",
             ),
             height=460,
-            scrolling=False,
         )
 
 
@@ -548,9 +548,7 @@ def _dialogue_body_html(
     turns = []
     for entry in entries:
         side = (
-            "right"
-            if len(actor_ids) > 1 and entry.actor_id == actor_ids[1]
-            else "left"
+            "right" if len(actor_ids) > 1 and entry.actor_id == actor_ids[1] else "left"
         )
         turns.append(_turn_bubble_html(entry, side))
     return f'<div class="char-dialogue-scroll">{"".join(turns)}</div>'
@@ -580,13 +578,12 @@ def render_producer_chat(target: Any, messages: list[dict[str, Any]]) -> None:
         if not messages:
             st.info("Ask ProducerAgent to start rehearsal or run a take.")
             return
-        st_components.html(
+        st.iframe(
             _scrollable_embed_document(
                 _producer_chat_html(messages),
                 scroll_selector=".char-producer-window",
             ),
             height=360,
-            scrolling=False,
         )
 
 
