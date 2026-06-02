@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     CoreSession,
     DirectorConfig,

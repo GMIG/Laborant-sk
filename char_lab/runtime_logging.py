@@ -11,7 +11,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
 from langchain_core.runnables import RunnableConfig
 
-from storylab.rag_lab.config import Settings
+from char_lab.config import Settings
 
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def add_log_level_argument(parser: argparse.ArgumentParser) -> None:
 def configure_runtime_logging(log_level: str) -> None:
     level = getattr(logging, log_level.upper())
     logging.basicConfig(level=level, format="%(levelname)s:%(message)s")
-    logging.getLogger("storylab").setLevel(level)
+    logging.getLogger("char_lab").setLevel(level)
     logging.getLogger("char_lab_streamlit").setLevel(level)
 
 

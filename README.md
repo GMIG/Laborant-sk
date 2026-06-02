@@ -105,6 +105,20 @@ model name, for example `"llama3.1"`. Ollama must already be running, and the
 model must already be pulled with `ollama pull <model>`. If `provider` is
 omitted in older saved sessions, actor turns continue to use OpenRouter.
 
+## Package Layout
+
+The core runtime package is `char_lab/`.
+
+- `char_lab/models.py` contains the shared Pydantic contracts.
+- `char_lab/config.py`, `char_lab/runtime_logging.py`, `char_lab/async_limits.py`, and `char_lab/run_logger.py` contain shared settings, runtime, and artifact helpers.
+- `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
+- `char_lab/llm/` owns model/client construction helpers.
+- `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
+- `char_lab_streamlit/` is the separate Streamlit UI package.
+- `scripts/` contains thin CLI entrypoints.
+
+Core modules must not import `char_lab_streamlit/`; UI code and scripts import the core package.
+
 ## Char Lab Streamlit UI
 
 ![Screenshot](Screenshot.png "Streamlit UI Screenshot")
@@ -239,7 +253,7 @@ Chroma server.
 
 ## Experiment Runner
 
-Use `scripts/run_experiment.py` for RAG Lab experiments. One invocation loads one complete input JSON file, calls one approved operation, and writes one output JSON file to `runs/experiments/`.
+Use `scripts/run_experiment.py` for Char Lab experiments. One invocation loads one complete input JSON file, calls one approved operation, and writes one output JSON file to `runs/experiments/`.
 
 ```powershell
 python scripts/run_experiment.py generate_pre_read_query --input experiment_input_templates/generate_pre_read_query_input.json
@@ -267,7 +281,7 @@ Input templates live in `experiment_input_templates/`. Each template is a full i
 - `generate_turn_input.json`
 - `run_take_input.json`
 
-Edit the relevant template values before running. The template objects use the same raw JSON shape as the Pydantic models in `storylab/rag_lab/models.py`; there are no separate `actor.json`, `scene.json`, or `llm_settings.json` sidecar files.
+Edit the relevant template values before running. The template objects use the same raw JSON shape as the Pydantic models in `char_lab/models.py`; there are no separate `actor.json`, `scene.json`, or `llm_settings.json` sidecar files.
 
 ### Runner Outputs
 

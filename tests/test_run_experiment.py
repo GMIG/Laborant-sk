@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 
 from scripts.run_experiment import ExperimentRunner
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,

@@ -8,8 +8,8 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,
@@ -23,7 +23,7 @@ from storylab.rag_lab.models import (
     SourceReference,
     TakeResult,
 )
-from storylab.rag_lab.producer_agent import ProducerAgent
+from char_lab.services.producer import ProducerAgent
 
 
 def _run(coro):
@@ -459,7 +459,7 @@ def test_producer_agent_logs_tool_invocation(tmp_path, caplog):
         agent_app=app,
     )
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.producer_agent"):
+    with caplog.at_level(logging.INFO, logger="char_lab.services.producer"):
         result = _run(agent.ainvoke("run two turns, quieter"))
 
     assert result.tool_name == "run_take"
@@ -797,7 +797,7 @@ def test_producer_agent_logs_runtime_event_sink_errors_and_continues(
         agent_app=app,
     )
 
-    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.producer_agent"):
+    with caplog.at_level(logging.WARNING, logger="char_lab.services.producer"):
         result = _run(agent.ainvoke("run two turns, quieter", event_sink=ErrorSink()))
 
     assert result.tool_name == "run_take"
@@ -896,7 +896,7 @@ def test_producer_agent_reports_tool_errors_without_storing_actor_dialogue(
         agent_app=app,
     )
 
-    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.producer_agent"):
+    with caplog.at_level(logging.WARNING, logger="char_lab.services.producer"):
         result = _run(agent.ainvoke("save this"))
 
     assert result.tool_error == "take failed"

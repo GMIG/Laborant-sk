@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from char_lab_streamlit import state
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,
@@ -250,7 +250,7 @@ def test_start_session_logs_safe_configuration_once(tmp_path: Path, caplog) -> N
     state.initialize_state(session_state, settings, [])
     state.load_session_file_into_form(session_state, settings, session_path)
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.runtime_logging"):
+    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
         state.start_session(session_state, settings)
 
     assert caplog.text.count("config.ready") == 1

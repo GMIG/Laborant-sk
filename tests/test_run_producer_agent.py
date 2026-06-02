@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from storylab.rag_lab.models import (
+from char_lab.models import (
     CoreSession,
     ProducerAgentResult,
     ProducerToolEvent,

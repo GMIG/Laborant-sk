@@ -4,8 +4,8 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import LLMSettings
+from char_lab.config import Settings
+from char_lab.models import LLMSettings
 
 
 def _effective_provider(llm_settings: LLMSettings) -> str:

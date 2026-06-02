@@ -8,9 +8,9 @@ from typing import Any, cast
 
 import pytest
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.async_limits import AsyncLimits
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     LLMSettings,
@@ -20,7 +20,7 @@ from storylab.rag_lab.models import (
     Scene,
     SourceReference,
 )
-from storylab.rag_lab.rehearsal import RehearsalService
+from char_lab.services.rehearsal import RehearsalService
 
 
 def _run(coro):
@@ -788,7 +788,7 @@ def test_retrieval_logs_safe_summary_without_query_or_fragment_text(
         created_at="2026-05-27T00:00:00+00:00",
     )
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.rehearsal"):
+    with caplog.at_level(logging.INFO, logger="char_lab.services.rehearsal"):
         _run(service.retrieve_rehearsal_fragments(actor, query))
 
     assert "retrieval.end actor_id=actor-anna corpus_id=corpus-a" in caplog.text
@@ -837,7 +837,7 @@ def test_retrieval_error_logs_type_and_message_without_query_content(
         created_at="2026-05-27T00:00:00+00:00",
     )
 
-    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.rehearsal"):
+    with caplog.at_level(logging.WARNING, logger="char_lab.services.rehearsal"):
         with pytest.raises(RuntimeError):
             _run(service.retrieve_rehearsal_fragments(actor, query))
 

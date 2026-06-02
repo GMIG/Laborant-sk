@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from storylab.rag_lab.models import ActorConfig, CoreSession, Scene, SessionStatus
+from char_lab.models import ActorConfig, CoreSession, Scene, SessionStatus
 
 from scripts.run_session import (
     start_rehearsal_from_draft,

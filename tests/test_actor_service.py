@@ -8,9 +8,9 @@ from typing import Any, cast
 
 import pytest
 
-from storylab.rag_lab.actor_service import ActorService
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.services.actor import ActorService
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,

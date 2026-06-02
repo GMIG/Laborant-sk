@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.corpus_service import CorpusService
-from storylab.rag_lab.config import Settings, load_settings
-from storylab.rag_lab.runtime_logging import (
+from char_lab.corpus.service import CorpusService
+from char_lab.config import Settings, load_settings
+from char_lab.runtime_logging import (
     add_log_level_argument,
     configure_runtime_logging,
     log_config_ready,
@@ -21,7 +21,7 @@ from storylab.rag_lab.runtime_logging import (
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Ingest a local text corpus into StoryLab RAG Lab."
+        description="Ingest a local text corpus into Char Lab."
     )
     parser.add_argument(
         "--source", required=True, help="Path to a local .txt source file."

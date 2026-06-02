@@ -10,10 +10,10 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any, Protocol
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.actor_service import ActorService
-from storylab.rag_lab.config import Settings, load_settings
-from storylab.rag_lab.models import (
+from char_lab.async_limits import AsyncLimits
+from char_lab.services.actor import ActorService
+from char_lab.config import Settings, load_settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,
@@ -25,9 +25,9 @@ from storylab.rag_lab.models import (
     SessionStatus,
     TakeResult,
 )
-from storylab.rag_lab.rehearsal import RehearsalService
-from storylab.rag_lab.runtime_logging import duration_ms
-from storylab.rag_lab.take_manager import TakeManager
+from char_lab.services.rehearsal import RehearsalService
+from char_lab.runtime_logging import duration_ms
+from char_lab.services.take import TakeManager
 
 
 logger = logging.getLogger(__name__)

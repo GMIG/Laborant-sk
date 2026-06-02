@@ -5,9 +5,9 @@ from pathlib import Path
 
 from langchain_core.prompts import ChatPromptTemplate
 
-from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.llm_client import build_actor_chat_model
-from storylab.rag_lab.models import (
+from char_lab.config import Settings, load_settings, merge_llm_settings
+from char_lab.llm.client import build_actor_chat_model
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
@@ -15,7 +15,7 @@ from storylab.rag_lab.models import (
     RecentDialogueEntry,
     Scene,
 )
-from storylab.rag_lab.runtime_logging import invocation_config
+from char_lab.runtime_logging import invocation_config
 
 
 def _actor_human_input() -> str:

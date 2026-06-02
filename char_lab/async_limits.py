@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 
-from storylab.rag_lab.config import Settings
+from char_lab.config import Settings
 
 
 @dataclass(frozen=True)

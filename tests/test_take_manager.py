@@ -6,8 +6,8 @@ from typing import cast
 
 import pytest
 
-from storylab.rag_lab.actor_service import ActorService
-from storylab.rag_lab.models import (
+from char_lab.services.actor import ActorService
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorTurn,
@@ -16,7 +16,7 @@ from storylab.rag_lab.models import (
     Scene,
     SourceReference,
 )
-from storylab.rag_lab.take_manager import TakeManager
+from char_lab.services.take import TakeManager
 
 
 def _run(coro):

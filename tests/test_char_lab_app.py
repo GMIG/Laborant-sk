@@ -4,14 +4,14 @@ from queue import Queue
 from typing import Any, cast
 
 from char_lab_streamlit import app, state
-from storylab.rag_lab.models import (
+from char_lab.models import (
     CoreSession,
     ProducerAgentResult,
     ProducerToolEvent,
     RecentDialogueEntry,
     Scene,
 )
-from storylab.rag_lab.producer_agent import ProducerAgent
+from char_lab.services.producer import ProducerAgent
 
 
 def _result() -> ProducerAgentResult:

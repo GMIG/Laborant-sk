@@ -8,13 +8,13 @@ from typing import Any, cast
 import pytest
 from pydantic import SecretStr
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.llm_client import (
+from char_lab.config import Settings
+from char_lab.llm.client import (
     build_actor_chat_model,
     build_chat_ollama_kwargs,
     build_chat_openai_kwargs,
 )
-from storylab.rag_lab.models import LLMSettings
+from char_lab.models import LLMSettings
 
 
 def _settings(tmp_path: Path, *, api_key: str | None) -> Settings:

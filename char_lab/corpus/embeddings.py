@@ -7,7 +7,7 @@ import re
 from langchain_core.embeddings import Embeddings
 from pydantic import SecretStr
 
-from storylab.rag_lab.config import Settings
+from char_lab.config import Settings
 
 
 class DeterministicHashEmbeddings(Embeddings):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from storylab.rag_lab.models import (
+from char_lab.models import (
     ActorRehearsalInstruction,
     ActorRehearsalResult,
     ActorTurn,

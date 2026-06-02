@@ -179,6 +179,19 @@ Accepted generated dialogue from a session. It must stay separate from the sourc
 
 Codebase always have precedence over The UML files. 
 
+### Package layout
+
+Core runtime code lives in `char_lab/`.
+
+- `char_lab/models.py` owns shared Pydantic contracts and invariants.
+- `char_lab/config.py`, `char_lab/runtime_logging.py`, `char_lab/async_limits.py`, and `char_lab/run_logger.py` are shared support modules.
+- `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
+- `char_lab/llm/` owns model/client construction helpers.
+- `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
+- `char_lab_streamlit/` is the separate UI package.
+- `scripts/` contains thin CLI entrypoints.
+
+Core modules must not import `char_lab_streamlit/`. UI and scripts may import `char_lab`.
 
 ### Keep state ownership clear
 
@@ -197,7 +210,7 @@ Prefer:
 - typed tool registry
 - clear validation before execution
 
-The current RAG Lab actor turn path must not bind actor tools. Future UI-only
+The current Character Lab actor turn path must not bind actor tools. Future UI-only
 actor tools are out of scope until their behavior is explicitly designed.
 
 Do not implement item inventory, item ownership, item location, or actor `use_item` tooling.
@@ -215,7 +228,7 @@ Use LangChain where it is useful, especially for:
 - message classes such as system, human, AI, and tool messages
 - structured tools where needed
 
-Do not force LangChain to own the whole domain model. StoryLab owns Session, Scene, Take, prompt snapshot, and memory semantics.
+Do not force LangChain to own the whole domain model. Character Lab owns Session, Scene, Take, prompt snapshot, and memory semantics.
 
 ## Experiment runner
 
@@ -244,7 +257,7 @@ Experiment inputs live only as complete operation envelopes in
 
 Do not add separate object templates such as `actor_config.json`, `scene.json`,
 or `llm_settings.json`. Objects inside input envelopes should be raw JSON forms
-of models from `storylab/rag_lab/models.py`, primitive JSON values, or lists and
+of models from `char_lab/models.py`, primitive JSON values, or lists and
 dictionaries containing those values.
 
 Experiment input fields may reference previous experiment outputs:

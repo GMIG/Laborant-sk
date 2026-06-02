@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.actor_service import ActorService
-from storylab.rag_lab.config import Settings, load_settings
-from storylab.rag_lab.models import (
+from char_lab.services.actor import ActorService
+from char_lab.config import Settings, load_settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     LLMSettings,
@@ -28,14 +28,14 @@ from storylab.rag_lab.models import (
     RetrievedChunk,
     Scene,
 )
-from storylab.rag_lab.rehearsal import RehearsalService
-from storylab.rag_lab.run_logger import jsonable
-from storylab.rag_lab.runtime_logging import (
+from char_lab.services.rehearsal import RehearsalService
+from char_lab.run_logger import jsonable
+from char_lab.runtime_logging import (
     add_log_level_argument,
     configure_runtime_logging,
     log_config_ready,
 )
-from storylab.rag_lab.take_manager import TakeManager
+from char_lab.services.take import TakeManager
 
 
 EXPERIMENT_VERSION = 1
@@ -364,7 +364,7 @@ class ExperimentRunner:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run one StoryLab experiment.")
+    parser = argparse.ArgumentParser(description="Run one Char Lab experiment.")
     parser.add_argument("operation", choices=sorted(OPERATION_SPECS))
     parser.add_argument("--input", required=True, type=Path)
     add_log_level_argument(parser)

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from storylab.rag_lab.corpus_registry import CorpusRegistry
-from storylab.rag_lab.models import CorpusInfo
+from char_lab.corpus.registry import CorpusRegistry
+from char_lab.models import CorpusInfo
 
 
 def test_corpus_registry_writes_reads_and_lists_metadata(tmp_path):

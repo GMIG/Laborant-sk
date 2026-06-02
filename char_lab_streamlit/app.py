@@ -14,15 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.config import load_settings
-from storylab.rag_lab.corpus_registry import CorpusRegistry
-from storylab.rag_lab.models import (
+from char_lab.config import load_settings
+from char_lab.corpus.registry import CorpusRegistry
+from char_lab.models import (
     ProducerAgentResult,
     ProducerToolEvent,
     RecentDialogueEntry,
 )
-from storylab.rag_lab.producer_agent import ProducerAgent
-from storylab.rag_lab.runtime_logging import (
+from char_lab.services.producer import ProducerAgent
+from char_lab.runtime_logging import (
     add_log_level_argument,
     configure_runtime_logging,
 )

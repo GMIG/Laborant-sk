@@ -13,8 +13,8 @@ from char_lab_streamlit.session_builder import (
     resume_core_session,
     validate_editable_config,
 )
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,

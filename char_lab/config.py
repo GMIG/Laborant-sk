@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from storylab.rag_lab.models import LLMSettings
+from char_lab.models import LLMSettings
 
 try:
     from dotenv import load_dotenv

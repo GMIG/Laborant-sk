@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import (
+from char_lab.async_limits import AsyncLimits
+from char_lab.config import Settings
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,
@@ -25,7 +25,7 @@ from storylab.rag_lab.models import (
     SourceReference,
     TakeResult,
 )
-from storylab.rag_lab.session_service import SessionService
+from char_lab.services.session import SessionService
 
 
 def _run(coro):
@@ -519,7 +519,7 @@ def test_session_load_and_save_logs_safe_summary(tmp_path, caplog):
     service, _, _ = _service(tmp_path)
     source_path = _write_session_seed(tmp_path, _ready_session_payload())
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.session_service"):
+    with caplog.at_level(logging.INFO, logger="char_lab.services.session"):
         session = service.create_from_json_file(source_path, phase="ready")
         service.save_to_json_file(session, tmp_path / "saved.json")
 
@@ -595,7 +595,7 @@ def test_rehearsal_and_take_logs_exclude_director_instruction(tmp_path, caplog):
         _write_session_seed(tmp_path), phase="draft"
     )
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.session_service"):
+    with caplog.at_level(logging.INFO, logger="char_lab.services.session"):
         ready = _run(service.start_rehearsal(session))
         _run(
             service.run_take(

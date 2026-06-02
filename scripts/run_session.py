@@ -10,14 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from storylab.rag_lab.models import CoreSession, SessionStatus
-from storylab.rag_lab.config import load_settings
-from storylab.rag_lab.runtime_logging import (
+from char_lab.models import CoreSession, SessionStatus
+from char_lab.config import load_settings
+from char_lab.runtime_logging import (
     add_log_level_argument,
     configure_runtime_logging,
     log_config_ready,
 )
-from storylab.rag_lab.session_service import SessionService
+from char_lab.services.session import SessionService
 
 
 class SessionServiceLike(Protocol):
@@ -79,7 +79,7 @@ async def _start_rehearsal_from_json(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run StoryLab session functions.")
+    parser = argparse.ArgumentParser(description="Run Char Lab session functions.")
     parser.add_argument(
         "operation",
         choices=["start_rehearsal_from_draft", "start_rehearsal_from_ready"],

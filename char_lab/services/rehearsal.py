@@ -12,11 +12,11 @@ from typing import Any, Protocol
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.corpus_service import CorpusService
-from storylab.rag_lab.llm_client import build_chat_openai_kwargs
-from storylab.rag_lab.models import (
+from char_lab.async_limits import AsyncLimits
+from char_lab.config import Settings, load_settings, merge_llm_settings
+from char_lab.corpus.service import CorpusService
+from char_lab.llm.client import build_chat_openai_kwargs
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     LLMSettings,
@@ -26,7 +26,7 @@ from storylab.rag_lab.models import (
     Scene,
     SourceReference,
 )
-from storylab.rag_lab.runtime_logging import duration_ms, invocation_config
+from char_lab.runtime_logging import duration_ms, invocation_config
 
 
 logger = logging.getLogger(__name__)

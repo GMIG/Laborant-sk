@@ -13,13 +13,13 @@ from typing import Any
 
 from langchain_core.documents import Document
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.config import Settings, load_settings
-from storylab.rag_lab.corpus_cleaner import clean_corpus_text
-from storylab.rag_lab.corpus_registry import CorpusRegistry
-from storylab.rag_lab.embeddings import get_embedding_function
-from storylab.rag_lab.models import CorpusInfo, RetrievedChunk, ValidationResult
-from storylab.rag_lab.runtime_logging import duration_ms
+from char_lab.async_limits import AsyncLimits
+from char_lab.config import Settings, load_settings
+from char_lab.corpus.cleaner import clean_corpus_text
+from char_lab.corpus.registry import CorpusRegistry
+from char_lab.corpus.embeddings import get_embedding_function
+from char_lab.models import CorpusInfo, RetrievedChunk, ValidationResult
+from char_lab.runtime_logging import duration_ms
 
 
 logger = logging.getLogger(__name__)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from storylab.rag_lab.corpus_cleaner import clean_corpus_text
+from char_lab.corpus.cleaner import clean_corpus_text
 
 
 def test_cleaner_strips_gutenberg_header_footer_and_normalizes_crlf():

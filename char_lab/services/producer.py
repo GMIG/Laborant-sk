@@ -11,16 +11,16 @@ from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 
-from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.llm_client import build_chat_openai_kwargs
-from storylab.rag_lab.models import (
+from char_lab.config import Settings, load_settings, merge_llm_settings
+from char_lab.llm.client import build_chat_openai_kwargs
+from char_lab.models import (
     CoreSession,
     LLMSettings,
     ProducerAgentResult,
     ProducerToolEvent,
     RecentDialogueEntry,
 )
-from storylab.rag_lab.runtime_logging import invocation_config
+from char_lab.runtime_logging import invocation_config
 
 
 logger = logging.getLogger(__name__)

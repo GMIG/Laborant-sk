@@ -4,12 +4,12 @@ import re
 
 GUTENBERG_START_RE = re.compile(
     r"^\s*\*{3}\s*START OF\s+(?:(?:THE|THIS)\s+)?PROJECT GUTENBERG"
-    r"(?:['’]S)?\s+(?:EBOOK|E-TEXT|ETEXT|TEXT)\b.*?\*{3}\s*$",
+    r"(?:['â€™]S)?\s+(?:EBOOK|E-TEXT|ETEXT|TEXT)\b.*?\*{3}\s*$",
     re.IGNORECASE,
 )
 GUTENBERG_END_RE = re.compile(
     r"^\s*\*{3}\s*END OF\s+(?:(?:THE|THIS)\s+)?PROJECT GUTENBERG"
-    r"(?:['’]S)?\s+(?:EBOOK|E-TEXT|ETEXT|TEXT)\b.*?\*{3}\s*$",
+    r"(?:['â€™]S)?\s+(?:EBOOK|E-TEXT|ETEXT|TEXT)\b.*?\*{3}\s*$",
     re.IGNORECASE,
 )
 
@@ -84,7 +84,7 @@ def _should_preserve_line_breaks(raw_lines: list[str], lines: list[str]) -> bool
     ) / len(raw_lines)
     uppercase_ratio = sum(_is_mostly_uppercase(line) for line in lines) / len(lines)
     terminal_punctuation_ratio = sum(
-        bool(re.search(r"[.!?;:,]['”\"]?$", line)) for line in lines
+        bool(re.search(r"[.!?;:,]['â€\"]?$", line)) for line in lines
     ) / len(lines)
 
     if uppercase_ratio >= 0.7 and average_length <= 60:
@@ -110,6 +110,6 @@ def _looks_like_list_line(line: str) -> bool:
     if len(line) > 80:
         return False
     return bool(
-        re.match(r"^(?:[-*•]|\d+[.)]|[IVXLCDM]+[.)])\s+", line)
+        re.match(r"^(?:[-*â€¢]|\d+[.)]|[IVXLCDM]+[.)])\s+", line)
         or _is_mostly_uppercase(line)
     )

@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.corpus_registry import CorpusInfo
-from storylab.rag_lab.models import (
+from char_lab.config import Settings
+from char_lab.corpus.registry import CorpusInfo
+from char_lab.models import (
     ActorConfig,
     CoreSession,
     DirectorConfig,
@@ -16,9 +16,9 @@ from storylab.rag_lab.models import (
     Scene,
     SessionStatus,
 )
-from storylab.rag_lab.producer_agent import ProducerAgent
-from storylab.rag_lab.runtime_logging import log_config_ready
-from storylab.rag_lab.session_service import SessionService
+from char_lab.services.producer import ProducerAgent
+from char_lab.runtime_logging import log_config_ready
+from char_lab.services.session import SessionService
 
 from char_lab_streamlit.constants import MODEL_OPTIONS, PROVIDER_OPTIONS
 from char_lab_streamlit.session_builder import (

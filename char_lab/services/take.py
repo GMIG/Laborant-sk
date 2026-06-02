@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from storylab.rag_lab.actor_service import ActorService
-from storylab.rag_lab.models import (
+from char_lab.services.actor import ActorService
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     LLMSettings,

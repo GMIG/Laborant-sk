@@ -8,8 +8,8 @@ from typing import Any
 
 import streamlit as st
 
-from storylab.rag_lab.corpus_registry import CorpusInfo
-from storylab.rag_lab.models import (
+from char_lab.corpus.registry import CorpusInfo
+from char_lab.models import (
     ActorRehearsalResult,
     CoreSession,
     ProducerToolEvent,

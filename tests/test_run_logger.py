@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from storylab.rag_lab.run_logger import save_experiment_log
+from char_lab.run_logger import save_experiment_log
 
 
 def test_experiment_log_is_written(tmp_path):

@@ -10,7 +10,7 @@ from char_lab_streamlit.components import (
     _session_info_html,
     _session_info_styles_html,
 )
-from storylab.rag_lab.models import (
+from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
     ActorRehearsalResult,

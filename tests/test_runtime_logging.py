@@ -8,9 +8,9 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.models import LLMSettings
-from storylab.rag_lab.runtime_logging import (
+from char_lab.config import Settings
+from char_lab.models import LLMSettings
+from char_lab.runtime_logging import (
     LocalInvocationCallback,
     invocation_config,
     log_config_ready,
@@ -35,7 +35,7 @@ def test_callback_logs_safe_model_lifecycle_without_content(caplog) -> None:
         llm_output={"token_usage": {"total_tokens": 17}},
     )
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.runtime_logging"):
+    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
         _run(
             callback.on_chat_model_start(
                 {},
@@ -59,7 +59,7 @@ def test_callback_error_logs_type_not_exception_message(caplog) -> None:
     callback = LocalInvocationCallback()
     run_id = uuid4()
 
-    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.runtime_logging"):
+    with caplog.at_level(logging.WARNING, logger="char_lab.runtime_logging"):
         _run(
             callback.on_chat_model_start(
                 {},
@@ -83,7 +83,7 @@ def test_callback_keeps_concurrent_metadata_by_run_id(caplog) -> None:
     anna_run = uuid4()
     vronsky_run = uuid4()
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.runtime_logging"):
+    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
         _run(
             callback.on_chat_model_start(
                 {},
@@ -140,7 +140,7 @@ def test_log_config_ready_does_not_expose_key_value(caplog, tmp_path: Path) -> N
         producer_agent=LLMSettings(model="producer-model"),
     )
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.runtime_logging"):
+    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
         log_config_ready(settings)
 
     assert "config.ready" in caplog.text

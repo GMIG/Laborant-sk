@@ -7,8 +7,8 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from storylab.rag_lab.config import Settings, load_settings, merge_llm_settings
-from storylab.rag_lab.models import ActorConfig, DirectorConfig, LLMSettings
+from char_lab.config import Settings, load_settings, merge_llm_settings
+from char_lab.models import ActorConfig, DirectorConfig, LLMSettings
 
 
 def test_load_settings_reads_json_defaults_and_env_key(

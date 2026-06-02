@@ -10,11 +10,11 @@ import pytest
 pytest.importorskip("chromadb")
 pytest.importorskip("langchain_chroma")
 
-from storylab.rag_lab.async_limits import AsyncLimits
-from storylab.rag_lab.config import Settings
-from storylab.rag_lab.corpus_service import CorpusIndex, CorpusService
-from storylab.rag_lab.corpus_registry import CorpusRegistry
-from storylab.rag_lab.models import CorpusInfo, RetrievedChunk
+from char_lab.async_limits import AsyncLimits
+from char_lab.config import Settings
+from char_lab.corpus.service import CorpusIndex, CorpusService
+from char_lab.corpus.registry import CorpusRegistry
+from char_lab.models import CorpusInfo, RetrievedChunk
 
 
 def _run(coro):
@@ -150,7 +150,7 @@ def test_ingest_logs_safe_summary_without_source_content(tmp_path, caplog):
     )
     service = CorpusService(settings=settings)
 
-    with caplog.at_level(logging.INFO, logger="storylab.rag_lab.corpus_service"):
+    with caplog.at_level(logging.INFO, logger="char_lab.corpus.service"):
         _run(
             service.create_corpus(
                 source_path=source,
@@ -179,7 +179,7 @@ def test_ingest_error_log_excludes_source_path(tmp_path, caplog):
     )
     service = CorpusService(settings=settings)
 
-    with caplog.at_level(logging.WARNING, logger="storylab.rag_lab.corpus_service"):
+    with caplog.at_level(logging.WARNING, logger="char_lab.corpus.service"):
         with pytest.raises(ValueError, match="Source file does not exist"):
             _run(
                 service.create_corpus(

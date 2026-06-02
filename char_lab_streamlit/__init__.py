@@ -1,1 +1,1 @@
-"""Lightweight Streamlit UI for StoryLab character rehearsal."""
+"""Lightweight Streamlit UI for Character Lab rehearsal."""
