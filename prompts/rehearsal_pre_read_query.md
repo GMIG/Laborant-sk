@@ -50,7 +50,7 @@ Evidence about what the character believes, judges, admires, condemns, idealizes
 12. through_line
 Evidence that connects separate moments into a repeated pattern, deep pursuit, recurring lack, or life-direction.
 
-Stage 2: Generate one targeted RAG query for each selected category. It should be about based_on_character_name, not scene_character_name
+Stage 2: Generate one targeted RAG query for each selected category. It should be about based_on_character_name, not scene_character_name. Keep it focused and short.
 
 Rules:
 - Every query must include the based_on_character_name.
