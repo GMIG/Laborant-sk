@@ -23,11 +23,17 @@ def render_settings_panel(session_state: dict[str, Any], namespace: str) -> None
     st.caption("Effective settings")
     st.code(effective_settings_json(settings), language="json")
     editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
+    widget_key = state.editor_widget_key(
+        session_state,
+        namespace,
+        state.SETTINGS_JSON_KEY,
+        state.SETTINGS_JSON_VERSION_KEY,
+    )
     session_state[editor_key] = json_editor(
         st,
         label="settings.json",
         value=str(session_state.get(editor_key, "{}")),
-        key=editor_key,
+        key=widget_key,
         height=360,
     )
     col_apply, col_save, col_reload = st.columns(3)
@@ -50,6 +56,11 @@ def render_settings_panel(session_state: dict[str, Any], namespace: str) -> None
         ):
             raw = load_raw_settings_payload(settings.project_root)
             session_state[editor_key] = settings_payload_to_json_text(raw)
+            state.bump_editor_version(
+                session_state,
+                namespace,
+                state.SETTINGS_JSON_VERSION_KEY,
+            )
             state.set_status(session_state, namespace, "Settings reloaded from disk.")
 
 

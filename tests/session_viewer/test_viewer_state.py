@@ -9,6 +9,8 @@ from char_lab_session_viewer.commands import PartialRehearsalState
 from char_lab_session_viewer.state import (
     active_session,
     actor_partial,
+    bump_editor_version,
+    editor_widget_key,
     initialize_viewer_state,
     namespace_key,
     replace_active_session,
@@ -43,6 +45,8 @@ def test_initialize_viewer_state_sets_defaults(tmp_path: Path) -> None:
     assert session_state["viewer:last_status"] == ""
     assert session_state["viewer:last_error"] == ""
     assert "session-viewer-draft" in session_state["viewer:session_json"]
+    assert session_state["viewer:session_json_version"] == 0
+    assert session_state["viewer:settings_json_version"] == 0
 
 
 def test_replace_active_session_refreshes_json_editor(tmp_path: Path) -> None:
@@ -53,6 +57,29 @@ def test_replace_active_session_refreshes_json_editor(tmp_path: Path) -> None:
 
     assert active_session(session_state, "viewer").session_id == "new-session"
     assert '"session_id": "new-session"' in session_state["viewer:session_json"]
+    assert session_state["viewer:session_json_version"] == 1
+
+
+def test_editor_widget_key_uses_separate_versioned_key(tmp_path: Path) -> None:
+    session_state: dict[str, Any] = {}
+    initialize_viewer_state(session_state, _settings(tmp_path), "viewer")
+
+    initial_key = editor_widget_key(
+        session_state,
+        "viewer",
+        "session_json",
+        "session_json_version",
+    )
+    bump_editor_version(session_state, "viewer", "session_json_version")
+    next_key = editor_widget_key(
+        session_state,
+        "viewer",
+        "session_json",
+        "session_json_version",
+    )
+
+    assert initial_key == "viewer:session_json_widget_0"
+    assert next_key == "viewer:session_json_widget_1"
 
 
 def test_actor_partial_returns_stable_partial_state(tmp_path: Path) -> None:

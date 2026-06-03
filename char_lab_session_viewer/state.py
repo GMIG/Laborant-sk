@@ -19,6 +19,8 @@ SESSION_KEY = "session"
 SESSION_JSON_KEY = "session_json"
 SETTINGS_KEY = "settings"
 SETTINGS_JSON_KEY = "settings_json"
+SESSION_JSON_VERSION_KEY = "session_json_version"
+SETTINGS_JSON_VERSION_KEY = "settings_json_version"
 PARTIALS_KEY = "partials"
 LAST_STATUS_KEY = "last_status"
 LAST_ERROR_KEY = "last_error"
@@ -49,6 +51,8 @@ def initialize_viewer_state(
         namespace_key(namespace, SETTINGS_JSON_KEY),
         settings_payload_to_json_text(raw_settings),
     )
+    session_state.setdefault(namespace_key(namespace, SESSION_JSON_VERSION_KEY), 0)
+    session_state.setdefault(namespace_key(namespace, SETTINGS_JSON_VERSION_KEY), 0)
     session_state.setdefault(namespace_key(namespace, PARTIALS_KEY), {})
     session_state.setdefault(namespace_key(namespace, LAST_STATUS_KEY), "")
     session_state.setdefault(namespace_key(namespace, LAST_ERROR_KEY), "")
@@ -85,6 +89,27 @@ def replace_active_session(
     session_state[namespace_key(namespace, SESSION_JSON_KEY)] = session_to_json_text(
         copied
     )
+    bump_editor_version(session_state, namespace, SESSION_JSON_VERSION_KEY)
+
+
+def bump_editor_version(
+    session_state: dict[str, Any],
+    namespace: str,
+    version_key: str,
+) -> None:
+    key = namespace_key(namespace, version_key)
+    current = session_state.get(key, 0)
+    session_state[key] = int(current) + 1
+
+
+def editor_widget_key(
+    session_state: dict[str, Any],
+    namespace: str,
+    editor_key: str,
+    version_key: str,
+) -> str:
+    version = int(session_state.get(namespace_key(namespace, version_key), 0))
+    return namespace_key(namespace, f"{editor_key}_widget_{version}")
 
 
 def actor_partial(

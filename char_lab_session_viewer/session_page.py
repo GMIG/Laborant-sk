@@ -200,11 +200,17 @@ def _render_session_editor(namespace: str) -> None:
     session_state = _session_state()
     st.subheader("Session JSON")
     editor_key = state.namespace_key(namespace, state.SESSION_JSON_KEY)
+    widget_key = state.editor_widget_key(
+        session_state,
+        namespace,
+        state.SESSION_JSON_KEY,
+        state.SESSION_JSON_VERSION_KEY,
+    )
     session_state[editor_key] = json_editor(
         st,
         label="CoreSession JSON",
         value=str(session_state.get(editor_key, "")),
-        key=editor_key,
+        key=widget_key,
         height=620,
     )
     col_apply, col_reset = st.columns(2)
