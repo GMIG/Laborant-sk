@@ -24,6 +24,8 @@ file path, then let the user inspect and operate on that session.
 - Provide a technical UI for inspecting and editing one `CoreSession`.
 - Build the session editor from `CoreSession` JSON rather than hard-coded form
   fields.
+- Keep JSON editing user friendly enough for repeated technical use, including
+  syntax highlighting when a suitable Streamlit editor component is available.
 - Support nested session data such as actors, scene, rehearsal results,
   retrieved chunks, latest take result, and LLM settings.
 - Load and save session JSON through buttons.
@@ -229,6 +231,42 @@ The active session and editor text are separate state values.
 When commands mutate the active session, the editor should refresh from the
 updated session so the UI always reflects command results.
 
+## JSON Editor UX
+
+Session and settings editors should be comfortable for repeated technical use.
+Prefer a syntax-highlighted editable code component when implementation
+confirms it works with the current Streamlit version and project dependencies.
+
+Known candidates to evaluate during implementation:
+
+- `streamlit-code-editor`: a React Ace based Streamlit editor component with a
+  more recent PyPI release history.
+- `streamlit-ace`: an Ace editor component for Streamlit with direct JSON mode
+  support, but older release history.
+
+Selection rule:
+
+1. prefer the smallest maintained component that supports editable JSON syntax
+   highlighting, stable Streamlit reruns, and returning plain text;
+2. add exactly one editor dependency to `requirements.txt` if it is adopted;
+3. wrap the dependency behind a local adapter function so the rest of the page
+   does not import the component directly;
+4. fall back to `st.text_area` if the dependency is unavailable or fails to
+   initialize.
+
+The editor adapter should support:
+
+- JSON syntax highlighting;
+- monospaced text;
+- large height for session JSON;
+- compact height for smaller artifact/settings snippets;
+- stable Streamlit keys;
+- explicit apply buttons outside the editor;
+- no automatic mutation of the active session or settings while typing.
+
+Readonly JSON display can use Streamlit's built-in syntax-highlighted code
+rendering. Editable JSON should not rely on `st.code` because it is readonly.
+
 ## New Draft Session
 
 `New draft session` should create a minimal valid `CoreSession` for editing.
@@ -391,6 +429,8 @@ Common validation errors:
 - session editor JSON is not a JSON object;
 - `CoreSession` validation fails;
 - settings editor JSON is not valid JSON;
+- JSON editor component fails to load, in which case the page should fall back
+  to a plain textarea and show a compact warning;
 - settings section shape is invalid;
 - no actor selected for a stage command;
 - no actors configured for rehearsal or take;
@@ -430,6 +470,14 @@ Settings IO:
 - saves paths in the expected section shape;
 - validates saved payload through config loading rules.
 
+Editor components:
+
+- renders through the syntax-highlighted editor adapter when the optional
+  component is installed;
+- falls back to a plain Streamlit textarea when the optional component is not
+  installed;
+- preserves editor text and Streamlit keys across reruns.
+
 Commands:
 
 - full rehearsal command delegates to a supplied/fake `SessionService`;
@@ -453,6 +501,7 @@ streamlit run char_lab_session_viewer/app.py
 Check:
 
 - settings viewer loads and redacts secret state;
+- session and settings editors provide a readable JSON editing experience;
 - settings edits can apply page-locally;
 - sanitized settings can be saved and reloaded;
 - a session can be loaded from `runs/sessions`;
