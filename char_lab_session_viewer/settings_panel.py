@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import streamlit as st
+
+from char_lab_session_viewer import state
+from char_lab_session_viewer.editor_adapter import json_editor
+from char_lab_session_viewer.settings_io import (
+    SettingsJsonError,
+    effective_settings_json,
+    load_raw_settings_payload,
+    payload_to_settings,
+    settings_payload_to_json_text,
+    write_settings_payload,
+)
+
+
+def render_settings_panel(session_state: dict[str, Any], namespace: str) -> None:
+    settings = state.active_settings(session_state, namespace)
+    st.subheader("Settings")
+    st.caption("Effective settings")
+    st.code(effective_settings_json(settings), language="json")
+    editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
+    session_state[editor_key] = json_editor(
+        st,
+        label="settings.json",
+        value=str(session_state.get(editor_key, "{}")),
+        key=editor_key,
+        height=360,
+    )
+    col_apply, col_save, col_reload = st.columns(3)
+    with col_apply:
+        if st.button(
+            "Apply settings JSON",
+            key=state.namespace_key(namespace, "apply_settings"),
+        ):
+            _apply_settings(session_state, namespace)
+    with col_save:
+        if st.button(
+            "Save settings.json",
+            key=state.namespace_key(namespace, "save_settings"),
+        ):
+            _save_settings(session_state, namespace)
+    with col_reload:
+        if st.button(
+            "Reload settings from disk",
+            key=state.namespace_key(namespace, "reload_settings"),
+        ):
+            raw = load_raw_settings_payload(settings.project_root)
+            session_state[editor_key] = settings_payload_to_json_text(raw)
+            state.set_status(session_state, namespace, "Settings reloaded from disk.")
+
+
+def _apply_settings(session_state: dict[str, Any], namespace: str) -> None:
+    settings = state.active_settings(session_state, namespace)
+    editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
+    try:
+        payload = json.loads(str(session_state.get(editor_key, "{}") or "{}"))
+        if not isinstance(payload, dict):
+            raise SettingsJsonError("settings JSON must be a JSON object")
+        applied = payload_to_settings(settings.project_root, payload)
+    except (json.JSONDecodeError, SettingsJsonError) as exc:
+        state.set_error(session_state, namespace, str(exc))
+        return
+    session_state[state.namespace_key(namespace, state.SETTINGS_KEY)] = applied
+    session_state[state.namespace_key(namespace, state.SETTINGS_STATUS_KEY)] = (
+        "settings applied"
+    )
+    state.set_status(session_state, namespace, "Settings applied.")
+
+
+def _save_settings(session_state: dict[str, Any], namespace: str) -> None:
+    settings = state.active_settings(session_state, namespace)
+    editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
+    try:
+        payload = json.loads(str(session_state.get(editor_key, "{}") or "{}"))
+        if not isinstance(payload, dict):
+            raise SettingsJsonError("settings JSON must be a JSON object")
+        path = write_settings_payload(settings.project_root, payload)
+        applied = payload_to_settings(settings.project_root, payload)
+    except (json.JSONDecodeError, SettingsJsonError) as exc:
+        state.set_error(session_state, namespace, str(exc))
+        return
+    session_state[state.namespace_key(namespace, state.SETTINGS_KEY)] = applied
+    session_state[state.namespace_key(namespace, state.SETTINGS_STATUS_KEY)] = (
+        "settings saved"
+    )
+    state.set_status(session_state, namespace, f"Settings saved to {path}.")
