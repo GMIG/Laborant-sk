@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import re
 from typing import Any, cast
 
 import streamlit as st
@@ -30,6 +31,7 @@ from char_lab_session_viewer.session_editor import (
     SessionJsonError,
     apply_session_json,
     make_draft_session,
+    session_to_json_text,
 )
 from char_lab_session_viewer.session_io import (
     SessionFileError,
@@ -61,12 +63,14 @@ def render_session_page(
     _render_session_controls(state_namespace)
     left, right = st.columns([2, 1])
     with left:
-        _render_session_editor(state_namespace)
         _render_runtime_commands(state_namespace)
+        _render_dialogue(state_namespace)
+        _render_session_editor(state_namespace)
     with right:
-        render_settings_panel(_session_state(), state_namespace)
-        _render_artifacts(state_namespace)
-    _render_dialogue(state_namespace)
+        with st.expander("Settings", expanded=False):
+            render_settings_panel(_session_state(), state_namespace)
+        with st.expander("Rehearsal artifacts", expanded=False):
+            _render_artifacts(state_namespace)
     return state.active_session(_session_state(), state_namespace)
 
 
@@ -120,7 +124,7 @@ def _render_status(namespace: str) -> None:
 def _render_session_controls(namespace: str) -> None:
     session_state = _session_state()
     settings = state.active_settings(session_state, namespace)
-    col_new, col_load, col_load_path, col_save, col_save_path = st.columns(5)
+    col_new, col_load, col_upload, col_save, col_download = st.columns(5)
     with col_new:
         if st.button(
             "New draft session",
@@ -147,19 +151,21 @@ def _render_session_controls(namespace: str) -> None:
             and selected
         ):
             _load_path(namespace, selected)
-    with col_load_path:
-        load_path = st.text_input(
-            "Load from path",
-            key=state.namespace_key(namespace, "load_path"),
+    with col_upload:
+        uploaded_file = st.file_uploader(
+            "Load session JSON",
+            type=["json"],
+            key=state.namespace_key(namespace, "load_upload"),
         )
         if (
-            st.button(
-                "Load path",
-                key=state.namespace_key(namespace, "load_path_button"),
-            )
-            and load_path
+            # st.button(
+            #    "Load uploaded",
+            #    key=state.namespace_key(namespace, "load_uploaded_button"),
+            # )
+            # and
+            uploaded_file is not None
         ):
-            _load_path(namespace, load_path)
+            _load_uploaded_session(namespace, uploaded_file)
     with col_save:
         if st.button(
             "Save to runs/sessions",
@@ -168,21 +174,15 @@ def _render_session_controls(namespace: str) -> None:
             session = state.active_session(session_state, namespace)
             path = save_session_file(session, settings=settings)
             state.set_status(session_state, namespace, f"Session saved to {path}.")
-    with col_save_path:
-        save_path = st.text_input(
-            "Save to path",
-            key=state.namespace_key(namespace, "save_path"),
+    with col_download:
+        session = state.active_session(session_state, namespace)
+        st.download_button(
+            "Download session JSON",
+            data=session_to_json_text(session),
+            file_name=session_download_filename(session),
+            mime="application/json",
+            key=state.namespace_key(namespace, "download_session"),
         )
-        if (
-            st.button(
-                "Save path",
-                key=state.namespace_key(namespace, "save_path_button"),
-            )
-            and save_path
-        ):
-            session = state.active_session(session_state, namespace)
-            path = save_session_file(session, path=save_path)
-            state.set_status(session_state, namespace, f"Session saved to {path}.")
 
 
 def _load_path(namespace: str, path: Path | str) -> None:
@@ -196,23 +196,34 @@ def _load_path(namespace: str, path: Path | str) -> None:
     state.set_status(session_state, namespace, f"Session loaded from {path}.")
 
 
+def _load_uploaded_session(namespace: str, uploaded_file: Any) -> None:
+    session_state = _session_state()
+    try:
+        session = session_from_uploaded_json(uploaded_file)
+    except SessionJsonError as exc:
+        state.set_error(session_state, namespace, str(exc))
+        return
+    state.replace_active_session(session_state, namespace, session)
+    state.set_status(session_state, namespace, "Uploaded session loaded.")
+
+
+def session_from_uploaded_json(uploaded_file: Any) -> CoreSession:
+    try:
+        text = uploaded_file.getvalue().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SessionJsonError("Uploaded session JSON must be UTF-8 text.") from exc
+    return apply_session_json(text)
+
+
+def session_download_filename(session: CoreSession) -> str:
+    safe_session_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", session.session_id).strip("_")
+    return f"{safe_session_id or 'session'}.json"
+
+
 def _render_session_editor(namespace: str) -> None:
     session_state = _session_state()
     st.subheader("Session JSON")
     editor_key = state.namespace_key(namespace, state.SESSION_JSON_KEY)
-    widget_key = state.editor_widget_key(
-        session_state,
-        namespace,
-        state.SESSION_JSON_KEY,
-        state.SESSION_JSON_VERSION_KEY,
-    )
-    session_state[editor_key] = json_editor(
-        st,
-        label="CoreSession JSON",
-        value=str(session_state.get(editor_key, "")),
-        key=widget_key,
-        height=620,
-    )
     col_apply, col_reset = st.columns(2)
     with col_apply:
         if st.button(
@@ -234,6 +245,20 @@ def _render_session_editor(namespace: str) -> None:
             session = state.active_session(session_state, namespace)
             state.replace_active_session(session_state, namespace, session)
             state.set_status(session_state, namespace, "Session JSON reset.")
+    with st.expander("Session JSON", expanded=False):
+        widget_key = state.editor_widget_key(
+            session_state,
+            namespace,
+            state.SESSION_JSON_KEY,
+            state.SESSION_JSON_VERSION_KEY,
+        )
+        session_state[editor_key] = json_editor(
+            st,
+            label="CoreSession JSON",
+            value=str(session_state.get(editor_key, "")),
+            key=widget_key,
+            height=620,
+        )
 
 
 def _render_runtime_commands(namespace: str) -> None:

@@ -60,7 +60,7 @@ def test_json_editor_uses_code_editor_when_available(monkeypatch) -> None:
 
     def fake_code_editor(value: str, **kwargs: Any) -> dict[str, str]:
         calls.append({"value": value, **kwargs})
-        return {"text": '{"ok": true}'}
+        return {"type": "blur", "text": '{"ok": true}'}
 
     module = SimpleNamespace(code_editor=fake_code_editor)
     monkeypatch.setattr(
@@ -81,4 +81,35 @@ def test_json_editor_uses_code_editor_when_available(monkeypatch) -> None:
     assert calls[0]["lang"] == "json"
     assert calls[0]["key"] == "session-json"
     assert calls[0]["height"] == 500
+    assert calls[0]["response_mode"] == ["debounce", "blur"]
     assert fake_st.text_area_calls == []
+
+
+def test_json_editor_ignores_initial_code_editor_default(monkeypatch) -> None:
+    fake_st = FakeStreamlit()
+
+    def fake_code_editor(value: str, **kwargs: Any) -> dict[str, str]:
+        return {
+            "id": "",
+            "type": "",
+            "lang": "",
+            "text": "",
+            "selected": "",
+            "cursor": "",
+        }
+
+    module = SimpleNamespace(code_editor=fake_code_editor)
+    monkeypatch.setattr(
+        "char_lab_session_viewer.editor_adapter.import_module",
+        lambda name: module,
+    )
+
+    result = json_editor(
+        fake_st,
+        label="Session JSON",
+        value='{"session_id": "active"}',
+        key="session-json",
+        height=500,
+    )
+
+    assert result == '{"session_id": "active"}'

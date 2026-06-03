@@ -12,6 +12,7 @@ from char_lab.config import Settings
 from char_lab.models import LLMSettings
 from char_lab.runtime_logging import (
     LocalInvocationCallback,
+    configure_runtime_logging,
     invocation_config,
     log_config_ready,
 )
@@ -148,3 +149,9 @@ def test_log_config_ready_does_not_expose_key_value(caplog, tmp_path: Path) -> N
     assert "embedding_model=remote-embedding" in caplog.text
     assert "openrouter_key_present=True" in caplog.text
     assert "SECRET-KEY" not in caplog.text
+
+
+def test_configure_runtime_logging_enables_session_viewer_namespace() -> None:
+    configure_runtime_logging("INFO")
+
+    assert logging.getLogger("char_lab_session_viewer").level == logging.INFO

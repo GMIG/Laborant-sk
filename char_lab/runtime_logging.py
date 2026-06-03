@@ -45,6 +45,7 @@ def configure_runtime_logging(log_level: str) -> None:
     logging.basicConfig(level=level, format="%(levelname)s:%(message)s")
     logging.getLogger("char_lab").setLevel(level)
     logging.getLogger("char_lab_streamlit").setLevel(level)
+    logging.getLogger("char_lab_session_viewer").setLevel(level)
 
 
 def _safe_metadata(metadata: dict[str, Any] | None) -> dict[str, str]:

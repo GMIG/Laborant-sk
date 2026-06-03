@@ -9,7 +9,6 @@ from char_lab_session_viewer import state
 from char_lab_session_viewer.editor_adapter import json_editor
 from char_lab_session_viewer.settings_io import (
     SettingsJsonError,
-    effective_settings_json,
     load_raw_settings_payload,
     payload_to_settings,
     settings_payload_to_json_text,
@@ -20,8 +19,14 @@ from char_lab_session_viewer.settings_io import (
 def render_settings_panel(session_state: dict[str, Any], namespace: str) -> None:
     settings = state.active_settings(session_state, namespace)
     st.subheader("Settings")
-    st.caption("Effective settings")
-    st.code(effective_settings_json(settings), language="json")
+    key_status = "present" if settings.openrouter_api_key else "missing"
+    settings_status = str(
+        session_state.get(state.namespace_key(namespace, state.SETTINGS_STATUS_KEY), "")
+    )
+    st.caption(
+        f"Project root: {settings.project_root} | "
+        f"OpenRouter key: {key_status} | {settings_status}"
+    )
     editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
     widget_key = state.editor_widget_key(
         session_state,
@@ -54,14 +59,7 @@ def render_settings_panel(session_state: dict[str, Any], namespace: str) -> None
             "Reload settings from disk",
             key=state.namespace_key(namespace, "reload_settings"),
         ):
-            raw = load_raw_settings_payload(settings.project_root)
-            session_state[editor_key] = settings_payload_to_json_text(raw)
-            state.bump_editor_version(
-                session_state,
-                namespace,
-                state.SETTINGS_JSON_VERSION_KEY,
-            )
-            state.set_status(session_state, namespace, "Settings reloaded from disk.")
+            _reload_settings_from_disk(session_state, namespace)
 
 
 def _apply_settings(session_state: dict[str, Any], namespace: str) -> None:
@@ -99,3 +97,25 @@ def _save_settings(session_state: dict[str, Any], namespace: str) -> None:
         "settings saved"
     )
     state.set_status(session_state, namespace, f"Settings saved to {path}.")
+
+
+def _reload_settings_from_disk(session_state: dict[str, Any], namespace: str) -> None:
+    settings = state.active_settings(session_state, namespace)
+    editor_key = state.namespace_key(namespace, state.SETTINGS_JSON_KEY)
+    try:
+        raw = load_raw_settings_payload(settings.project_root)
+        applied = payload_to_settings(settings.project_root, raw)
+    except SettingsJsonError as exc:
+        state.set_error(session_state, namespace, str(exc))
+        return
+    session_state[editor_key] = settings_payload_to_json_text(raw)
+    session_state[state.namespace_key(namespace, state.SETTINGS_KEY)] = applied
+    session_state[state.namespace_key(namespace, state.SETTINGS_STATUS_KEY)] = (
+        "settings reloaded"
+    )
+    state.bump_editor_version(
+        session_state,
+        namespace,
+        state.SETTINGS_JSON_VERSION_KEY,
+    )
+    state.set_status(session_state, namespace, "Settings reloaded from disk.")
