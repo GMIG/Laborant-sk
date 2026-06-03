@@ -5,7 +5,10 @@ from typing import Any
 from char_lab.config import Settings
 from char_lab.models import CoreSession
 from char_lab_session_viewer.commands import PartialRehearsalState
-from char_lab_session_viewer.session_editor import make_draft_session, session_to_json_text
+from char_lab_session_viewer.session_editor import (
+    make_draft_session,
+    session_to_json_text,
+)
 from char_lab_session_viewer.settings_io import (
     load_raw_settings_payload,
     settings_payload_to_json_text,

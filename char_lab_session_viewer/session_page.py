@@ -135,9 +135,9 @@ def _render_session_controls(namespace: str) -> None:
             "Load from runs/sessions",
             labels,
             key=state.namespace_key(namespace, "load_select"),
-            format_func=lambda value: "Select session"
-            if not value
-            else Path(value).name,
+            format_func=lambda value: (
+                "Select session" if not value else Path(value).name
+            ),
         )
         if (
             st.button(

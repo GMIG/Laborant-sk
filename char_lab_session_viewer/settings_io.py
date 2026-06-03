@@ -105,7 +105,9 @@ def payload_to_settings(project_root: Path | str, payload: dict[str, Any]) -> Se
                 defaults.rehearsal_post_read,
             ),
             actor_turn=_llm_settings(llm, "actor_turn", defaults.actor_turn),
-            producer_agent=_llm_settings(llm, "producer_agent", defaults.producer_agent),
+            producer_agent=_llm_settings(
+                llm, "producer_agent", defaults.producer_agent
+            ),
             rehearsal_pre_read_query_count=(
                 rehearsal["pre_read_query_count"]
                 if "pre_read_query_count" in rehearsal

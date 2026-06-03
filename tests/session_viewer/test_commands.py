@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -175,7 +174,9 @@ def test_stage_commands_fill_partial_rehearsal_state(tmp_path: Path) -> None:
     partial = PartialRehearsalState()
 
     partial = asyncio.run(generate_pre_read_query(service, session, actor, partial))
-    partial = asyncio.run(retrieve_rehearsal_fragments(service, actor, partial, top_k=3))
+    partial = asyncio.run(
+        retrieve_rehearsal_fragments(service, actor, partial, top_k=3)
+    )
     partial = asyncio.run(
         generate_post_read_instruction(service, session, actor, partial)
     )
@@ -217,7 +218,9 @@ def test_post_read_requires_retrieved_chunks(tmp_path: Path) -> None:
         )
 
 
-def test_commit_actor_rehearsal_result_replaces_selected_actor_and_clears_take() -> None:
+def test_commit_actor_rehearsal_result_replaces_selected_actor_and_clears_take() -> (
+    None
+):
     session = _session()
     actor = session.actors[0]
     session.latest_director_instruction = "old"

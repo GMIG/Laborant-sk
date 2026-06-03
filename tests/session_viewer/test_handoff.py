@@ -31,6 +31,7 @@ def test_resolve_initial_session_accepts_json_string() -> None:
 
     resolved = resolve_initial_session(initial_session_json=text)
 
+    assert resolved is not None
     assert resolved.session_id == "session-a"
 
 
@@ -39,6 +40,7 @@ def test_resolve_initial_session_accepts_json_object() -> None:
 
     resolved = resolve_initial_session(initial_session_json=payload)
 
+    assert resolved is not None
     assert resolved.session_id == "session-a"
 
 
@@ -51,6 +53,7 @@ def test_resolve_initial_session_accepts_file_path(tmp_path: Path) -> None:
 
     resolved = resolve_initial_session(initial_session_path=path)
 
+    assert resolved is not None
     assert resolved.session_id == "session-a"
 
 

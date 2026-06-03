@@ -100,6 +100,8 @@ def test_payload_to_settings_matches_sectioned_payload(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("OPENROUTER_API_KEY", "secret-key")
+    monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
 
     settings = payload_to_settings(tmp_path, _payload())
 
@@ -166,10 +168,6 @@ def test_effective_settings_json_redacts_api_key(tmp_path: Path) -> None:
 
 
 def test_settings_payload_to_json_text_is_pretty_and_ascii() -> None:
-    text = settings_payload_to_json_text(
-        {"provider": {"ollama_base_url": "http://x"}}
-    )
+    text = settings_payload_to_json_text({"provider": {"ollama_base_url": "http://x"}})
 
-    assert text == (
-        '{\n  "provider": {\n    "ollama_base_url": "http://x"\n  }\n}\n'
-    )
+    assert text == ('{\n  "provider": {\n    "ollama_base_url": "http://x"\n  }\n}\n')

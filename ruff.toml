@@ -1,3 +1,4 @@
 [lint.per-file-ignores]
 "scripts/*.py" = ["E402"]
 "char_lab_streamlit/app.py" = ["E402"]
+"char_lab_session_viewer/app.py" = ["E402"]

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from char_lab.config import Settings
-from char_lab.models import ActorConfig, CoreSession, Scene
+from char_lab.models import ActorConfig, CoreSession, Scene, SessionStatus
 from char_lab_session_viewer.session_io import (
     SessionFileError,
     list_session_files,
@@ -19,7 +19,10 @@ def _settings(tmp_path: Path) -> Settings:
     return Settings(project_root=tmp_path, runs_dir=tmp_path / "runs")
 
 
-def _session(session_id: str = "session-a", status: str = "draft") -> CoreSession:
+def _session(
+    session_id: str = "session-a",
+    status: SessionStatus = "draft",
+) -> CoreSession:
     return CoreSession(
         session_id=session_id,
         status=status,

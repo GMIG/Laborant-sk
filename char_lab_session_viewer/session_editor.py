@@ -27,9 +27,7 @@ def apply_session_json(text: str) -> CoreSession:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise SessionJsonError(
-            f"Session JSON must be valid JSON: {exc.msg}"
-        ) from exc
+        raise SessionJsonError(f"Session JSON must be valid JSON: {exc.msg}") from exc
 
     if not isinstance(payload, dict):
         raise SessionJsonError("Session JSON must be a JSON object.")
