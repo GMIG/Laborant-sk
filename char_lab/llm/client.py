@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import threading
+import weakref
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import SecretStr
@@ -10,6 +15,92 @@ from char_lab.models import LLMSettings
 
 def _effective_provider(llm_settings: LLMSettings) -> str:
     return llm_settings.provider or "openrouter"
+
+
+@dataclass(frozen=True)
+class _OpenRouterConnectionKey:
+    provider: str
+    base_url: str
+    api_key_fingerprint: str
+
+
+@dataclass
+class _LoopScopedAsyncClient:
+    loop_ref: weakref.ReferenceType[asyncio.AbstractEventLoop]
+    client: Any
+
+
+@dataclass
+class _OpenRouterConnectionResources:
+    http_client: Any
+    http_async_clients: dict[int, _LoopScopedAsyncClient] = field(default_factory=dict)
+
+
+_OPENROUTER_CONNECTIONS_LOCK = threading.Lock()
+_OPENROUTER_CONNECTIONS: dict[
+    _OpenRouterConnectionKey,
+    _OpenRouterConnectionResources,
+] = {}
+
+
+def _api_key_fingerprint(api_key: str) -> str:
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+
+
+def _openrouter_connection_key(settings: Settings) -> _OpenRouterConnectionKey:
+    if not settings.openrouter_api_key:
+        raise RuntimeError("OpenRouter API key unavailable")
+    return _OpenRouterConnectionKey(
+        provider="openrouter",
+        base_url=settings.openrouter_base_url,
+        api_key_fingerprint=_api_key_fingerprint(settings.openrouter_api_key),
+    )
+
+
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+
+def _build_sync_http_client() -> Any:
+    import httpx
+
+    return httpx.Client()
+
+
+def _build_async_http_client() -> Any:
+    import httpx
+
+    return httpx.AsyncClient()
+
+
+def _cached_openrouter_http_clients(settings: Settings) -> dict[str, Any]:
+    key = _openrouter_connection_key(settings)
+    loop = _running_loop()
+    with _OPENROUTER_CONNECTIONS_LOCK:
+        resources = _OPENROUTER_CONNECTIONS.get(key)
+        if resources is None:
+            resources = _OpenRouterConnectionResources(
+                http_client=_build_sync_http_client()
+            )
+            _OPENROUTER_CONNECTIONS[key] = resources
+
+        clients: dict[str, Any] = {"http_client": resources.http_client}
+        if loop is None:
+            return clients
+
+        loop_id = id(loop)
+        scoped_client = resources.http_async_clients.get(loop_id)
+        if scoped_client is None or scoped_client.loop_ref() is not loop:
+            scoped_client = _LoopScopedAsyncClient(
+                loop_ref=weakref.ref(loop),
+                client=_build_async_http_client(),
+            )
+            resources.http_async_clients[loop_id] = scoped_client
+        clients["http_async_client"] = scoped_client.client
+        return clients
 
 
 def build_chat_openai_kwargs(
@@ -53,7 +144,7 @@ def build_chat_ollama_kwargs(
     return kwargs
 
 
-def build_actor_chat_model(
+def build_chat_model(
     *,
     settings: Settings,
     llm_settings: LLMSettings,
@@ -62,12 +153,13 @@ def build_actor_chat_model(
     if provider == "openrouter":
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(
-            **build_chat_openai_kwargs(
-                settings=settings,
-                llm_settings=llm_settings,
-            )
+        kwargs = build_chat_openai_kwargs(
+            settings=settings,
+            llm_settings=llm_settings,
         )
+        kwargs.update(_cached_openrouter_http_clients(settings))
+        return ChatOpenAI(**kwargs)
+
     if provider == "ollama":
         from langchain_ollama import ChatOllama
 
@@ -78,4 +170,12 @@ def build_actor_chat_model(
             )
         )
 
-    raise RuntimeError(f"unsupported actor LLM provider: {provider}")
+    raise RuntimeError(f"unsupported LLM provider: {provider}")
+
+
+def build_actor_chat_model(
+    *,
+    settings: Settings,
+    llm_settings: LLMSettings,
+) -> Any:
+    return build_chat_model(settings=settings, llm_settings=llm_settings)
