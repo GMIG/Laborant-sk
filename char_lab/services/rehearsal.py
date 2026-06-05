@@ -15,7 +15,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from char_lab.async_limits import AsyncLimits
 from char_lab.config import Settings, load_settings, merge_llm_settings
 from char_lab.corpus.service import CorpusService
-from char_lab.llm.client import build_chat_openai_kwargs
+from char_lab.llm.client import build_chat_model
 from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -201,13 +201,9 @@ class RehearsalService:
             actor, scene, resolved_evidence_category_count
         )
 
-        from langchain_openai import ChatOpenAI
-
-        chat = ChatOpenAI(
-            **build_chat_openai_kwargs(
-                settings=self.settings,
-                llm_settings=effective_llm,
-            )
+        chat = build_chat_model(
+            settings=self.settings,
+            llm_settings=effective_llm,
         )
         response = await chat.ainvoke(
             [
@@ -325,13 +321,9 @@ class RehearsalService:
         system_prompt = effective_llm.prompt_path.read_text(encoding="utf-8")
         human_prompt = _post_read_human_input(actor, scene, fragments)
 
-        from langchain_openai import ChatOpenAI
-
-        chat = ChatOpenAI(
-            **build_chat_openai_kwargs(
-                settings=self.settings,
-                llm_settings=effective_llm,
-            )
+        chat = build_chat_model(
+            settings=self.settings,
+            llm_settings=effective_llm,
         )
         response = await chat.ainvoke(
             [

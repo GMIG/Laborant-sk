@@ -190,6 +190,34 @@ def _query_response(actor_name: str, count: int = 3) -> str:
     )
 
 
+def _fake_openrouter_kwargs(llm_settings: LLMSettings) -> dict[str, object]:
+    kwargs: dict[str, object] = {
+        "model": llm_settings.model,
+        "temperature": llm_settings.temperature,
+        "max_completion_tokens": llm_settings.max_tokens,
+    }
+    if llm_settings.reasoning is not None:
+        kwargs["reasoning"] = llm_settings.reasoning
+    return kwargs
+
+
+def _install_rehearsal_chat_model(
+    monkeypatch: pytest.MonkeyPatch,
+    chat_cls: type[Any],
+) -> None:
+    def fake_build_chat_model(
+        *,
+        settings: Settings,
+        llm_settings: LLMSettings,
+    ) -> object:
+        return chat_cls(**_fake_openrouter_kwargs(llm_settings))
+
+    monkeypatch.setattr(
+        "char_lab.services.rehearsal.build_chat_model",
+        fake_build_chat_model,
+    )
+
+
 def _install_rehearsal_chat(monkeypatch) -> None:
     class FakeChatOpenAI:
         def __init__(self, **kwargs: object) -> None:
@@ -227,7 +255,7 @@ def _install_rehearsal_chat(monkeypatch) -> None:
             )
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
 
 
 def test_pre_read_query_requires_configured_model(tmp_path):
@@ -263,7 +291,7 @@ def test_pre_read_query_uses_configured_query_count(tmp_path, monkeypatch):
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
     service = RehearsalService(
         corpus_service=FakeCorpusService(),
         settings=_settings(tmp_path, query_count=4, pre_read_model="query-model"),
@@ -326,7 +354,7 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
     prompt_path = tmp_path / "pre_read.md"
     prompt_path.write_text("SYSTEM PROMPT", encoding="utf-8")
     service = RehearsalService(
@@ -373,6 +401,85 @@ def test_pre_read_llm_uses_configured_query_count(tmp_path, monkeypatch):
     }
 
 
+def test_pre_read_query_builds_chat_model_through_dispatcher(tmp_path, monkeypatch):
+    captured: dict[str, Any] = {}
+    raw_response = json.dumps(
+        {
+            "queries": [
+                {
+                    "selected_category": "relationships",
+                    "why_this_category": "first",
+                    "query": "Anna relationships attachment conflict",
+                }
+            ]
+        }
+    )
+
+    class FakeChat:
+        async def ainvoke(
+            self, messages: object, config: object | None = None
+        ) -> object:
+            captured["messages"] = messages
+            captured["config"] = config
+
+            class Response:
+                content = raw_response
+
+            return Response()
+
+    def fake_build_chat_model(
+        *,
+        settings: Settings,
+        llm_settings: LLMSettings,
+    ) -> FakeChat:
+        captured["settings"] = settings
+        captured["llm_settings"] = llm_settings
+        return FakeChat()
+
+    monkeypatch.setattr(
+        "char_lab.services.rehearsal.build_chat_model",
+        fake_build_chat_model,
+    )
+    prompt_path = tmp_path / "pre_read.md"
+    prompt_path.write_text("SYSTEM PROMPT", encoding="utf-8")
+    settings = Settings(
+        project_root=tmp_path,
+        corpora_dir=tmp_path / "corpora",
+        runs_dir=tmp_path / "runs",
+        openrouter_api_key="test-key",
+        rehearsal_pre_read=LLMSettings(
+            model="query-model",
+            temperature=0,
+            max_tokens=800,
+            prompt_path=prompt_path,
+        ),
+        rehearsal_pre_read_query_count=1,
+    )
+    service = RehearsalService(
+        corpus_service=FakeCorpusService(),
+        settings=settings,
+        query_prompt_path=prompt_path,
+        runs_dir=tmp_path / "runs",
+    )
+    actor = ActorConfig(
+        actor_id="actor-anna",
+        character_name="Performer Anna",
+        based_on_character="Anna",
+        source_corpus_id="corpus-a",
+    )
+
+    query_plan = _run(service.generate_pre_read_query(actor, _scene()))
+
+    assert query_plan.items[0].query == "Anna relationships attachment conflict"
+    assert captured["settings"] is settings
+    assert captured["llm_settings"] == LLMSettings(
+        model="query-model",
+        temperature=0,
+        max_tokens=800,
+        prompt_path=prompt_path,
+    )
+
+
 def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatch):
     captured: dict[str, Any] = {}
     raw_response = _query_response("Anna", count=1)
@@ -391,7 +498,7 @@ def test_pre_read_llm_uses_explicit_evidence_category_count(tmp_path, monkeypatc
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
     service = RehearsalService(
         corpus_service=FakeCorpusService(),
         settings=_settings(tmp_path, query_count=4, pre_read_model="query-model"),
@@ -444,7 +551,7 @@ def test_pre_read_uses_effective_llm_settings_and_reasoning(tmp_path, monkeypatc
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChat)
+    _install_rehearsal_chat_model(monkeypatch, FakeChat)
     settings = Settings(
         project_root=tmp_path,
         openrouter_api_key="key",
@@ -515,7 +622,7 @@ def test_pre_read_llm_count_mismatch_raises(tmp_path, monkeypatch):
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
     prompt_path = tmp_path / "pre_read.md"
     prompt_path.write_text("SYSTEM PROMPT", encoding="utf-8")
     service = RehearsalService(
@@ -992,7 +1099,7 @@ def test_post_read_llm_uses_system_prompt_file_and_human_runtime_input(
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChatOpenAI)
+    _install_rehearsal_chat_model(monkeypatch, FakeChatOpenAI)
     prompt_path = tmp_path / "post_read.md"
     prompt_path.write_text(
         "SYSTEM PROMPT WITH UNRENDERED {character_name}",
@@ -1081,7 +1188,7 @@ def test_post_read_uses_effective_llm_settings_without_reasoning_key(
 
             return Response()
 
-    monkeypatch.setattr("langchain_openai.ChatOpenAI", FakeChat)
+    _install_rehearsal_chat_model(monkeypatch, FakeChat)
     settings = Settings(
         project_root=tmp_path,
         openrouter_api_key="key",
