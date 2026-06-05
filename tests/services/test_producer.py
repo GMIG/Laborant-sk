@@ -492,6 +492,67 @@ def test_producer_agent_sends_active_session_state_to_model(tmp_path):
     assert "rehearsal_result_count: 0" in message_text
 
 
+def test_producer_agent_builds_agent_app_through_dispatcher(tmp_path, monkeypatch):
+    captured: dict[str, Any] = {}
+    fake_chat = object()
+
+    class FakeBuiltAgentApp:
+        async def ainvoke(
+            self,
+            input_payload: dict[str, object],
+            config: object | None = None,
+        ) -> dict[str, list[AIMessage]]:
+            captured["input_payload"] = input_payload
+            captured["config"] = config
+            return {"messages": [AIMessage(content="No action.")]}
+
+    def fake_build_chat_model(
+        *,
+        settings: Settings,
+        llm_settings: LLMSettings,
+    ) -> object:
+        captured["settings"] = settings
+        captured["llm_settings"] = llm_settings
+        return fake_chat
+
+    def fake_create_agent(
+        *,
+        model: object,
+        tools: list[object],
+        system_prompt: str,
+    ) -> FakeBuiltAgentApp:
+        captured["model"] = model
+        captured["tools"] = tools
+        captured["system_prompt"] = system_prompt
+        return FakeBuiltAgentApp()
+
+    monkeypatch.setattr(
+        "char_lab.services.producer.build_chat_model",
+        fake_build_chat_model,
+    )
+    monkeypatch.setattr("char_lab.services.producer.create_agent", fake_create_agent)
+    settings = _settings(tmp_path)
+    agent = ProducerAgent(
+        session=_session(),
+        session_service=FakeSessionService(),
+        settings=settings,
+    )
+
+    result = _run(agent.ainvoke("what can we do next?"))
+
+    assert result.message == "No action."
+    assert captured["settings"] is settings
+    assert captured["llm_settings"] == LLMSettings(
+        model="producer-model",
+        temperature=0,
+        max_tokens=200,
+        prompt_path=settings.producer_agent.prompt_path,
+    )
+    assert captured["model"] is fake_chat
+    assert captured["system_prompt"] == "PRODUCER SYSTEM PROMPT"
+    assert len(captured["tools"]) == 3
+
+
 def test_producer_agent_passes_safe_model_callback_metadata(tmp_path):
     app = FakeAgentApp({"messages": [AIMessage(content="No action.")]})
     agent = ProducerAgent(

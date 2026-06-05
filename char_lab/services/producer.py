@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langchain_core.tools import BaseTool, tool
 
 from char_lab.config import Settings, load_settings, merge_llm_settings
-from char_lab.llm.client import build_chat_openai_kwargs
+from char_lab.llm.client import build_chat_model
 from char_lab.models import (
     CoreSession,
     LLMSettings,
@@ -457,13 +457,9 @@ class ProducerAgent:
         if settings.prompt_path is None:
             raise RuntimeError("producer agent prompt path unavailable")
 
-        from langchain_openai import ChatOpenAI
-
-        chat = ChatOpenAI(
-            **build_chat_openai_kwargs(
-                settings=self.settings,
-                llm_settings=settings,
-            )
+        chat = build_chat_model(
+            settings=self.settings,
+            llm_settings=settings,
         )
         system_prompt = settings.prompt_path.read_text(encoding="utf-8")
         return create_agent(
