@@ -1,6 +1,12 @@
 {
   "typeCheckingMode": "basic",
-  "include": ["char_lab", "scripts", "tests", "char_lab_streamlit"],
+  "include": [
+    "char_lab",
+    "scripts",
+    "tests",
+    "char_lab_streamlit",
+    "toy_math_domain"
+  ],
   "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
   "venvPath": ".",
   "venv": ".venv",

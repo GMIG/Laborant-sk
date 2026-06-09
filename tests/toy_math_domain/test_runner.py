@@ -31,7 +31,9 @@ def test_run_math_model_invokes_provider_dispatcher(
     captured: dict[str, Any] = {}
 
     class FakeChat:
-        async def ainvoke(self, messages: object, config: object = None) -> FakeResponse:
+        async def ainvoke(
+            self, messages: object, config: object = None
+        ) -> FakeResponse:
             captured["messages"] = messages
             captured["config"] = config
             return FakeResponse("5")
@@ -45,8 +47,12 @@ def test_run_math_model_invokes_provider_dispatcher(
         captured["llm_settings"] = llm_settings
         return FakeChat()
 
-    monkeypatch.setattr("toy_math_domain.runner.load_settings", lambda: _settings(tmp_path))
-    monkeypatch.setattr("toy_math_domain.runner.build_chat_model", fake_build_chat_model)
+    monkeypatch.setattr(
+        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+    )
+    monkeypatch.setattr(
+        "toy_math_domain.runner.build_chat_model", fake_build_chat_model
+    )
 
     result = run_math_model(
         ArithmeticOperation(a=2, b=3, operation="add"),
@@ -75,7 +81,9 @@ def test_run_math_model_returns_failed_result_when_model_build_fails(
     def raise_build_error(*, settings: Settings, llm_settings: LLMSettings) -> object:
         raise RuntimeError("provider unavailable")
 
-    monkeypatch.setattr("toy_math_domain.runner.load_settings", lambda: _settings(tmp_path))
+    monkeypatch.setattr(
+        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+    )
     monkeypatch.setattr("toy_math_domain.runner.build_chat_model", raise_build_error)
 
     result = run_math_model(
@@ -96,11 +104,15 @@ def test_run_math_model_returns_failed_result_on_timeout(
     monkeypatch,
 ) -> None:
     class SlowChat:
-        async def ainvoke(self, messages: object, config: object = None) -> FakeResponse:
+        async def ainvoke(
+            self, messages: object, config: object = None
+        ) -> FakeResponse:
             await asyncio.sleep(0.05)
             return FakeResponse("5")
 
-    monkeypatch.setattr("toy_math_domain.runner.load_settings", lambda: _settings(tmp_path))
+    monkeypatch.setattr(
+        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+    )
     monkeypatch.setattr(
         "toy_math_domain.runner.build_chat_model",
         lambda *, settings, llm_settings: SlowChat(),

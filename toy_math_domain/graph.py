@@ -29,6 +29,25 @@ class MathGraphState(TypedDict):
     observations: NotRequired[list[Observation]]
 
 
+def _require_task(
+    state: MathGraphState,
+) -> tuple[ArithmeticOperation, ProblemPresentation, str, ModelProvider]:
+    operation = state.get("operation")
+    presentation = state.get("presentation")
+    model = state.get("model")
+    provider = state.get("provider")
+    if operation is None or presentation is None or model is None or provider is None:
+        raise RuntimeError("math graph task state is incomplete")
+    return operation, presentation, model, provider
+
+
+def _require_result(state: MathGraphState) -> MathModelResult:
+    result = state.get("result")
+    if result is None:
+        raise RuntimeError("math graph result is unavailable")
+    return result
+
+
 def prepare_task(state: MathGraphState) -> MathGraphState:
     return {
         "operation": state.get(
@@ -45,21 +64,22 @@ def prepare_task(state: MathGraphState) -> MathGraphState:
 
 
 def run_model(state: MathGraphState) -> MathGraphState:
+    operation, presentation, model, provider = _require_task(state)
     result = run_math_model(
-        state["operation"],
-        state["presentation"],
-        model=state["model"],
-        provider=state["provider"],
+        operation,
+        presentation,
+        model=model,
+        provider=provider,
     )
     return {"result": result}
 
 
 def evaluate_exact_answer_node(state: MathGraphState) -> MathGraphState:
-    return {"exact_observations": evaluate_exact_answer(state["result"])}
+    return {"exact_observations": evaluate_exact_answer(_require_result(state))}
 
 
 def evaluate_format_compliance_node(state: MathGraphState) -> MathGraphState:
-    return {"format_observations": evaluate_format_compliance(state["result"])}
+    return {"format_observations": evaluate_format_compliance(_require_result(state))}
 
 
 def collect_results(state: MathGraphState) -> MathGraphState:

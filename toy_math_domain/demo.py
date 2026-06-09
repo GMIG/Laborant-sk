@@ -79,7 +79,9 @@ def run_demo(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the toy math LLM demo.")
-    parser.add_argument("--provider", choices=["ollama", "openrouter"], default="ollama")
+    parser.add_argument(
+        "--provider", choices=["ollama", "openrouter"], default="ollama"
+    )
     parser.add_argument("--model", default="llama3.2:3b")
     parser.add_argument("--timeout-seconds", type=float, default=5.0)
     args = parser.parse_args(argv)
