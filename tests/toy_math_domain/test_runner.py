@@ -109,6 +109,8 @@ def test_run_math_model_returns_failed_result_on_timeout(
     result = run_math_model(
         ArithmeticOperation(a=2, b=3, operation="add"),
         ProblemPresentation(wording="plain", answer_format="integer_only"),
+        provider="openrouter",
+        model="openai/test-model",
         timeout_seconds=0.001,
     )
 
