@@ -17,6 +17,7 @@ from toy_math_domain.models import (
     ProblemPresentation,
 )
 from toy_math_domain.prompts import build_math_prompt
+from toy_math_domain.runner import run_math_model
 
 __all__ = [
     "ArithmeticOperation",
@@ -27,4 +28,5 @@ __all__ = [
     "build_math_prompt",
     "evaluate_exact_answer",
     "evaluate_format_compliance",
+    "run_math_model",
 ]
