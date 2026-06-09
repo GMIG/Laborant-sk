@@ -5,6 +5,10 @@ is shown to the model. run_math_model executes the model call. The evaluators
 measure correctness and output-format compliance separately.
 """
 
+from toy_math_domain.evaluators import (
+    evaluate_exact_answer,
+    evaluate_format_compliance,
+)
 from toy_math_domain.models import (
     ArithmeticOperation,
     MathModelResult,
@@ -21,4 +25,6 @@ __all__ = [
     "Observation",
     "ProblemPresentation",
     "build_math_prompt",
+    "evaluate_exact_answer",
+    "evaluate_format_compliance",
 ]
