@@ -1,0 +1,22 @@
+"""Toy arithmetic domain for testing LLMs on simple arithmetic.
+
+ArithmeticOperation defines the task. ProblemPresentation defines how the task
+is shown to the model. run_math_model executes the model call. The evaluators
+measure correctness and output-format compliance separately.
+"""
+
+from toy_math_domain.models import (
+    ArithmeticOperation,
+    MathModelResult,
+    ModelProvider,
+    Observation,
+    ProblemPresentation,
+)
+
+__all__ = [
+    "ArithmeticOperation",
+    "MathModelResult",
+    "ModelProvider",
+    "Observation",
+    "ProblemPresentation",
+]
