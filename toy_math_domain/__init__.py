@@ -12,6 +12,7 @@ from toy_math_domain.models import (
     Observation,
     ProblemPresentation,
 )
+from toy_math_domain.prompts import build_math_prompt
 
 __all__ = [
     "ArithmeticOperation",
@@ -19,4 +20,5 @@ __all__ = [
     "ModelProvider",
     "Observation",
     "ProblemPresentation",
+    "build_math_prompt",
 ]
