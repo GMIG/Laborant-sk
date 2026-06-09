@@ -110,7 +110,7 @@ omitted in older saved sessions, actor turns continue to use OpenRouter.
 The core runtime package is `char_lab/`.
 
 - `char_lab/models.py` contains the shared Pydantic contracts.
-- `char_lab/config.py`, `char_lab/runtime_logging.py`, `char_lab/async_limits.py`, and `char_lab/run_logger.py` contain shared settings, runtime, and artifact helpers.
+- `char_lab/config.py`, `char_lab/runtime_logging.py`, and `char_lab/async_limits.py` contain shared settings and runtime helpers.
 - `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
 - `char_lab/llm/` owns model/client construction helpers.
 - `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.

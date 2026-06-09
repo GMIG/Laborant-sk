@@ -36,7 +36,7 @@ If Git reports an existing `.git/packed-refs.lock`, inspect running Git processe
 - Modify `char_lab/llm/client.py`
   - Keep provider-specific kwargs builders.
   - Add `build_chat_model`.
-  - Keep `build_actor_chat_model` as a wrapper around `build_chat_model`.
+  - Use `build_chat_model` as the single public chat model construction helper.
   - Add OpenRouter HTTP client cache keyed by connection identity and async event-loop scope.
 
 - Modify `char_lab/services/rehearsal.py`
@@ -85,7 +85,6 @@ from pydantic import SecretStr
 from char_lab.config import Settings
 from char_lab.llm import client as client_module
 from char_lab.llm.client import (
-    build_actor_chat_model,
     build_chat_model,
     build_chat_ollama_kwargs,
     build_chat_openai_kwargs,
@@ -308,39 +307,9 @@ def test_build_chat_model_uses_separate_async_clients_for_separate_event_loops(
     assert captured[1]["http_async_client"] is async_clients[1]
 ```
 
-- [ ] **Step 7: Add wrapper delegation test**
-
-Add this test before `test_build_actor_chat_model_defaults_to_openrouter`:
-
-```python
-def test_build_actor_chat_model_delegates_to_generic_dispatcher(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    captured: dict[str, object] = {}
-    sentinel_chat = object()
-
-    def fake_build_chat_model(
-        *,
-        settings: Settings,
-        llm_settings: LLMSettings,
-    ) -> object:
-        captured["settings"] = settings
-        captured["llm_settings"] = llm_settings
-        return sentinel_chat
-
-    monkeypatch.setattr(client_module, "build_chat_model", fake_build_chat_model)
-    settings = _settings(tmp_path, api_key="test-key")
-    llm_settings = LLMSettings(model="model-a")
-
-    chat = build_actor_chat_model(settings=settings, llm_settings=llm_settings)
-
-    assert chat is sentinel_chat
-    assert captured == {"settings": settings, "llm_settings": llm_settings}
-```
-
 - [ ] **Step 8: Add generic Ollama dispatch test**
 
-Add this test after `test_build_actor_chat_model_uses_ollama_provider`:
+Add this test after the OpenRouter dispatcher tests:
 
 ```python
 def test_build_chat_model_uses_ollama_provider(
@@ -377,7 +346,7 @@ def test_build_chat_model_uses_ollama_provider(
 
 - [ ] **Step 9: Update unknown-provider test to cover generic dispatcher**
 
-Replace `test_build_actor_chat_model_rejects_unknown_provider` with:
+Add this generic unknown-provider test:
 
 ```python
 def test_build_chat_model_rejects_unknown_provider(tmp_path: Path) -> None:
@@ -625,14 +594,6 @@ def build_chat_model(
         )
 
     raise RuntimeError(f"unsupported LLM provider: {provider}")
-
-
-def build_actor_chat_model(
-    *,
-    settings: Settings,
-    llm_settings: LLMSettings,
-) -> Any:
-    return build_chat_model(settings=settings, llm_settings=llm_settings)
 ```
 
 - [ ] **Step 3: Run client tests**
@@ -1061,14 +1022,14 @@ Expected: no output.
 Run:
 
 ```powershell
-rg -n "ChatOpenAI|ChatOllama|build_chat_model|build_actor_chat_model|build_chat_openai_kwargs" char_lab
+rg -n "ChatOpenAI|ChatOllama|build_chat_model|build_chat_openai_kwargs" char_lab
 ```
 
 Expected:
 
 ```text
-char_lab\llm\client.py contains ChatOpenAI, ChatOllama, build_chat_model, build_actor_chat_model, build_chat_openai_kwargs
-char_lab\services\actor.py imports build_actor_chat_model
+char_lab\llm\client.py contains ChatOpenAI, ChatOllama, build_chat_model, build_chat_openai_kwargs
+char_lab\services\actor.py imports build_chat_model
 char_lab\services\rehearsal.py imports build_chat_model
 char_lab\services\producer.py imports build_chat_model
 ```
@@ -1124,7 +1085,6 @@ Expected: Commit succeeds when there are staged verification fixes. If there are
 
 - `char_lab/llm/client.py` is the only runtime module that imports `ChatOpenAI` or `ChatOllama`.
 - `build_chat_model` is the general dispatcher.
-- `build_actor_chat_model` delegates to `build_chat_model`.
 - OpenRouter connection resources are lazy and reused across generation setting changes.
 - OpenRouter async resources are not reused across different event-loop scopes.
 - Rehearsal and ProducerAgent services no longer construct `ChatOpenAI` directly.

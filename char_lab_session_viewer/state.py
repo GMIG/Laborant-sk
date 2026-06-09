@@ -5,6 +5,11 @@ from typing import Any
 from char_lab.config import Settings
 from char_lab.models import CoreSession
 from char_lab_session_viewer.commands import PartialRehearsalState
+from char_lab_session_viewer.runtime import (
+    SessionViewerRuntime,
+    build_session_viewer_runtime,
+    session_viewer_runtime_signature,
+)
 from char_lab_session_viewer.session_editor import (
     make_draft_session,
     session_to_json_text,
@@ -28,6 +33,7 @@ DIRECTOR_INSTRUCTION_KEY = "director_instruction"
 MAX_TURNS_KEY = "max_turns"
 SELECTED_ACTOR_KEY = "selected_actor"
 SETTINGS_STATUS_KEY = "settings_status"
+RUNTIME_KEY = "runtime"
 
 
 def namespace_key(namespace: str, key: str) -> str:
@@ -77,6 +83,28 @@ def active_settings(session_state: dict[str, Any], namespace: str) -> Settings:
     if not isinstance(value, Settings):
         raise TypeError("viewer settings state is not Settings")
     return value
+
+
+def active_runtime(
+    session_state: dict[str, Any],
+    namespace: str,
+    settings: Settings,
+) -> SessionViewerRuntime:
+    key = namespace_key(namespace, RUNTIME_KEY)
+    signature = session_viewer_runtime_signature(settings)
+    existing = session_state.get(key)
+    if existing is None:
+        runtime = build_session_viewer_runtime(settings)
+        session_state[key] = runtime
+        return runtime
+    if not isinstance(existing, SessionViewerRuntime):
+        raise TypeError("viewer runtime state is not a SessionViewerRuntime")
+    if existing.settings_signature == signature:
+        return existing
+    existing.close()
+    runtime = build_session_viewer_runtime(settings)
+    session_state[key] = runtime
+    return runtime
 
 
 def replace_active_session(

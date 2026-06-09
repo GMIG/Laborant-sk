@@ -6,7 +6,7 @@ from pathlib import Path
 from langchain_core.prompts import ChatPromptTemplate
 
 from char_lab.config import Settings, load_settings, merge_llm_settings
-from char_lab.llm.client import build_actor_chat_model
+from char_lab.llm.client import build_chat_model
 from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -145,7 +145,7 @@ class ActorService:
             director_instruction=director_instruction,
         )
 
-        chat = build_actor_chat_model(
+        chat = build_chat_model(
             settings=self.settings,
             llm_settings=settings,
         )

@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable
 import inspect
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from char_lab.models import CoreSession, Scene
+from char_lab_session_viewer import session_page as page_module
+from char_lab_session_viewer import state
+from char_lab_session_viewer.commands import PartialRehearsalState
 from char_lab_session_viewer.session_editor import SessionJsonError
 from char_lab_session_viewer.session_page import (
     render_session_page,
@@ -63,12 +68,54 @@ class FakeUpload:
         return self._content
 
 
+class FakeRuntime:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def run(self, awaitable: Awaitable[Any]) -> PartialRehearsalState:
+        self.calls += 1
+        close = getattr(awaitable, "close", None)
+        if callable(close):
+            close()
+        return PartialRehearsalState(error="from-runtime")
+
+
 def _session(session_id: str = "session-a") -> CoreSession:
     return CoreSession(
         session_id=session_id,
         scene=Scene(scene_id="scene-a", description="A room."),
         actors=[],
     )
+
+
+def test_run_stage_uses_runtime_runner(monkeypatch: pytest.MonkeyPatch) -> None:
+    session_state: dict[str, Any] = {
+        state.namespace_key("viewer", state.PARTIALS_KEY): {}
+    }
+    runtime = FakeRuntime()
+
+    async def make_partial() -> PartialRehearsalState:
+        return PartialRehearsalState(error="direct-await")
+
+    monkeypatch.setattr(page_module, "_session_state", lambda: session_state)
+
+    page_module._run_stage(
+        "viewer",
+        "actor-a",
+        cast(Any, runtime),
+        make_partial(),
+        "Stage completed.",
+    )
+
+    assert runtime.calls == 1
+    assert session_state["viewer:partials"]["actor-a"].error == "from-runtime"
+    assert session_state["viewer:last_status"] == "Stage completed."
+
+
+def test_session_page_does_not_call_asyncio_run_directly() -> None:
+    source = inspect.getsource(page_module)
+
+    assert "asyncio.run" not in source
 
 
 def test_session_from_uploaded_json_validates_core_session() -> None:

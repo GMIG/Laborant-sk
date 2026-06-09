@@ -2,10 +2,11 @@
 
 ## Context
 
-Character Lab currently has multiple LLM construction paths. `ActorService`
-uses `char_lab.llm.client.build_actor_chat_model`, while `RehearsalService` and
-`ProducerAgent` still import and instantiate `ChatOpenAI` directly. This spreads
-provider dispatch, OpenRouter kwargs, and construction policy across services.
+Character Lab previously had multiple LLM construction paths. Actor,
+rehearsal, and producer services now route chat model construction through
+`char_lab.llm.client.build_chat_model`. Keeping a single public dispatcher avoids
+spreading provider dispatch, OpenRouter kwargs, and construction policy across
+services.
 
 The goal is to move chat model construction into one small dispatcher in
 `char_lab/llm/client.py` and make construction lazy. The dispatcher should reuse
@@ -84,9 +85,8 @@ def build_chat_model(
 ) -> Any: ...
 ```
 
-`build_actor_chat_model` will remain as a compatibility wrapper around
-`build_chat_model` so existing actor call sites and tests can migrate
-incrementally without preserving a separate construction path.
+`build_chat_model` is the only public chat model construction helper. Actor,
+rehearsal, and producer services all call this dispatcher directly.
 
 The dispatcher will:
 
@@ -97,10 +97,8 @@ The dispatcher will:
 4. Attach cached connection resources where useful.
 5. Return the appropriate LangChain chat model instance.
 
-Direct `ChatOpenAI` imports in `RehearsalService` and `ProducerAgent` will be
-replaced with calls to `build_chat_model`. `ActorService` can keep using
-`build_actor_chat_model` because that wrapper will delegate to the same
-dispatcher.
+Direct `ChatOpenAI` imports in services will be replaced with calls to
+`build_chat_model`.
 
 ## Cache Boundary
 

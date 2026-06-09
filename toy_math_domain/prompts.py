@@ -3,7 +3,7 @@ from __future__ import annotations
 from toy_math_domain.models import ArithmeticOperation, ProblemPresentation
 
 
-_DISTRACTOR_SENTENCE = "The notebook on the table is blue."
+_DISTRACTOR_SENTENCE = "This is an elefant."
 
 
 def _answer_instruction(presentation: ProblemPresentation) -> str:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 import re
 from typing import Any, cast
@@ -12,7 +11,6 @@ from char_lab.models import CoreSession
 from char_lab_session_viewer import state
 from char_lab_session_viewer.commands import (
     actor_by_id,
-    build_rehearsal_service,
     commit_actor_rehearsal_result,
     generate_post_read_instruction,
     generate_pre_read_query,
@@ -27,6 +25,7 @@ from char_lab_session_viewer.components import (
 )
 from char_lab_session_viewer.editor_adapter import json_editor
 from char_lab_session_viewer.handoff import HandoffError, resolve_initial_session
+from char_lab_session_viewer.runtime import SessionViewerRuntime
 from char_lab_session_viewer.session_editor import (
     SessionJsonError,
     apply_session_json,
@@ -271,7 +270,15 @@ def _render_runtime_commands(namespace: str) -> None:
         key=state.namespace_key(namespace, "full_rehearsal"),
     ):
         try:
-            updated = asyncio.run(run_full_rehearsal(session, settings))
+            runtime = state.active_runtime(session_state, namespace, settings)
+            updated = runtime.run(
+                run_full_rehearsal(
+                    session,
+                    settings,
+                    rehearsal_service=runtime.rehearsal_service,
+                    take_manager=runtime.take_manager,
+                )
+            )
         except Exception as exc:
             state.set_error(session_state, namespace, str(exc))
             return
@@ -304,7 +311,8 @@ def _render_runtime_commands(namespace: str) -> None:
     )
     if st.button("Run take", key=state.namespace_key(namespace, "run_take")):
         try:
-            updated = asyncio.run(
+            runtime = state.active_runtime(session_state, namespace, settings)
+            updated = runtime.run(
                 run_take(
                     session,
                     settings,
@@ -323,6 +331,8 @@ def _render_runtime_commands(namespace: str) -> None:
                             session.default_max_turns or 1,
                         )
                     ),
+                    rehearsal_service=runtime.rehearsal_service,
+                    take_manager=runtime.take_manager,
                 )
             )
         except Exception as exc:
@@ -338,17 +348,23 @@ def _render_stage_buttons(namespace: str, actor_id: str) -> None:
     settings = state.active_settings(session_state, namespace)
     actor = actor_by_id(session, actor_id)
     partial = state.actor_partial(session_state, namespace, actor_id)
-    service = build_rehearsal_service(settings)
     col_pre, col_retrieve, col_post, col_commit = st.columns(4)
     with col_pre:
         if st.button(
             "Generate pre-read query",
             key=state.namespace_key(namespace, f"pre_{actor_id}"),
         ):
+            runtime = state.active_runtime(session_state, namespace, settings)
             _run_stage(
                 namespace,
                 actor_id,
-                generate_pre_read_query(service, session, actor, partial),
+                runtime,
+                generate_pre_read_query(
+                    runtime.rehearsal_service,
+                    session,
+                    actor,
+                    partial,
+                ),
                 "Pre-read query generated.",
             )
     with col_retrieve:
@@ -356,11 +372,13 @@ def _render_stage_buttons(namespace: str, actor_id: str) -> None:
             "Retrieve rehearsal fragments",
             key=state.namespace_key(namespace, f"retrieve_{actor_id}"),
         ):
+            runtime = state.active_runtime(session_state, namespace, settings)
             _run_stage(
                 namespace,
                 actor_id,
+                runtime,
                 retrieve_rehearsal_fragments(
-                    service,
+                    runtime.rehearsal_service,
                     actor,
                     partial,
                     top_k=session.rehearsal_top_k,
@@ -372,10 +390,17 @@ def _render_stage_buttons(namespace: str, actor_id: str) -> None:
             "Generate post-read instruction",
             key=state.namespace_key(namespace, f"post_{actor_id}"),
         ):
+            runtime = state.active_runtime(session_state, namespace, settings)
             _run_stage(
                 namespace,
                 actor_id,
-                generate_post_read_instruction(service, session, actor, partial),
+                runtime,
+                generate_post_read_instruction(
+                    runtime.rehearsal_service,
+                    session,
+                    actor,
+                    partial,
+                ),
                 "Post-read instruction generated.",
             )
     with col_commit:
@@ -396,10 +421,16 @@ def _render_stage_buttons(namespace: str, actor_id: str) -> None:
             )
 
 
-def _run_stage(namespace: str, actor_id: str, awaitable: Any, message: str) -> None:
+def _run_stage(
+    namespace: str,
+    actor_id: str,
+    runtime: SessionViewerRuntime,
+    awaitable: Any,
+    message: str,
+) -> None:
     session_state = _session_state()
     try:
-        partial = asyncio.run(awaitable)
+        partial = runtime.run(awaitable)
     except Exception as exc:
         state.set_error(session_state, namespace, str(exc))
         return

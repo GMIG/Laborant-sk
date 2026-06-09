@@ -8,11 +8,13 @@ from toy_math_domain.evaluators import (
     evaluate_format_compliance,
 )
 from toy_math_domain.models import (
+    AnswerFormat,
     ArithmeticOperation,
     MathModelResult,
     ModelProvider,
     Observation,
     ProblemPresentation,
+    PresentationWording,
 )
 from toy_math_domain.runner import run_math_model
 
@@ -36,6 +38,19 @@ def _operation_label(operation: ArithmeticOperation) -> str:
     return f"{operation.a} {operation.operation} {operation.b}"
 
 
+def _build_presentation(
+    *,
+    wording: PresentationWording,
+    answer_format: AnswerFormat,
+    include_distractor: bool,
+) -> ProblemPresentation:
+    return ProblemPresentation(
+        wording=wording,
+        answer_format=answer_format,
+        include_distractor=include_distractor,
+    )
+
+
 def _format_row(result: MathModelResult, observations: list[Observation]) -> str:
     exact = _metric_value(observations, "exact_answer")
     format_ok = _metric_value(observations, "format_compliance")
@@ -55,16 +70,21 @@ def run_demo(
     provider: ModelProvider = "ollama",
     model: str = "llama3.2:3b",
     timeout_seconds: float = 5.0,
+    presentation: ProblemPresentation | None = None,
+    wording: PresentationWording = "plain",
+    answer_format: AnswerFormat = "integer_only",
+    include_distractor: bool = False,
 ) -> list[tuple[MathModelResult, list[Observation]]]:
-    presentation = ProblemPresentation(
-        wording="plain",
-        answer_format="integer_only",
+    resolved_presentation = presentation or _build_presentation(
+        wording=wording,
+        answer_format=answer_format,
+        include_distractor=include_distractor,
     )
     rows: list[tuple[MathModelResult, list[Observation]]] = []
     for operation in _example_operations():
         result = run_math_model(
             operation,
-            presentation,
+            resolved_presentation,
             model=model,
             provider=provider,
             timeout_seconds=timeout_seconds,
@@ -84,12 +104,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--model", default="llama3.2:3b")
     parser.add_argument("--timeout-seconds", type=float, default=5.0)
+    parser.add_argument("--wording", choices=["plain", "word_problem"], default="plain")
+    parser.add_argument(
+        "--answer-format",
+        choices=["integer_only", "json"],
+        default="integer_only",
+    )
+    parser.add_argument("--include-distractor", action="store_true")
     args = parser.parse_args(argv)
 
     rows = run_demo(
         provider=args.provider,
         model=args.model,
         timeout_seconds=args.timeout_seconds,
+        wording=args.wording,
+        answer_format=args.answer_format,
+        include_distractor=args.include_distractor,
     )
     print("operation        raw_output         exact   format    success error")
     print("--------------------------------------------------------------------------")

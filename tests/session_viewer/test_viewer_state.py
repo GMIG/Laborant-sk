@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+import pytest
 
 from char_lab.config import Settings
 from char_lab.models import CoreSession, Scene
 from char_lab_session_viewer.commands import PartialRehearsalState
+from char_lab_session_viewer.runtime import (
+    SessionViewerRuntime,
+    session_viewer_runtime_signature,
+)
 from char_lab_session_viewer.state import (
+    active_runtime,
     active_session,
     actor_partial,
     bump_editor_version,
@@ -30,6 +38,19 @@ def _session(session_id: str) -> CoreSession:
     )
 
 
+class FakeLoopRunner:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def run(self, awaitable: Awaitable[Any]) -> None:
+        close = getattr(awaitable, "close", None)
+        if callable(close):
+            close()
+
+    def close(self) -> None:
+        self.closed = True
+
+
 def test_namespace_key_keeps_multiple_pages_separate() -> None:
     assert namespace_key("viewer", "session") == "viewer:session"
 
@@ -47,6 +68,72 @@ def test_initialize_viewer_state_sets_defaults(tmp_path: Path) -> None:
     assert "session-viewer-draft" in session_state["viewer:session_json"]
     assert session_state["viewer:session_json_version"] == 0
     assert session_state["viewer:settings_json_version"] == 0
+
+
+def test_active_runtime_reuses_runtime_for_matching_settings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session_state: dict[str, Any] = {}
+    settings = _settings(tmp_path)
+    created: list[SessionViewerRuntime] = []
+
+    def fake_build_runtime(settings: Settings) -> SessionViewerRuntime:
+        runtime = SessionViewerRuntime(
+            settings_signature=session_viewer_runtime_signature(settings),
+            loop_runner=cast(Any, FakeLoopRunner()),
+            rehearsal_service=cast(Any, object()),
+            take_manager=cast(Any, object()),
+        )
+        created.append(runtime)
+        return runtime
+
+    monkeypatch.setattr(
+        "char_lab_session_viewer.state.build_session_viewer_runtime",
+        fake_build_runtime,
+    )
+
+    first = active_runtime(session_state, "viewer", settings)
+    second = active_runtime(session_state, "viewer", settings.model_copy(deep=True))
+
+    assert first is second
+    assert created == [first]
+    assert session_state["viewer:runtime"] is first
+
+
+def test_active_runtime_closes_and_replaces_runtime_when_signature_changes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session_state: dict[str, Any] = {}
+    settings = _settings(tmp_path)
+    created: list[SessionViewerRuntime] = []
+
+    def fake_build_runtime(settings: Settings) -> SessionViewerRuntime:
+        runtime = SessionViewerRuntime(
+            settings_signature=session_viewer_runtime_signature(settings),
+            loop_runner=cast(Any, FakeLoopRunner()),
+            rehearsal_service=cast(Any, object()),
+            take_manager=cast(Any, object()),
+        )
+        created.append(runtime)
+        return runtime
+
+    monkeypatch.setattr(
+        "char_lab_session_viewer.state.build_session_viewer_runtime",
+        fake_build_runtime,
+    )
+
+    first = active_runtime(session_state, "viewer", settings)
+    replacement_settings = settings.model_copy(
+        update={"ollama_base_url": "http://other-ollama.example:11434"}
+    )
+    second = active_runtime(session_state, "viewer", replacement_settings)
+
+    assert second is not first
+    assert created == [first, second]
+    assert cast(FakeLoopRunner, first.loop_runner).closed is True
+    assert session_state["viewer:runtime"] is second
 
 
 def test_replace_active_session_refreshes_json_editor(tmp_path: Path) -> None:

@@ -323,7 +323,7 @@ Expected: no output.
 Run:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "from char_lab.models import CoreSession; from char_lab.corpus.service import CorpusService; from char_lab.services.session import SessionService; from char_lab.services.producer import ProducerAgent; from char_lab.llm.client import build_actor_chat_model; print('imports ok')"
+.\.venv\Scripts\python.exe -c "from char_lab.models import CoreSession; from char_lab.corpus.service import CorpusService; from char_lab.services.session import SessionService; from char_lab.services.producer import ProducerAgent; from char_lab.llm.client import build_chat_model; print('imports ok')"
 ```
 
 Expected:

@@ -184,7 +184,7 @@ Codebase always have precedence over The UML files.
 Core runtime code lives in `char_lab/`.
 
 - `char_lab/models.py` owns shared Pydantic contracts and invariants.
-- `char_lab/config.py`, `char_lab/runtime_logging.py`, `char_lab/async_limits.py`, and `char_lab/run_logger.py` are shared support modules.
+- `char_lab/config.py`, `char_lab/runtime_logging.py`, and `char_lab/async_limits.py` are shared support modules.
 - `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
 - `char_lab/llm/` owns model/client construction helpers.
 - `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.

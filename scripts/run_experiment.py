@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -29,7 +29,6 @@ from char_lab.models import (
     Scene,
 )
 from char_lab.services.rehearsal import RehearsalService
-from char_lab.run_logger import jsonable
 from char_lab.runtime_logging import (
     add_log_level_argument,
     configure_runtime_logging,
@@ -39,6 +38,20 @@ from char_lab.services.take import TakeManager
 
 
 EXPERIMENT_VERSION = 1
+
+
+def jsonable(value: Any) -> Any:
+    if isinstance(value, BaseModel):
+        return value.model_dump(mode="json")
+    if isinstance(value, dict):
+        return {key: jsonable(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [jsonable(item) for item in value]
+    if isinstance(value, tuple):
+        return [jsonable(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    return value
 
 
 @dataclass(frozen=True)

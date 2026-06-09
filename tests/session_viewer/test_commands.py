@@ -109,6 +109,7 @@ def _instruction(actor: ActorConfig) -> ActorRehearsalInstruction:
 class FakeRehearsalService:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.evidence_category_counts: list[int | None] = []
 
     async def generate_pre_read_query(
         self,
@@ -118,6 +119,7 @@ class FakeRehearsalService:
         evidence_category_count: int | None = None,
     ) -> RehearsalQuery:
         self.calls.append(("query", actor.actor_id))
+        self.evidence_category_counts.append(evidence_category_count)
         return _query(actor)
 
     async def retrieve_rehearsal_fragments(
@@ -189,6 +191,7 @@ def test_stage_commands_fill_partial_rehearsal_state(tmp_path: Path) -> None:
         ("retrieve", "actor-a"),
         ("post", "actor-a"),
     ]
+    assert service.evidence_category_counts == [1]
 
 
 def test_retrieve_requires_pre_read_query() -> None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import threading
 import weakref
 from dataclasses import dataclass, field
@@ -103,6 +104,28 @@ def _cached_openrouter_http_clients(settings: Settings) -> dict[str, Any]:
         return clients
 
 
+async def close_cached_async_clients_for_current_loop() -> None:
+    loop = asyncio.get_running_loop()
+    clients: list[Any] = []
+    with _OPENROUTER_CONNECTIONS_LOCK:
+        for resources in _OPENROUTER_CONNECTIONS.values():
+            loop_ids = [
+                loop_id
+                for loop_id, scoped_client in resources.http_async_clients.items()
+                if scoped_client.loop_ref() is loop
+            ]
+            for loop_id in loop_ids:
+                clients.append(resources.http_async_clients.pop(loop_id).client)
+
+    for client in clients:
+        close = getattr(client, "aclose", None)
+        if close is None:
+            continue
+        result = close()
+        if inspect.isawaitable(result):
+            await result
+
+
 def build_chat_openai_kwargs(
     *,
     settings: Settings,
@@ -171,11 +194,3 @@ def build_chat_model(
         )
 
     raise RuntimeError(f"unsupported LLM provider: {provider}")
-
-
-def build_actor_chat_model(
-    *,
-    settings: Settings,
-    llm_settings: LLMSettings,
-) -> Any:
-    return build_chat_model(settings=settings, llm_settings=llm_settings)
