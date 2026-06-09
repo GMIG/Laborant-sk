@@ -15,7 +15,8 @@ must be shaped around a generic `DomainRuntime` so future domain loading is a
 new loader rather than a rewrite. The Planner reads the domain manifest,
 resolves the user's hypothesis against available variables and functions,
 probes the domain, tests the evaluator, generates real Python experiment code
-with an LLM, checks and repairs that code through the same Planner LLM loop,
+with an LLM, checks that code, feeds checker or execution failures back into
+the same Planner LLM loop,
 executes checked code in a restricted namespace after explicit user action,
 computes deterministic statistics, and asks an analyser LLM to write a cautious
 report.
@@ -71,6 +72,7 @@ labrat_sk/
   models.py
   domain.py
   manifest.py
+  graph.py
   statistics.py
   planner.py
   probes.py
@@ -218,7 +220,7 @@ Shape:
       "max_tokens": 1200,
       "timeout_seconds": 60
     },
-    "script_repair_retries": 2,
+    "script_feedback_retries": 2,
     "max_probe_calls": 4,
     "max_script_loop_depth": 3,
     "max_loop_iterations": 20
@@ -226,18 +228,97 @@ Shape:
 }
 ```
 
-There is no separate reviewer role in v1. Script repair uses the Planner LLM
+There is no separate reviewer role in v1. Script feedback uses the Planner LLM
 settings and prompt path.
 
 The deterministic toy annotation overlay means v1 does not need an annotation
 LLM role. LLM-based annotation is future work.
 
+## Framework Choice
+
+Use **LangGraph** for the Labrat state machine, routing, retries, and tool
+execution loop. Use **LangChain** underneath for message classes, chat model
+wrappers, and structured tool-call conventions.
+
+```text
+LangGraph = workflow state, node routing, gates, retry loops
+LangChain = LLM messages, chat models, tool schemas
+```
+
+The first implementation should use one top-level LangGraph rather than
+separate disconnected graphs. The Planner chat, tool calls, script checking,
+execution, statistics, and reporting all share one `LabratSessionState`, and
+Streamlit should receive visible events from the same workflow.
+
+`labrat_sk.graph` owns graph construction and routing. `labrat_sk.workflow`
+owns thin public helpers that Streamlit can call, such as "send chat message",
+"generate script", "execute", "calculate statistics", and "generate report".
+
 ## Planner Workflow
 
-The Planner is not a general chatbot. It operates through the labrat workflow
-and must complete a required procedure before script generation can be accepted.
+The Planner is not a general chatbot. It is the main LLM decision node inside
+one top-level LangGraph. It reads graph state and either asks the user a
+question, responds normally, or requests one controlled backend tool call.
 
-Procedure:
+Core graph shape:
+
+```text
+START
+  -> ensure_domain_loaded
+  -> planner_chat
+  -> planner_router
+```
+
+The graph runs until it reaches `END_TURN`, then Streamlit waits for the next
+user message or button action.
+
+Node roles:
+
+```text
+LLM node:
+  planner_chat
+
+Router nodes:
+  planner_router
+  tool_permission_router
+  check_router
+  execution_router
+
+Tool nodes:
+  read_domain
+  resolve_hypothesis
+  select_variables
+  define_conditions
+  construct_probe_input
+  run_probe
+  analyse_probe
+  test_evaluator
+  adapt_evaluator_output
+  generate_script
+  check_script
+  execute_script
+  calculate_statistics
+  generate_report
+
+State/update nodes:
+  store_tool_result
+  mark_script_ready
+  append_checker_feedback_to_planner_context
+  append_execution_feedback_to_planner_context
+  append_blocked_tool_feedback
+
+Stop node:
+  END_TURN
+```
+
+`resolve_hypothesis`, `select_variables`, and `define_conditions` are tool
+calls even though they are semantic operations. They run through controlled
+backend functions with typed inputs and typed outputs, store structured results
+in graph state, and emit visible tool events. The Planner decides when to call
+them; the graph records their results.
+
+The Planner must complete this required workflow before script generation can
+be accepted:
 
 1. Read `DomainManifest`.
 2. Resolve the user's hypothesis against the domain.
@@ -250,11 +331,89 @@ Procedure:
 8. Test the selected evaluator on that probe result.
 9. Confirm evaluator output can adapt to a scalar observation.
 10. Generate the experiment script.
-11. Check and automatically repair through the same Planner LLM loop if needed.
+11. Check the script and feed failures back to the Planner LLM if needed.
 
-If the user asks for script generation before required steps are complete, the
-backend should drive the Planner through the missing steps instead of allowing
-an immediate script.
+The graph should not hardwire a one-pass chain such as
+`select_variables -> define_conditions -> run_probe`. The Planner may need to
+call these tools multiple times after failed probes, evaluator mismatch, or user
+clarification. The graph enforces prerequisites and retry limits, while the
+Planner chooses the next valid tool.
+
+Router behavior:
+
+```text
+planner_router:
+  no tool call + needs user input -> END_TURN
+  no tool call + normal assistant response -> END_TURN
+  tool call requested -> tool_permission_router
+
+tool_permission_router:
+  allowed -> selected tool node
+  blocked -> append_blocked_tool_feedback -> planner_chat
+
+store_tool_result:
+  ordinary tool result -> planner_chat
+```
+
+The `tool_permission_router` is the workflow and policy gate between a Planner
+tool request and runtime execution. It prevents the LLM from skipping required
+stages, exceeding retry/probe limits, calling unavailable IDs, or executing
+without explicit user action.
+
+Generation gate:
+
+```text
+generate_script requires:
+  domain_status == ready
+  hypothesis_status == resolved
+  variable_status == selected
+  condition_status == defined
+  probe_status == succeeded
+  evaluator_status == scalar_ok
+```
+
+Execution gate:
+
+```text
+execute_script requires:
+  script_status == checked
+  explicit user execute request
+```
+
+Statistics and report gates:
+
+```text
+calculate_statistics requires:
+  execution_status == completed
+  valid observations
+
+generate_report requires:
+  statistics_status == calculated
+```
+
+Important status fields:
+
+```text
+domain_status: unloaded | ready | error
+hypothesis_status: empty | unresolved | needs_user_clarification | resolved
+variable_status: not_selected | selected | needs_revision
+condition_status: not_defined | defined | needs_revision
+probe_status: not_run | running | failed | succeeded
+evaluator_status: not_tested | failed | scalar_ok | scalar_invalid
+script_status: none | generated | check_failed | checked
+execution_status: not_run | running | failed | completed
+statistics_status: not_calculated | failed | calculated
+report_status: not_generated | failed | generated
+```
+
+Retry counters:
+
+```text
+script_generation_attempts
+checker_feedback_count
+execution_feedback_count
+probe_call_count
+```
 
 ## Hypothesis Resolution
 
@@ -327,8 +486,8 @@ selected runner
 selected evaluator
 selected statistic function
 probe summaries
-checker issues when repairing
-failed script when repairing
+checker issues after failed checks
+failed script after failed checks
 previous conversation
 ```
 
@@ -349,25 +508,39 @@ The dictionary key is the condition ID.
 
 The script must not compute statistics and must not generate the report.
 
-## Script Check And Repair Loop
+## Script Check And Planner Feedback Loop
 
 When a script is generated:
 
 1. Store and show the script.
 2. Run the deterministic checker immediately.
 3. If the checker passes, mark the script checked.
-4. If the checker fails, automatically re-prompt the same Planner LLM.
+4. If the checker fails, append checker feedback to Planner context.
 5. Include the failed script, checker issues, workflow state, and previous
-   conversation in the repair prompt.
-6. Check the repaired script.
-7. Repeat until the script passes or `script_repair_retries` is exhausted.
-8. Block execution if the final checker result still fails.
+   conversation in the next Planner prompt.
+6. Return to `planner_chat`.
+7. Let the Planner LLM generate a revised script attempt.
+8. Check the revised script.
+9. Repeat until the script passes or `script_feedback_retries` is exhausted.
+10. Block execution if the final checker result still fails.
 
-Planner returns no script is treated as a repairable generation failure. The
+Planner returns no script is treated as a retryable generation failure. The
 Planner is automatically prompted again with the failure reason and current
 workflow state.
 
 There is no separate `reviewer.py` role in v1.
+There is also no deterministic `repair_script` tool. The failed script and
+structured feedback are returned to the Planner LLM, and the Planner generates
+the next script attempt.
+
+Script check routing:
+
+```text
+check_script:
+  passed -> mark_script_ready -> planner_chat -> END_TURN
+  failed + retries left -> append_checker_feedback_to_planner_context -> planner_chat
+  failed + no retries -> planner_chat -> END_TURN
+```
 
 ## Script Checker
 
@@ -427,7 +600,7 @@ fewer than two condition keys when statically knowable
 ```
 
 Checker output is structured as `CheckerResult` and `CheckerIssue` objects so
-the Planner can repair using precise feedback.
+the Planner can generate a revised script using precise feedback.
 
 ## Restricted Runner
 
@@ -459,7 +632,22 @@ The runner extracts `trial_results` and `observations` after execution,
 validates their shape, and returns `ExecutionResult`.
 
 If execution raises or output variables are invalid, the runner returns a failed
-execution result and the workflow does not proceed to statistics.
+execution result and the graph routes to
+`append_execution_feedback_to_planner_context`, then back to `planner_chat`.
+The Planner receives the failed script, execution error, output-shape problem,
+current workflow state, and previous conversation. It may then generate a
+revised script attempt, which must pass `check_script` before another execution.
+The workflow does not proceed to statistics until execution succeeds with valid
+observations.
+
+Execution routing:
+
+```text
+execute_script:
+  success -> planner_chat -> END_TURN
+  failed + retries left -> append_execution_feedback_to_planner_context -> planner_chat
+  failed + no retries -> planner_chat -> END_TURN
+```
 
 ## Evaluator Scalar Adaptation
 
@@ -621,7 +809,8 @@ run_probe
 test_evaluator
 generate_script
 check_script
-repair_script
+append_checker_feedback_to_planner_context
+append_execution_feedback_to_planner_context
 execute_script
 calculate_statistics
 generate_report
@@ -639,7 +828,7 @@ LLM provider unavailable
 hypothesis does not map to domain
 Planner returns no script
 Planner script fails checker
-Planner cannot repair within retry limit
+Planner cannot produce a checked script within retry limit
 script execution raises
 script does not produce valid trial_results or observations
 evaluator output cannot adapt to scalar
@@ -656,6 +845,8 @@ Behavior:
 - Probe failures are shown as probe errors and do not affect final evidence.
 - Failed script generation/checking loops back into the Planner up to the retry
   limit.
+- Failed execution or invalid execution output loops back into the Planner up to
+  the retry limit, then statistics remain blocked if execution still fails.
 
 ## Testing
 
@@ -669,6 +860,7 @@ Labrat settings parsing
 RawManifest extraction from registries
 deterministic toy AnnotationOverlay merge
 DomainRuntime loader
+LangGraph router and gate behavior
 hypothesis resolution state behavior with fake Planner output
 probe construction and evaluator calls with fake registries
 evaluator scalar adaptation
@@ -678,7 +870,7 @@ script checker rejected AST cases
 restricted script runner success
 restricted script runner failure
 workflow state transitions
-Planner repair retry loop with fake chat model
+Planner checker/execution feedback loop with fake chat model
 analyser with fake chat model
 ```
 
@@ -707,7 +899,8 @@ Check:
 - probe calls are visible in chat;
 - evaluator test calls are visible in chat;
 - script generation shows generated code;
-- checker failures trigger automatic Planner repair;
+- checker failures return structured feedback to the Planner;
+- execution failures return structured feedback to the Planner;
 - execution is blocked when the final checker result fails;
 - checked scripts can execute;
 - repeated execution overwrites active results;
@@ -730,17 +923,18 @@ pyright
 3. Add Labrat settings parsing.
 4. Add raw manifest extraction and deterministic toy overlay merge.
 5. Add `DomainRuntime` and the hardwired toy loader.
-6. Add statistic functions and evaluator scalar adaptation.
-7. Add probe helpers.
-8. Add AST script checker.
-9. Add restricted script runner.
-10. Add Planner LLM wrapper and workflow state transitions with fake-model
+6. Add initial `labrat_sk.graph` state, routers, gates, and event plumbing.
+7. Add statistic functions and evaluator scalar adaptation.
+8. Add probe helpers.
+9. Add AST script checker.
+10. Add restricted script runner.
+11. Add Planner LLM wrapper and workflow state transitions with fake-model
     tests.
-11. Add script generation/check/repair retry workflow.
-12. Add analyser LLM wrapper.
-13. Add `labrat_streamlit` state and components.
-14. Add `labrat_streamlit/app.py`.
-15. Run full verification and manual Streamlit smoke test.
+12. Add script generation/check/execution feedback retry workflow.
+13. Add analyser LLM wrapper.
+14. Add `labrat_streamlit` state and components.
+15. Add `labrat_streamlit/app.py`.
+16. Run full verification and manual Streamlit smoke test.
 
 ## Open Future Work
 
