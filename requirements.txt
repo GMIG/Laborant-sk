@@ -5,6 +5,7 @@ langchain-community
 langchain-openai
 langchain-ollama
 langchain-chroma
+langgraph
 httpx
 chromadb
 langchain-text-splitters

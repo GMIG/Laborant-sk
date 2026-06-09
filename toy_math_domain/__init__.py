@@ -9,6 +9,7 @@ from toy_math_domain.evaluators import (
     evaluate_exact_answer,
     evaluate_format_compliance,
 )
+from toy_math_domain.graph import build_math_graph, math_graph
 from toy_math_domain.models import (
     ArithmeticOperation,
     MathModelResult,
@@ -25,8 +26,10 @@ __all__ = [
     "ModelProvider",
     "Observation",
     "ProblemPresentation",
+    "build_math_graph",
     "build_math_prompt",
     "evaluate_exact_answer",
     "evaluate_format_compliance",
+    "math_graph",
     "run_math_model",
 ]
