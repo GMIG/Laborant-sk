@@ -73,6 +73,7 @@ labrat_sk/
   domain.py
   manifest.py
   graph.py
+  tracing.py
   statistics.py
   planner.py
   probes.py
@@ -223,7 +224,14 @@ Shape:
     "script_feedback_retries": 2,
     "max_probe_calls": 4,
     "max_script_loop_depth": 3,
-    "max_loop_iterations": 20
+    "max_loop_iterations": 20,
+    "langsmith": {
+      "enabled": false,
+      "project": "labrat-sk-dev",
+      "tags": ["labrat-sk", "toy_math_domain"],
+      "include_generated_script": true,
+      "include_trial_results": true
+    }
   }
 }
 ```
@@ -233,6 +241,17 @@ settings and prompt path.
 
 The deterministic toy annotation overlay means v1 does not need an annotation
 LLM role. LLM-based annotation is future work.
+
+LangSmith API keys are environment-only. Do not write them to `settings.json`.
+Use:
+
+```text
+LANGSMITH_API_KEY
+LANGSMITH_TRACING=true
+```
+
+When `labrat.langsmith.enabled` is false, Labrat should run normally without
+LangSmith tracing and without requiring these environment variables.
 
 ## Framework Choice
 
@@ -253,6 +272,119 @@ Streamlit should receive visible events from the same workflow.
 `labrat_sk.graph` owns graph construction and routing. `labrat_sk.workflow`
 owns thin public helpers that Streamlit can call, such as "send chat message",
 "generate script", "execute", "calculate statistics", and "generate report".
+
+## LangSmith Observability
+
+LangSmith integration is in scope for v1 as lightweight LangGraph-native
+observability only.
+
+Included:
+
+```text
+LangGraph trace capture
+LangChain chat model call traces
+Labrat graph node names in traces
+Labrat tool-call spans where LangGraph does not capture enough detail
+project-level routing
+run names
+tags
+metadata
+```
+
+Not included in v1:
+
+```text
+Streamlit user feedback capture
+LangSmith datasets
+LangSmith evaluations
+LangSmith prompt management
+LangSmith-hosted deployment
+custom local trace database
+```
+
+Use one LangSmith project for the MVP:
+
+```text
+labrat-sk-dev
+```
+
+This maps the requested "project directory with run directories inside" to
+LangSmith's native model:
+
+```text
+LangSmith project = labrat-sk-dev
+top-level traces = user turns and workflow commands
+child runs = graph nodes, tool calls, and LLM calls
+```
+
+Top-level run names should be stable and readable:
+
+```text
+labrat.session.<session_id>.turn.<turn_index>
+labrat.session.<session_id>.generate_script.<attempt>
+labrat.session.<session_id>.execute.<attempt>
+labrat.session.<session_id>.statistics.<attempt>
+labrat.session.<session_id>.report.<attempt>
+```
+
+Child runs should come from LangGraph node names and LangChain chat model calls.
+Where a backend function is not naturally captured, wrap it through
+`labrat_sk.tracing` so it appears as a child span with a useful name.
+
+Standard tags:
+
+```text
+labrat-sk
+toy_math_domain
+streamlit
+planner
+langgraph
+```
+
+Standard metadata:
+
+```text
+session_id
+turn_index
+active_hypothesis_id
+domain_id
+script_attempt
+checker_feedback_count
+execution_attempt
+execution_feedback_count
+selected_runner_id
+selected_evaluator_id
+selected_statistic_function_id
+```
+
+Generated scripts and trial results may be sensitive or noisy. The settings
+control whether they are included in trace metadata or outputs:
+
+```text
+include_generated_script
+include_trial_results
+```
+
+When either setting is false, Labrat should trace a compact summary instead of
+the full payload.
+
+`labrat_sk.tracing` owns this integration. Responsibilities:
+
+```text
+read Labrat LangSmith settings
+build RunnableConfig for graph invocations
+set run_name
+set tags
+set metadata
+provide no-op behavior when disabled
+provide small helpers for optional custom child spans
+sanitize generated script and trial-result payloads according to settings
+```
+
+`labrat_sk.workflow` should call `labrat_sk.tracing` before invoking the graph
+and pass the returned config into LangGraph. Do not scatter LangSmith
+environment handling, tags, or run naming across planner, checker, runner, or
+Streamlit modules.
 
 ## Planner Workflow
 
@@ -857,10 +989,13 @@ Backend tests:
 ```text
 toy_math_domain Labrat interface
 Labrat settings parsing
+LangSmith settings and no-op tracing behavior
 RawManifest extraction from registries
 deterministic toy AnnotationOverlay merge
 DomainRuntime loader
 LangGraph router and gate behavior
+LangSmith RunnableConfig run names, tags, and metadata
+LangSmith payload sanitization settings
 hypothesis resolution state behavior with fake Planner output
 probe construction and evaluator calls with fake registries
 evaluator scalar adaptation
@@ -921,20 +1056,22 @@ pyright
 1. Add Labrat interface registries to `toy_math_domain`.
 2. Add `labrat_sk.models`.
 3. Add Labrat settings parsing.
-4. Add raw manifest extraction and deterministic toy overlay merge.
-5. Add `DomainRuntime` and the hardwired toy loader.
-6. Add initial `labrat_sk.graph` state, routers, gates, and event plumbing.
-7. Add statistic functions and evaluator scalar adaptation.
-8. Add probe helpers.
-9. Add AST script checker.
-10. Add restricted script runner.
-11. Add Planner LLM wrapper and workflow state transitions with fake-model
+4. Add `labrat_sk.tracing` for optional LangSmith config, run naming, tags,
+   metadata, no-op behavior, and payload sanitization.
+5. Add raw manifest extraction and deterministic toy overlay merge.
+6. Add `DomainRuntime` and the hardwired toy loader.
+7. Add initial `labrat_sk.graph` state, routers, gates, and event plumbing.
+8. Add statistic functions and evaluator scalar adaptation.
+9. Add probe helpers.
+10. Add AST script checker.
+11. Add restricted script runner.
+12. Add Planner LLM wrapper and workflow state transitions with fake-model
     tests.
-12. Add script generation/check/execution feedback retry workflow.
-13. Add analyser LLM wrapper.
-14. Add `labrat_streamlit` state and components.
-15. Add `labrat_streamlit/app.py`.
-16. Run full verification and manual Streamlit smoke test.
+13. Add script generation/check/execution feedback retry workflow.
+14. Add analyser LLM wrapper.
+15. Add `labrat_streamlit` state and components.
+16. Add `labrat_streamlit/app.py`.
+17. Run full verification and manual Streamlit smoke test.
 
 ## Open Future Work
 
