@@ -5,7 +5,9 @@
     "scripts",
     "tests",
     "char_lab_streamlit",
-    "toy_math_domain"
+    "toy_math_domain",
+    "labrat_sk",
+    "labrat_streamlit"
   ],
   "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
   "venvPath": ".",
