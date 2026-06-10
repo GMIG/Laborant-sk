@@ -928,6 +928,77 @@ Streamlit state stores the active `LabratSessionState`, but state transitions
 are owned by `labrat_sk.workflow`. The UI must not duplicate planner, checker,
 runner, statistics, or analyser logic.
 
+## Streamlit Blocking Operations
+
+The v1 Streamlit app may block while LangGraph, LLM calls, probes, checked-script
+execution, statistics, or report generation run. Every blocking workflow action
+must go through one unified Streamlit wrapper so the user always sees live
+processing feedback.
+
+No chat input or button handler should call `labrat_sk.workflow` directly.
+Handlers call a local helper such as:
+
+```python
+def run_workflow_action(label: str, action: Callable[[], LabratSessionState]) -> None:
+    append_ui_event("started", label)
+    with st.spinner(label):
+        try:
+            st.session_state.labrat_state = action()
+        except Exception as exc:
+            append_ui_event("error", f"{label} failed", str(exc))
+            return
+    append_ui_event("completed", label)
+```
+
+Required labels:
+
+```text
+chat input -> Thinking...
+Generate script -> Generating and checking script...
+Execute -> Executing checked script...
+Calculate statistics -> Calculating statistics...
+Generate report -> Generating report...
+```
+
+The live spinner is the immediate indication during the blocking call. After
+the graph reaches `END_TURN`, the durable chat timeline shows the detailed
+`LabratToolEvent` history.
+
+Checked-script execution must use the same wrapper. During execution the user
+should see:
+
+```text
+Status row:
+Execution: running
+
+Chat:
+started: Executing checked script...
+
+Spinner:
+Executing checked script...
+```
+
+After successful execution:
+
+```text
+completed: Executing checked script.
+Collected 6 trial results across 2 condition groups.
+```
+
+After failed execution with Planner feedback:
+
+```text
+error: Execution failed.
+The script did not produce a valid observations dictionary.
+
+started: Returning execution feedback to Planner...
+completed: Revised script checked. Press Execute again to run it.
+```
+
+The UI should not try to stream every intermediate event during the blocking
+call in v1. The spinner is live feedback; the chat timeline is the post-run
+audit trail.
+
 ## Tool Call Visualization
 
 Every Planner tool call and every user-command graph node is visible in the
@@ -1037,6 +1108,7 @@ state initialization
 status mapping
 chat message rendering helpers
 tool event rendering helpers
+blocking workflow wrapper labels and event creation
 button command routing helpers where pure
 ```
 
@@ -1057,6 +1129,9 @@ Check:
 - script generation shows generated code;
 - checker failures return structured feedback to the Planner;
 - execution failures return structured feedback to the Planner;
+- every chat/button workflow action shows a spinner while blocked;
+- Execute specifically shows `Executing checked script...` while blocked;
+- execution success/failure appears in the durable chat timeline after rerender;
 - execution is blocked when the final checker result fails;
 - checked scripts can execute;
 - repeated execution overwrites active results;
