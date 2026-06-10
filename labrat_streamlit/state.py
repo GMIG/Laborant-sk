@@ -11,6 +11,7 @@ STATISTICS_STATUS_KEY = "labrat_statistics_status"
 REPORT_STATUS_KEY = "labrat_report_status"
 OPERATION_IN_PROGRESS_KEY = "labrat_operation_in_progress"
 LAST_ERROR_KEY = "labrat_last_error"
+DOMAIN_MANIFEST_KEY = "labrat_domain_manifest"
 
 ShellAction = Literal[
     "generate_script",
@@ -43,6 +44,7 @@ def initialize_state(session_state: dict[str, Any]) -> None:
     session_state.setdefault(EXECUTION_STATUS_KEY, "not run")
     session_state.setdefault(STATISTICS_STATUS_KEY, "not calculated")
     session_state.setdefault(REPORT_STATUS_KEY, "not generated")
+    session_state.setdefault(DOMAIN_MANIFEST_KEY, {})
     session_state.setdefault(OPERATION_IN_PROGRESS_KEY, False)
     session_state.setdefault(LAST_ERROR_KEY, "")
 

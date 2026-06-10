@@ -20,6 +20,7 @@ def test_initialize_state_sets_shell_defaults() -> None:
     assert session_state[state.EXECUTION_STATUS_KEY] == "not run"
     assert session_state[state.STATISTICS_STATUS_KEY] == "not calculated"
     assert session_state[state.REPORT_STATUS_KEY] == "not generated"
+    assert session_state[state.DOMAIN_MANIFEST_KEY] == {}
     assert session_state[state.OPERATION_IN_PROGRESS_KEY] is False
     assert session_state[state.LAST_ERROR_KEY] == ""
 

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any, cast
 
+from labrat_sk.models import DomainRuntime
 from labrat_streamlit import app, state
 
 
@@ -81,3 +83,54 @@ def test_render_chat_uses_fixed_height_scroll_container(monkeypatch) -> None:
     ]
     assert chat_roles == ["assistant"]
     assert markdown_values == ["**Assistant**\n\nHello"]
+
+
+class _ManifestStub:
+    def model_dump(self, *, mode: str) -> dict[str, Any]:
+        assert mode == "json"
+        return {
+            "domain_id": "toy_math_domain",
+            "models": [{"name": "ArithmeticOperation"}],
+            "functions": [{"name": "run_math_model"}],
+            "variables": [{"variable_id": "presentation.wording"}],
+        }
+
+
+class _RuntimeStub:
+    domain_manifest = _ManifestStub()
+
+
+def test_connect_domain_runtime_stores_json_manifest(monkeypatch) -> None:
+    session_state: dict[str, Any] = {}
+
+    monkeypatch.setattr(
+        app,
+        "load_toy_math_domain_runtime",
+        lambda: cast(DomainRuntime, _RuntimeStub()),
+    )
+
+    app._connect_domain_runtime(session_state)
+
+    assert session_state[state.DOMAIN_STATUS_KEY] == "connected"
+    assert session_state[state.DOMAIN_MANIFEST_KEY] == {
+        "domain_id": "toy_math_domain",
+        "models": [{"name": "ArithmeticOperation"}],
+        "functions": [{"name": "run_math_model"}],
+        "variables": [{"variable_id": "presentation.wording"}],
+    }
+
+
+def test_connect_domain_runtime_does_not_reload_existing_manifest(monkeypatch) -> None:
+    session_state: dict[str, Any] = {
+        state.DOMAIN_STATUS_KEY: "connected",
+        state.DOMAIN_MANIFEST_KEY: {"domain_id": "existing"},
+    }
+
+    def fail_if_called() -> DomainRuntime:
+        raise AssertionError("runtime should not be reloaded")
+
+    monkeypatch.setattr(app, "load_toy_math_domain_runtime", fail_if_called)
+
+    app._connect_domain_runtime(session_state)
+
+    assert session_state[state.DOMAIN_MANIFEST_KEY] == {"domain_id": "existing"}
