@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 from typing import Any
 
+
+STYLE_PATH = Path(__file__).with_name("styles.css")
 
 ACTION_BUTTONS: list[tuple[str, str]] = [
     ("generate_script", "Generate script"),
@@ -18,6 +21,10 @@ _BLOCKING_LABELS: dict[str, str] = {
     "calculate_statistics": "Calculating statistics...",
     "generate_report": "Generating report...",
 }
+
+
+def styles_html() -> str:
+    return f"<style>\n{STYLE_PATH.read_text(encoding='utf-8')}\n</style>"
 
 
 def status_items(

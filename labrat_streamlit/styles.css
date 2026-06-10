@@ -1,0 +1,71 @@
+:root {
+    --labrat-background: #f4f6f8;
+    --labrat-surface: #ffffff;
+    --labrat-surface-muted: #eef2f6;
+    --labrat-border: #d7dde5;
+    --labrat-text: #1f2937;
+    --labrat-font-size: 0.95rem;
+    --labrat-font-family: "Segoe UI", Inter, Arial, sans-serif;
+}
+
+.stApp {
+    background: var(--labrat-background);
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+}
+
+.stApp p,
+.stApp label,
+.stApp input,
+.stApp textarea,
+.stApp button,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stNotificationContent"] {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size);
+}
+
+.stApp h1,
+.stApp h2,
+.stApp h3 {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+}
+
+.stApp [data-testid="stMetric"],
+.stApp [data-testid="stChatMessage"],
+.stApp [data-testid="stNotification"],
+.stApp [data-testid="stChatInput"] {
+    background: var(--labrat-surface);
+}
+
+.stApp [data-testid="stMetric"] {
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+    padding: 0.55rem 0.7rem;
+}
+
+.stApp [data-testid="stChatMessage"] {
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+    margin-bottom: 0.45rem;
+}
+
+.stApp [data-testid="stChatInput"] textarea {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size);
+    background: var(--labrat-surface);
+}
+
+.stApp [data-testid="stButton"] button {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size);
+    background: var(--labrat-surface-muted);
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+}

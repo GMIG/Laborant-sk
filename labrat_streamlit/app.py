@@ -21,6 +21,7 @@ from labrat_streamlit.components import (  # noqa: E402
     ACTION_BUTTONS,
     blocking_label_for_action,
     chat_message_markdown,
+    styles_html,
     status_items,
 )
 
@@ -35,6 +36,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> None:
     configure_runtime_logging(parse_args().log_level)
     st.set_page_config(page_title="labrat-sk", layout="wide")
+    st.markdown(styles_html(), unsafe_allow_html=True)
     session_state = _session_state()
     state.initialize_state(session_state)
 
@@ -42,8 +44,8 @@ def main() -> None:
     _render_status_row(session_state)
     _render_domain_setup()
     _render_chat(session_state)
-    _render_actions(session_state)
     _handle_chat_input(session_state)
+    _render_actions(session_state)
 
 
 def _render_status_row(session_state: dict[str, Any]) -> None:
@@ -106,9 +108,11 @@ def _render_actions(session_state: dict[str, Any]) -> None:
 
 
 def _handle_chat_input(session_state: dict[str, Any]) -> None:
-    prompt = st.chat_input(
-        "Ask the Planner a question, enter a hypothesis, or give an instruction..."
-    )
+    with st.container(key="labrat_chat_input_panel"):
+        prompt = st.chat_input(
+            "Ask the Planner a question, enter a hypothesis, or give an instruction...",
+            key="labrat_planner_chat_input",
+        )
     if not prompt:
         return
     _run_workflow_action(
