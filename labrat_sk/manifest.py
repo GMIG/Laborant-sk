@@ -9,6 +9,8 @@ from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
 from labrat_sk.models import (
+    AnnotationOverlay,
+    DomainManifest,
     FieldManifest,
     FunctionManifest,
     FunctionParameterManifest,
@@ -33,6 +35,53 @@ def build_raw_manifest(
             for name, function in functions.items()
         ],
     )
+
+
+def apply_annotation_overlay(
+    raw_manifest: RawManifest,
+    overlay: AnnotationOverlay,
+) -> DomainManifest:
+    _validate_overlay(raw_manifest, overlay)
+    return DomainManifest(
+        domain_id=raw_manifest.domain_id,
+        description=raw_manifest.description,
+        models=raw_manifest.models,
+        functions=raw_manifest.functions,
+        function_annotations=overlay.functions,
+        variables=overlay.variables,
+    )
+
+
+def _validate_overlay(raw_manifest: RawManifest, overlay: AnnotationOverlay) -> None:
+    if overlay.domain_id != raw_manifest.domain_id:
+        raise ValueError(
+            "Annotation overlay domain_id must match raw manifest domain_id: "
+            f"{overlay.domain_id!r} != {raw_manifest.domain_id!r}"
+        )
+
+    function_names = {function.name for function in raw_manifest.functions}
+    for annotation in overlay.functions:
+        if annotation.function_name not in function_names:
+            raise ValueError(
+                "Annotation overlay references unknown function "
+                f"{annotation.function_name!r}"
+            )
+
+    domain_paths = _known_domain_paths(raw_manifest)
+    for variable in overlay.variables:
+        if variable.domain_path not in domain_paths:
+            raise ValueError(
+                "Annotation overlay references unknown domain path "
+                f"{variable.domain_path!r}"
+            )
+
+
+def _known_domain_paths(raw_manifest: RawManifest) -> set[str]:
+    return {
+        f"{model.name}.{field.name}"
+        for model in raw_manifest.models
+        for field in model.fields
+    }
 
 
 def _build_model_manifest(name: str, model: type[BaseModel]) -> ModelManifest:

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from labrat_sk.manifest import build_raw_manifest
+from labrat_sk.domain import toy_math_annotation_overlay
+from labrat_sk.manifest import apply_annotation_overlay, build_raw_manifest
+from labrat_sk.models import AnnotationOverlay, FunctionAnnotation, VariableManifest
 from toy_math_domain import (
     LABRAT_DOMAIN_DESCRIPTION,
     LABRAT_FUNCTIONS,
@@ -153,3 +155,97 @@ def test_build_raw_manifest_rejects_non_callable_functions() -> None:
             models=LABRAT_MODELS,
             functions={"not_callable": object()},
         )
+
+
+def test_apply_annotation_overlay_merges_overlay_with_raw_manifest() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+
+    manifest = apply_annotation_overlay(
+        raw_manifest,
+        toy_math_annotation_overlay(),
+    )
+
+    assert manifest.domain_id == "toy_math_domain"
+    assert manifest.models == raw_manifest.models
+    assert manifest.functions == raw_manifest.functions
+    assert [annotation.function_name for annotation in manifest.function_annotations] == [
+        "run_math_model",
+        "evaluate_exact_answer",
+        "evaluate_format_compliance",
+    ]
+
+    wording = next(
+        variable
+        for variable in manifest.variables
+        if variable.variable_id == "presentation.wording"
+    )
+    assert wording.label == "Presentation wording"
+    assert wording.domain_path == "ProblemPresentation.wording"
+    assert wording.role_candidates == ["independent", "control"]
+    assert wording.allowed_values == ["plain", "word_problem"]
+
+
+def test_apply_annotation_overlay_rejects_domain_id_mismatch() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+    overlay = AnnotationOverlay(domain_id="other_domain")
+
+    with pytest.raises(ValueError, match="domain_id"):
+        apply_annotation_overlay(raw_manifest, overlay)
+
+
+def test_apply_annotation_overlay_rejects_unknown_function_annotation() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+    overlay = AnnotationOverlay(
+        domain_id="toy_math_domain",
+        functions=[
+            FunctionAnnotation(
+                function_name="missing_function",
+                label="Missing function",
+                description="Invalid annotation.",
+                role_candidates=["helper"],
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="missing_function"):
+        apply_annotation_overlay(raw_manifest, overlay)
+
+
+def test_apply_annotation_overlay_rejects_unknown_variable_domain_path() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+    overlay = AnnotationOverlay(
+        domain_id="toy_math_domain",
+        variables=[
+            VariableManifest(
+                variable_id="presentation.missing",
+                label="Missing field",
+                description="Invalid annotation.",
+                domain_path="ProblemPresentation.missing",
+                type_name="str",
+                role_candidates=["independent"],
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="ProblemPresentation.missing"):
+        apply_annotation_overlay(raw_manifest, overlay)
