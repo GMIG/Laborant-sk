@@ -159,8 +159,7 @@ def _render_actions(session_state: dict[str, Any]) -> None:
 def _handle_chat_input(session_state: dict[str, Any]) -> None:
     with st.container(key="labrat_chat_input_panel"):
         prompt = st.chat_input(
-            "Hello. I am your Laborant bot helper."
-            "Right now I am in an MVP mode.",
+            "Hello. I am your Laborant bot helper. Right now I am in an MVP mode.",
             key="labrat_planner_chat_input",
         )
     if not prompt:

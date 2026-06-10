@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 
 from labrat_sk.domain import toy_math_annotation_overlay
@@ -142,7 +144,10 @@ def test_build_raw_manifest_rejects_non_pydantic_models() -> None:
         build_raw_manifest(
             domain_id="bad",
             description="Bad domain.",
-            models={"ArithmeticOperation": ArithmeticOperation, "Bad": object},
+            models=cast(
+                dict[str, Any],
+                {"ArithmeticOperation": ArithmeticOperation, "Bad": object},
+            ),
             functions=LABRAT_FUNCTIONS,
         )
 
@@ -153,7 +158,7 @@ def test_build_raw_manifest_rejects_non_callable_functions() -> None:
             domain_id="bad",
             description="Bad domain.",
             models=LABRAT_MODELS,
-            functions={"not_callable": object()},
+            functions=cast(dict[str, Any], {"not_callable": object()}),
         )
 
 
@@ -173,7 +178,9 @@ def test_apply_annotation_overlay_merges_overlay_with_raw_manifest() -> None:
     assert manifest.domain_id == "toy_math_domain"
     assert manifest.models == raw_manifest.models
     assert manifest.functions == raw_manifest.functions
-    assert [annotation.function_name for annotation in manifest.function_annotations] == [
+    assert [
+        annotation.function_name for annotation in manifest.function_annotations
+    ] == [
         "run_math_model",
         "evaluate_exact_answer",
         "evaluate_format_compliance",
