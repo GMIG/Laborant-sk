@@ -71,16 +71,22 @@ def _render_chat(session_state: dict[str, Any]) -> None:
     messages = session_state.get(state.CHAT_MESSAGES_KEY, [])
     if not isinstance(messages, list):
         return
-    for message in messages:
-        if not isinstance(message, dict):
-            continue
-        role = str(message.get("role", "assistant"))
-        with st.chat_message(role):
-            kind = str(message.get("kind", "text"))
-            if kind == "error":
-                st.error(str(message.get("content", "")))
-            else:
-                st.markdown(chat_message_markdown(message))
+    with st.container(
+        height=520,
+        border=True,
+        key="labrat_chat_window",
+        autoscroll=True,
+    ):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            role = str(message.get("role", "assistant"))
+            with st.chat_message(role):
+                kind = str(message.get("kind", "text"))
+                if kind == "error":
+                    st.error(str(message.get("content", "")))
+                else:
+                    st.markdown(chat_message_markdown(message))
 
 
 def _render_actions(session_state: dict[str, Any]) -> None:
