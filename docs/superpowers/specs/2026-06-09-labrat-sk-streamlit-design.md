@@ -416,7 +416,7 @@ Router nodes:
   check_router
   execution_router
 
-Tool nodes:
+Planner tool nodes:
   read_domain
   resolve_hypothesis
   select_variables
@@ -428,7 +428,9 @@ Tool nodes:
   adapt_evaluator_output
   generate_script
   check_script
-  execute_script
+
+User-command nodes:
+  execute_checked_script
   calculate_statistics
   generate_report
 
@@ -443,11 +445,17 @@ Stop node:
   END_TURN
 ```
 
-`resolve_hypothesis`, `select_variables`, and `define_conditions` are tool
-calls even though they are semantic operations. They run through controlled
-backend functions with typed inputs and typed outputs, store structured results
-in graph state, and emit visible tool events. The Planner decides when to call
-them; the graph records their results.
+`resolve_hypothesis`, `select_variables`, and `define_conditions` are Planner
+tool calls even though they are semantic operations. They run through
+controlled backend functions with typed inputs and typed outputs, store
+structured results in graph state, and emit visible tool events. The Planner
+decides when to call them; the graph records their results.
+
+Actual experiment execution is different from probe execution. Probe execution
+is a Planner tool because the Planner needs small controlled calls to understand
+the domain. Actual checked-script execution is not a Planner tool. It is a
+user-command graph node that runs only after Streamlit or another user-facing
+caller submits an explicit Execute request.
 
 The Planner must complete this required workflow before script generation can
 be accepted:
@@ -477,7 +485,7 @@ Router behavior:
 planner_router:
   no tool call + needs user input -> END_TURN
   no tool call + normal assistant response -> END_TURN
-  tool call requested -> tool_permission_router
+  Planner tool call requested -> tool_permission_router
 
 tool_permission_router:
   allowed -> selected tool node
@@ -507,10 +515,13 @@ generate_script requires:
 Execution gate:
 
 ```text
-execute_script requires:
+execute_checked_script requires:
   script_status == checked
   explicit user execute request
 ```
+
+The gate routes to `execute_checked_script`; the Planner LLM cannot invoke this
+node as a tool.
 
 Statistics and report gates:
 
@@ -768,14 +779,16 @@ execution result and the graph routes to
 `append_execution_feedback_to_planner_context`, then back to `planner_chat`.
 The Planner receives the failed script, execution error, output-shape problem,
 current workflow state, and previous conversation. It may then generate a
-revised script attempt, which must pass `check_script` before another execution.
-The workflow does not proceed to statistics until execution succeeds with valid
-observations.
+revised script attempt, which must pass `check_script` and be marked ready.
+The graph must then stop at `END_TURN` and ask the user to press Execute again.
+It must not automatically re-execute a revised script after execution feedback.
+The workflow does not proceed to statistics until a user-requested execution
+succeeds with valid observations.
 
 Execution routing:
 
 ```text
-execute_script:
+execute_checked_script:
   success -> planner_chat -> END_TURN
   failed + retries left -> append_execution_feedback_to_planner_context -> planner_chat
   failed + no retries -> planner_chat -> END_TURN
@@ -896,6 +909,11 @@ Buttons are shortcuts into backend workflow commands. They are not independent
 business logic. If an action cannot proceed, the app writes a chat message
 explaining what is missing.
 
+`Generate script` is Planner-mediated: it asks the graph to let the Planner
+complete any missing prerequisite tools, generate a script, and check it.
+`Execute` is user-owned: it submits an explicit execution request to the graph.
+The Planner may not trigger actual checked-script execution as a tool.
+
 Rendering:
 
 ```text
@@ -912,7 +930,8 @@ runner, statistics, or analyser logic.
 
 ## Tool Call Visualization
 
-Every backend tool call is visible in the Streamlit chat.
+Every Planner tool call and every user-command graph node is visible in the
+Streamlit chat.
 
 Example:
 
@@ -943,12 +962,14 @@ generate_script
 check_script
 append_checker_feedback_to_planner_context
 append_execution_feedback_to_planner_context
-execute_script
+execute_checked_script
 calculate_statistics
 generate_report
 ```
 
-These are user-facing workflow events, not raw LLM traces.
+These are user-facing workflow events, not raw LLM traces. `run_probe` is a
+Planner tool. `execute_checked_script` is a user-command graph node and must
+not be exposed as a Planner LLM tool.
 
 ## Error Handling
 
