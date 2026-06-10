@@ -203,6 +203,7 @@ from labrat_sk.models import (
     DomainManifest,
     DomainRuntime,
     FieldManifest,
+    FunctionAnnotation,
     FunctionManifest,
     FunctionParameterManifest,
     ModelManifest,
@@ -233,15 +234,27 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
             )
         ],
         return_type="list[Observation]",
-        role="evaluator",
+    )
+    function_annotation = FunctionAnnotation(
+        function_name="evaluate_exact_answer",
+        label="Evaluate exact answer",
+        description=(
+            "Checks whether the parsed model output equals the expected answer."
+        ),
+        role_candidates=["evaluator"],
+        provenance="human",
     )
     variable = VariableManifest(
         variable_id="presentation.wording",
         label="Presentation wording",
-        source="ProblemPresentation.wording",
+        description=(
+            "Controls whether the arithmetic prompt is plain or a word problem."
+        ),
+        domain_path="ProblemPresentation.wording",
         type_name="Literal[plain, word_problem]",
-        role="independent",
+        role_candidates=["independent", "control"],
         allowed_values=["plain", "word_problem"],
+        provenance="human",
     )
 
     manifest = DomainManifest(
@@ -249,36 +262,58 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
         description="Toy arithmetic domain.",
         models=[model],
         functions=[function],
+        function_annotations=[function_annotation],
         variables=[variable],
     )
 
     assert manifest.domain_id == "toy_math_domain"
     assert manifest.models == [model]
     assert manifest.functions == [function]
+    assert manifest.function_annotations == [function_annotation]
     assert manifest.variables == [variable]
 
 
-def test_annotation_overlay_maps_function_roles_and_variables() -> None:
+def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
     overlay = AnnotationOverlay(
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
                 variable_id="presentation.answer_format",
                 label="Answer format",
-                source="ProblemPresentation.answer_format",
+                description=(
+                    "Controls whether the model should answer as an integer or JSON."
+                ),
+                domain_path="ProblemPresentation.answer_format",
                 type_name="Literal[integer_only, json]",
-                role="independent",
+                role_candidates=["independent", "control"],
                 allowed_values=["integer_only", "json"],
+                provenance="human",
             )
         ],
-        function_roles={
-            "run_math_model": "runner",
-            "evaluate_exact_answer": "evaluator",
-        },
+        functions=[
+            FunctionAnnotation(
+                function_name="run_math_model",
+                label="Run math model",
+                description="Calls the selected model with the arithmetic prompt.",
+                role_candidates=["runner"],
+                provenance="human",
+            ),
+            FunctionAnnotation(
+                function_name="evaluate_exact_answer",
+                label="Evaluate exact answer",
+                description=(
+                    "Checks whether the parsed model output equals the expected answer."
+                ),
+                role_candidates=["evaluator"],
+                provenance="human",
+            ),
+        ],
     )
 
-    assert overlay.function_roles["run_math_model"] == "runner"
-    assert overlay.variables[0].role == "independent"
+    assert overlay.functions[0].role_candidates == ["runner"]
+    assert overlay.functions[1].label == "Evaluate exact answer"
+    assert overlay.variables[0].role_candidates == ["independent", "control"]
+    assert overlay.variables[0].provenance == "human"
 
 
 def test_domain_runtime_accepts_callable_registries() -> None:
@@ -355,8 +390,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-FunctionRole = Literal["unknown", "runner", "evaluator", "helper"]
-VariableRole = Literal["independent", "control"]
+FunctionRoleCandidate = Literal["runner", "evaluator", "helper"]
+VariableRoleCandidate = Literal["independent", "control"]
+AnnotationProvenance = Literal["human", "llm", "deterministic"]
 ManifestScalar = bool | int | float | str
 
 
@@ -384,7 +420,6 @@ class FunctionManifest(BaseModel):
     name: str
     parameters: list[FunctionParameterManifest] = Field(default_factory=list)
     return_type: str
-    role: FunctionRole = "unknown"
 
 
 class RawManifest(BaseModel):
@@ -397,16 +432,26 @@ class RawManifest(BaseModel):
 class VariableManifest(BaseModel):
     variable_id: str
     label: str
-    source: str
+    description: str
+    domain_path: str
     type_name: str
-    role: VariableRole
-    allowed_values: list[ManifestScalar] = Field(default_factory=list)
+    role_candidates: list[VariableRoleCandidate]
+    allowed_values: list[ManifestScalar] | None = None
+    provenance: AnnotationProvenance = "human"
+
+
+class FunctionAnnotation(BaseModel):
+    function_name: str
+    label: str
+    description: str
+    role_candidates: list[FunctionRoleCandidate]
+    provenance: AnnotationProvenance = "human"
 
 
 class AnnotationOverlay(BaseModel):
     domain_id: str
     variables: list[VariableManifest] = Field(default_factory=list)
-    function_roles: dict[str, FunctionRole] = Field(default_factory=dict)
+    functions: list[FunctionAnnotation] = Field(default_factory=list)
 
 
 class DomainManifest(BaseModel):
@@ -414,6 +459,7 @@ class DomainManifest(BaseModel):
     description: str
     models: list[ModelManifest] = Field(default_factory=list)
     functions: list[FunctionManifest] = Field(default_factory=list)
+    function_annotations: list[FunctionAnnotation] = Field(default_factory=list)
     variables: list[VariableManifest] = Field(default_factory=list)
 
 
@@ -545,7 +591,6 @@ def test_build_raw_manifest_extracts_toy_functions() -> None:
         "timeout_seconds",
     ]
     assert run_math_model.return_type == "MathModelResult"
-    assert run_math_model.role == "unknown"
 
     exact = functions["evaluate_exact_answer"]
     assert [parameter.name for parameter in exact.parameters] == ["result"]
@@ -602,8 +647,6 @@ from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
 from labrat_sk.models import (
-    AnnotationOverlay,
-    DomainManifest,
     FieldManifest,
     FunctionManifest,
     FunctionParameterManifest,
@@ -746,12 +789,13 @@ Add these imports near the top of `tests/labrat_sk/test_manifest.py`, beside the
 ```python
 from labrat_sk.domain import toy_math_annotation_overlay
 from labrat_sk.manifest import apply_annotation_overlay
+from labrat_sk.models import FunctionAnnotation
 ```
 
 Append these tests:
 
 ```python
-def test_apply_annotation_overlay_adds_variables_and_function_roles() -> None:
+def test_apply_annotation_overlay_adds_variables_and_function_annotations() -> None:
     raw = build_raw_manifest(
         domain_id="toy_math_domain",
         description=LABRAT_DOMAIN_DESCRIPTION,
@@ -761,16 +805,33 @@ def test_apply_annotation_overlay_adds_variables_and_function_roles() -> None:
 
     manifest = apply_annotation_overlay(raw, toy_math_annotation_overlay())
 
-    function_roles = {function.name: function.role for function in manifest.functions}
-    assert function_roles == {
-        "run_math_model": "runner",
-        "evaluate_exact_answer": "evaluator",
-        "evaluate_format_compliance": "evaluator",
+    function_annotations = {
+        annotation.function_name: annotation
+        for annotation in manifest.function_annotations
     }
+    assert function_annotations["run_math_model"].label == "Run math model"
+    assert function_annotations["run_math_model"].role_candidates == ["runner"]
+    assert function_annotations["run_math_model"].provenance == "human"
+    assert function_annotations["evaluate_exact_answer"].role_candidates == [
+        "evaluator"
+    ]
+    assert function_annotations["evaluate_format_compliance"].role_candidates == [
+        "evaluator"
+    ]
 
     variables = {variable.variable_id: variable for variable in manifest.variables}
-    assert variables["presentation.wording"].role == "independent"
-    assert variables["presentation.wording"].allowed_values == ["plain", "word_problem"]
+    assert (
+        variables["presentation.wording"].domain_path
+        == "ProblemPresentation.wording"
+    )
+    assert variables["presentation.wording"].role_candidates == [
+        "independent",
+        "control",
+    ]
+    assert variables["presentation.wording"].allowed_values == [
+        "plain",
+        "word_problem",
+    ]
     assert variables["presentation.answer_format"].allowed_values == [
         "integer_only",
         "json",
@@ -779,8 +840,8 @@ def test_apply_annotation_overlay_adds_variables_and_function_roles() -> None:
         False,
         True,
     ]
-    assert variables["operation.operation"].role == "control"
-    assert variables["runner.model"].role == "control"
+    assert variables["operation.operation"].role_candidates == ["control"]
+    assert variables["runner.model"].allowed_values is None
 
 
 def test_apply_annotation_overlay_rejects_domain_mismatch() -> None:
@@ -796,7 +857,7 @@ def test_apply_annotation_overlay_rejects_domain_mismatch() -> None:
         apply_annotation_overlay(raw, overlay)
 
 
-def test_apply_annotation_overlay_rejects_unknown_function_role() -> None:
+def test_apply_annotation_overlay_rejects_unknown_function_annotation() -> None:
     raw = build_raw_manifest(
         domain_id="toy_math_domain",
         description=LABRAT_DOMAIN_DESCRIPTION,
@@ -804,7 +865,17 @@ def test_apply_annotation_overlay_rejects_unknown_function_role() -> None:
         function_registry=LABRAT_FUNCTIONS,
     )
     overlay = toy_math_annotation_overlay().model_copy(
-        update={"function_roles": {"missing": "runner"}}
+        update={
+            "functions": [
+                FunctionAnnotation(
+                    function_name="missing",
+                    label="Missing",
+                    description="Missing function.",
+                    role_candidates=["runner"],
+                    provenance="human",
+                )
+            ]
+        }
     )
 
     with pytest.raises(ValueError, match="overlay references unknown functions: missing"):
@@ -882,16 +953,16 @@ Expected: FAIL because `toy_math_annotation_overlay`, `apply_annotation_overlay`
 
 - [ ] **Step 4: Implement overlay merge**
 
-Add this import to `labrat_sk/manifest.py`:
+Add these imports to `labrat_sk/manifest.py`:
 
 ```python
-from labrat_sk.models import VariableManifest
+from labrat_sk.models import AnnotationOverlay, DomainManifest, VariableManifest
 ```
 
 Add these helpers and public function:
 
 ```python
-def _known_source_prefixes(raw: RawManifest) -> set[str]:
+def _known_domain_path_prefixes(raw: RawManifest) -> set[str]:
     return {
         *(model.name for model in raw.models),
         *(function.name for function in raw.functions),
@@ -904,17 +975,21 @@ def _validate_overlay(raw: RawManifest, overlay: AnnotationOverlay) -> None:
             f"overlay domain_id {overlay.domain_id} does not match {raw.domain_id}"
         )
     function_names = {function.name for function in raw.functions}
-    unknown_functions = sorted(set(overlay.function_roles) - function_names)
+    annotated_function_names = {
+        annotation.function_name
+        for annotation in overlay.functions
+    }
+    unknown_functions = sorted(annotated_function_names - function_names)
     if unknown_functions:
         names = ", ".join(unknown_functions)
         raise ValueError(f"overlay references unknown functions: {names}")
-    source_prefixes = _known_source_prefixes(raw)
+    source_prefixes = _known_domain_path_prefixes(raw)
     for variable in overlay.variables:
-        prefix = variable.source.split(".", maxsplit=1)[0]
+        prefix = variable.domain_path.split(".", maxsplit=1)[0]
         if prefix not in source_prefixes:
             raise ValueError(
-                f"overlay variable {variable.variable_id} uses unknown source "
-                f"{variable.source}"
+                f"overlay variable {variable.variable_id} uses unknown domain_path "
+                f"{variable.domain_path}"
             )
 
 
@@ -923,18 +998,13 @@ def apply_annotation_overlay(
     overlay: AnnotationOverlay,
 ) -> DomainManifest:
     _validate_overlay(raw, overlay)
-    functions = [
-        function.model_copy(
-            update={"role": overlay.function_roles.get(function.name, function.role)}
-        )
-        for function in raw.functions
-    ]
     variables: list[VariableManifest] = list(overlay.variables)
     return DomainManifest(
         domain_id=raw.domain_id,
         description=raw.description,
         models=raw.models,
-        functions=functions,
+        functions=raw.functions,
+        function_annotations=list(overlay.functions),
         variables=variables,
     )
 ```
@@ -947,7 +1017,12 @@ Create `labrat_sk/domain.py`:
 from __future__ import annotations
 
 from labrat_sk.manifest import apply_annotation_overlay, build_raw_manifest
-from labrat_sk.models import AnnotationOverlay, DomainRuntime, VariableManifest
+from labrat_sk.models import (
+    AnnotationOverlay,
+    DomainRuntime,
+    FunctionAnnotation,
+    VariableManifest,
+)
 
 
 def toy_math_annotation_overlay() -> AnnotationOverlay:
@@ -957,65 +1032,116 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
             VariableManifest(
                 variable_id="presentation.wording",
                 label="Presentation wording",
-                source="ProblemPresentation.wording",
+                description=(
+                    "Controls whether the arithmetic prompt is direct or written "
+                    "as a word problem."
+                ),
+                domain_path="ProblemPresentation.wording",
                 type_name="Literal[plain, word_problem]",
-                role="independent",
+                role_candidates=["independent", "control"],
                 allowed_values=["plain", "word_problem"],
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="presentation.answer_format",
                 label="Answer format",
-                source="ProblemPresentation.answer_format",
+                description=(
+                    "Controls whether the answer must be an integer or JSON."
+                ),
+                domain_path="ProblemPresentation.answer_format",
                 type_name="Literal[integer_only, json]",
-                role="independent",
+                role_candidates=["independent", "control"],
                 allowed_values=["integer_only", "json"],
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="presentation.include_distractor",
                 label="Distractor text",
-                source="ProblemPresentation.include_distractor",
+                description=(
+                    "Controls whether the prompt includes irrelevant distractor text."
+                ),
+                domain_path="ProblemPresentation.include_distractor",
                 type_name="bool",
-                role="independent",
+                role_candidates=["independent", "control"],
                 allowed_values=[False, True],
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="operation.operation",
                 label="Arithmetic operation",
-                source="ArithmeticOperation.operation",
+                description=(
+                    "Controls whether the arithmetic task is addition, "
+                    "subtraction, or multiplication."
+                ),
+                domain_path="ArithmeticOperation.operation",
                 type_name="Literal[add, subtract, multiply]",
-                role="control",
+                role_candidates=["control"],
                 allowed_values=["add", "subtract", "multiply"],
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="runner.model",
                 label="Model name",
-                source="run_math_model.model",
+                description="Names the model passed to the runner.",
+                domain_path="run_math_model.model",
                 type_name="str",
-                role="control",
-                allowed_values=[],
+                role_candidates=["control"],
+                allowed_values=None,
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="runner.provider",
                 label="Model provider",
-                source="run_math_model.provider",
+                description=(
+                    "Controls which configured model provider executes the call."
+                ),
+                domain_path="run_math_model.provider",
                 type_name="Literal[ollama, openrouter]",
-                role="control",
+                role_candidates=["control"],
                 allowed_values=["ollama", "openrouter"],
+                provenance="human",
             ),
             VariableManifest(
                 variable_id="runner.timeout_seconds",
                 label="Timeout seconds",
-                source="run_math_model.timeout_seconds",
+                description="Controls the maximum runner call duration.",
+                domain_path="run_math_model.timeout_seconds",
                 type_name="float",
-                role="control",
-                allowed_values=[],
+                role_candidates=["control"],
+                allowed_values=None,
+                provenance="human",
             ),
         ],
-        function_roles={
-            "run_math_model": "runner",
-            "evaluate_exact_answer": "evaluator",
-            "evaluate_format_compliance": "evaluator",
-        },
+        functions=[
+            FunctionAnnotation(
+                function_name="run_math_model",
+                label="Run math model",
+                description=(
+                    "Calls the selected model with an arithmetic problem prompt."
+                ),
+                role_candidates=["runner"],
+                provenance="human",
+            ),
+            FunctionAnnotation(
+                function_name="evaluate_exact_answer",
+                label="Evaluate exact answer",
+                description=(
+                    "Checks whether the parsed model output equals the expected answer."
+                ),
+                role_candidates=["evaluator"],
+                provenance="human",
+            ),
+            FunctionAnnotation(
+                function_name="evaluate_format_compliance",
+                label="Evaluate format compliance",
+                description=(
+                    "Checks whether the model output satisfies the requested "
+                    "answer format."
+                ),
+                role_candidates=["evaluator"],
+                provenance="human",
+            ),
+        ],
     )
 
 

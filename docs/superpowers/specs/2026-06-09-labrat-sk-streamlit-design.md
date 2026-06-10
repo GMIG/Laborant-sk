@@ -197,6 +197,48 @@ LabratSessionState
 The model set can be adjusted during implementation if tests reveal a cleaner
 split, but ownership stays inside `labrat_sk`.
 
+### Manifest Annotation Model
+
+`RawManifest` is the mechanically extracted domain shape. It is built from the
+explicit domain registries and contains approved model and function signatures.
+It does not infer experiment semantics.
+
+`AnnotationOverlay` adds human-, deterministic-, or future LLM-authored
+semantic hints on top of the raw shape. The overlay must not assign final
+experiment roles. It provides role candidates that the Planner resolves for a
+specific hypothesis.
+
+Variable annotations use:
+
+```text
+variable_id: stable Labrat ID
+label: short display name
+description: human-readable explanation
+domain_path: target in the raw manifest, such as ProblemPresentation.wording
+type_name: readable type string
+role_candidates: independent, control, or both
+allowed_values: explicit closed value set, or null for open values
+provenance: human, deterministic, or llm
+```
+
+`domain_path` is the annotated domain target. It is not annotation provenance.
+Provenance is a separate field.
+
+Function annotations use:
+
+```text
+function_name: target function in RawManifest
+label: short display name
+description: human-readable explanation
+role_candidates: runner, evaluator, helper
+provenance: human, deterministic, or llm
+```
+
+`DomainManifest` combines the raw model/function manifests with variable
+annotations and function annotations. The Planner later selects final
+independent variables, control variables, runners, and evaluators for the
+active hypothesis.
+
 ## Settings
 
 Labrat has its own settings section in `settings.json`, while LLM construction
