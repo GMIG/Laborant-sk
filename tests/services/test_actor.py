@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import sys
-import types
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
-from char_lab.services.actor import ActorService
 from char_lab.config import Settings
+from char_lab.llm import client as client_module
 from char_lab.models import (
     ActorConfig,
     ActorRehearsalInstruction,
@@ -19,6 +17,7 @@ from char_lab.models import (
     Scene,
     SourceReference,
 )
+from char_lab.services.actor import ActorService
 
 
 def _run(coro):
@@ -286,9 +285,8 @@ def test_actor_service_omits_reasoning_when_not_configured(tmp_path, monkeypatch
 
 def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypatch):
     captured: dict[str, Any] = {}
-    fake_module = types.ModuleType("langchain_ollama")
 
-    class FakeChatOllama:
+    class FakeDirectOllamaChatModel:
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
@@ -302,8 +300,11 @@ def test_actor_service_uses_ollama_without_openrouter_api_key(tmp_path, monkeypa
 
             return Response()
 
-    setattr(fake_module, "ChatOllama", FakeChatOllama)
-    monkeypatch.setitem(sys.modules, "langchain_ollama", fake_module)
+    monkeypatch.setattr(
+        client_module,
+        "_DirectOllamaChatModel",
+        FakeDirectOllamaChatModel,
+    )
     settings = _settings(tmp_path)
     settings.openrouter_api_key = None
     settings.actor_turn = LLMSettings(

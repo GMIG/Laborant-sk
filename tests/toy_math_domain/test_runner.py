@@ -71,7 +71,50 @@ def test_run_math_model_invokes_provider_dispatcher(
     assert captured["llm_settings"].model == "openai/test-model"
     assert captured["llm_settings"].temperature == 0
     assert captured["llm_settings"].max_tokens == 64
+    assert captured["llm_settings"].timeout_seconds == 30.0
     assert captured["messages"][0].content == result.prompt
+
+
+def test_run_math_model_uses_dispatcher_for_default_ollama_provider(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeChat:
+        async def ainvoke(
+            self, messages: object, config: object = None
+        ) -> FakeResponse:
+            del messages, config
+            return FakeResponse("5")
+
+    def fake_build_chat_model(
+        *,
+        settings: Settings,
+        llm_settings: LLMSettings,
+    ) -> FakeChat:
+        del settings
+        captured["llm_settings"] = llm_settings
+        return FakeChat()
+
+    monkeypatch.setattr(
+        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+    )
+    monkeypatch.setattr(
+        "toy_math_domain.runner.build_chat_model", fake_build_chat_model
+    )
+
+    result = run_math_model(
+        ArithmeticOperation(a=2, b=3, operation="add"),
+        ProblemPresentation(wording="plain", answer_format="integer_only"),
+        timeout_seconds=0.25,
+    )
+
+    assert result.success is True
+    assert result.raw_output == "5"
+    assert captured["llm_settings"].provider == "ollama"
+    assert captured["llm_settings"].model == "llama3.2:3b"
+    assert captured["llm_settings"].timeout_seconds == 0.25
 
 
 def test_run_math_model_returns_failed_result_when_model_build_fails(

@@ -3,11 +3,17 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import inspect
+import json
 import threading
 import weakref
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.request import Request, urlopen
+from uuid import uuid4
 
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 from pydantic import SecretStr
 
 from char_lab.config import Settings
@@ -42,6 +48,161 @@ _OPENROUTER_CONNECTIONS: dict[
     _OpenRouterConnectionKey,
     _OpenRouterConnectionResources,
 ] = {}
+
+
+class _DirectOllamaChatModel:
+    def __init__(
+        self,
+        *,
+        model: str,
+        base_url: str,
+        temperature: float | None = None,
+        num_predict: int | None = None,
+        client_kwargs: dict[str, Any] | None = None,
+    ) -> None:
+        self.model = model
+        self.base_url = base_url
+        self.temperature = temperature
+        self.num_predict = num_predict
+        self.client_kwargs = client_kwargs or {}
+
+    async def ainvoke(
+        self,
+        messages: list[BaseMessage],
+        config: Any = None,
+    ) -> AIMessage:
+        callbacks, metadata = _callback_config(config)
+        run_id = uuid4()
+        await _notify_chat_model_start(callbacks, messages, metadata, run_id)
+        try:
+            content = await asyncio.to_thread(self._invoke_sync, messages)
+        except BaseException as exc:
+            await _notify_llm_error(callbacks, exc, run_id)
+            raise
+        message = AIMessage(content=content)
+        await _notify_llm_end(
+            callbacks,
+            LLMResult(generations=[[ChatGeneration(message=message)]]),
+            run_id,
+        )
+        return message
+
+    def _invoke_sync(self, messages: list[BaseMessage]) -> str:
+        timeout = self.client_kwargs.get("timeout")
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [_ollama_message(message) for message in messages],
+            "stream": False,
+        }
+        options: dict[str, Any] = {}
+        if self.temperature is not None:
+            options["temperature"] = self.temperature
+        if self.num_predict is not None:
+            options["num_predict"] = self.num_predict
+        if options:
+            payload["options"] = options
+
+        request = Request(
+            f"{self.base_url.rstrip('/')}/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=timeout) as response:
+            response_payload = json.loads(response.read().decode("utf-8"))
+
+        if not isinstance(response_payload, dict):
+            raise RuntimeError("Ollama response must be a JSON object")
+
+        message = response_payload.get("message")
+        if isinstance(message, dict) and isinstance(message.get("content"), str):
+            return message["content"]
+
+        raise RuntimeError("Ollama response did not contain message content")
+
+
+def _ollama_message(message: BaseMessage) -> dict[str, str]:
+    role_by_type = {
+        "system": "system",
+        "human": "user",
+        "ai": "assistant",
+    }
+    role = role_by_type.get(message.type, message.type)
+    content = message.content
+    if isinstance(content, str):
+        text = content
+    else:
+        text = str(content)
+    return {"role": role, "content": text}
+
+
+def _callback_config(config: Any) -> tuple[list[Any], dict[str, Any]]:
+    if not isinstance(config, Mapping):
+        return [], {}
+
+    raw_callbacks = config.get("callbacks")
+    if raw_callbacks is None:
+        callbacks: list[Any] = []
+    elif isinstance(raw_callbacks, list):
+        callbacks = raw_callbacks
+    else:
+        callbacks = [raw_callbacks]
+
+    raw_metadata = config.get("metadata")
+    metadata = dict(raw_metadata) if isinstance(raw_metadata, Mapping) else {}
+    return callbacks, metadata
+
+
+async def _call_callback_method(method: Any, **kwargs: Any) -> None:
+    try:
+        result = method(**kwargs)
+        if inspect.isawaitable(result):
+            await result
+    except Exception:
+        return
+
+
+async def _notify_chat_model_start(
+    callbacks: list[Any],
+    messages: list[BaseMessage],
+    metadata: dict[str, Any],
+    run_id: Any,
+) -> None:
+    for callback in callbacks:
+        method = getattr(callback, "on_chat_model_start", None)
+        if method is None:
+            continue
+        await _call_callback_method(
+            method,
+            serialized={"name": "_DirectOllamaChatModel"},
+            messages=[messages],
+            run_id=run_id,
+            metadata=metadata,
+        )
+
+
+async def _notify_llm_end(
+    callbacks: list[Any],
+    response: LLMResult,
+    run_id: Any,
+) -> None:
+    for callback in callbacks:
+        method = getattr(callback, "on_llm_end", None)
+        if method is None:
+            continue
+        await _call_callback_method(method, response=response, run_id=run_id)
+
+
+async def _notify_llm_error(
+    callbacks: list[Any],
+    error: BaseException,
+    run_id: Any,
+) -> None:
+    for callback in callbacks:
+        method = getattr(callback, "on_llm_error", None)
+        if method is None:
+            continue
+        await _call_callback_method(method, error=error, run_id=run_id)
 
 
 def _api_key_fingerprint(api_key: str) -> str:
@@ -164,6 +325,8 @@ def build_chat_ollama_kwargs(
         kwargs["temperature"] = llm_settings.temperature
     if llm_settings.max_tokens is not None:
         kwargs["num_predict"] = llm_settings.max_tokens
+    if llm_settings.timeout_seconds is not None:
+        kwargs["client_kwargs"] = {"timeout": llm_settings.timeout_seconds}
     return kwargs
 
 
@@ -184,9 +347,7 @@ def build_chat_model(
         return ChatOpenAI(**kwargs)
 
     if provider == "ollama":
-        from langchain_ollama import ChatOllama
-
-        return ChatOllama(
+        return _DirectOllamaChatModel(
             **build_chat_ollama_kwargs(
                 settings=settings,
                 llm_settings=llm_settings,

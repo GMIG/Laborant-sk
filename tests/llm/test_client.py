@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-import sys
-import types
+import logging
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from langchain_core.messages import HumanMessage
 from pydantic import SecretStr
 
 from char_lab.config import Settings
@@ -18,6 +18,7 @@ from char_lab.llm.client import (
     close_cached_async_clients_for_current_loop,
 )
 from char_lab.models import LLMSettings
+from char_lab.runtime_logging import invocation_config
 
 
 def _settings(tmp_path: Path, *, api_key: str | None) -> Settings:
@@ -334,18 +335,35 @@ def test_build_chat_ollama_kwargs_maps_shared_fields_without_api_key(
     }
 
 
+def test_build_chat_ollama_kwargs_maps_timeout_to_client_kwargs(
+    tmp_path: Path,
+) -> None:
+    kwargs = build_chat_ollama_kwargs(
+        settings=_settings(tmp_path, api_key=None),
+        llm_settings=LLMSettings(
+            provider="ollama",
+            model="llama3.1",
+            timeout_seconds=4.5,
+        ),
+    )
+
+    assert kwargs["client_kwargs"] == {"timeout": 4.5}
+
+
 def test_build_chat_model_uses_ollama_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     captured: dict[str, Any] = {}
-    fake_module = types.ModuleType("langchain_ollama")
 
-    class FakeChatOllama:
+    class FakeDirectOllamaChatModel:
         def __init__(self, **kwargs: object) -> None:
             captured["kwargs"] = kwargs
 
-    setattr(fake_module, "ChatOllama", FakeChatOllama)
-    monkeypatch.setitem(sys.modules, "langchain_ollama", fake_module)
+    monkeypatch.setattr(
+        client_module,
+        "_DirectOllamaChatModel",
+        FakeDirectOllamaChatModel,
+    )
 
     chat = build_chat_model(
         settings=_settings(tmp_path, api_key=None),
@@ -354,16 +372,87 @@ def test_build_chat_model_uses_ollama_provider(
             model="llama3.1",
             temperature=0.1,
             max_tokens=123,
+            timeout_seconds=4.5,
         ),
     )
 
-    assert isinstance(chat, FakeChatOllama)
+    assert isinstance(chat, FakeDirectOllamaChatModel)
     assert captured["kwargs"] == {
         "model": "llama3.1",
         "base_url": "http://ollama.example:11434",
         "temperature": 0.1,
         "num_predict": 123,
+        "client_kwargs": {"timeout": 4.5},
     }
+
+
+def test_direct_ollama_chat_model_emits_invocation_callbacks(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    chat = client_module._DirectOllamaChatModel(
+        model="llama3.1",
+        base_url="http://ollama.example:11434",
+    )
+    monkeypatch.setattr(chat, "_invoke_sync", lambda messages: "42")
+
+    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
+        response = asyncio.run(
+            chat.ainvoke(
+                [HumanMessage(content="SECRET PROMPT")],
+                config=invocation_config(
+                    phase="actor_turn",
+                    actor_id="actor-anna",
+                    provider="ollama",
+                    model="llama3.1",
+                ),
+            )
+        )
+
+    assert response.content == "42"
+    assert (
+        "llm.start phase=actor_turn actor_id=actor-anna provider=ollama model=llama3.1"
+    ) in caplog.text
+    assert "llm.end phase=actor_turn actor_id=actor-anna" in caplog.text
+    assert "SECRET PROMPT" not in caplog.text
+    assert "42" not in caplog.text
+
+
+def test_direct_ollama_chat_model_emits_error_callbacks(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    chat = client_module._DirectOllamaChatModel(
+        model="llama3.1",
+        base_url="http://ollama.example:11434",
+    )
+
+    def fail(messages: list[HumanMessage]) -> str:
+        del messages
+        raise TimeoutError("SECRET REQUEST")
+
+    monkeypatch.setattr(chat, "_invoke_sync", fail)
+
+    with caplog.at_level(logging.WARNING, logger="char_lab.runtime_logging"):
+        with pytest.raises(TimeoutError):
+            asyncio.run(
+                chat.ainvoke(
+                    [HumanMessage(content="SECRET PROMPT")],
+                    config=invocation_config(
+                        phase="actor_turn",
+                        actor_id="actor-anna",
+                        provider="ollama",
+                        model="llama3.1",
+                    ),
+                )
+            )
+
+    assert (
+        "llm.error phase=actor_turn actor_id=actor-anna provider=ollama model=llama3.1"
+    ) in caplog.text
+    assert "error=TimeoutError" in caplog.text
+    assert "SECRET PROMPT" not in caplog.text
+    assert "SECRET REQUEST" not in caplog.text
 
 
 def test_build_chat_model_rejects_unknown_provider(tmp_path: Path) -> None:

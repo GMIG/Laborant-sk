@@ -14,6 +14,7 @@ class LLMSettings(BaseModel):
     model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    timeout_seconds: float | None = None
     prompt_path: Path | None = None
     reasoning: dict[str, Any] | None = None
 

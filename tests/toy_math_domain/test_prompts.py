@@ -58,6 +58,6 @@ def test_build_prompt_can_include_distractor_sentence() -> None:
         ),
     )
 
-    assert "The notebook on the table is blue." in prompt
+    assert "This is an elefant." in prompt
     assert "Return valid JSON only:" in prompt
     assert '{"answer": <integer>}' in prompt

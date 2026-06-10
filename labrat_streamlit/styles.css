@@ -4,6 +4,7 @@
     --labrat-surface-muted: #eef2f6;
     --labrat-border: #d7dde5;
     --labrat-text: #1f2937;
+    --labrat-muted-text: #6b7280;
     --labrat-font-size: 0.95rem;
     --labrat-font-family: "Segoe UI", Inter, Arial, sans-serif;
 }
@@ -16,21 +17,38 @@
 
 .stApp p,
 .stApp label,
+.stApp label *,
 .stApp input,
 .stApp textarea,
 .stApp button,
+.stApp button *,
+.stApp .stCaptionContainer,
+.stApp .stCaptionContainer *,
 .stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] span,
+.stApp [data-testid="stMarkdownContainer"] strong,
+.stApp [data-testid="stMarkdownContainer"] code,
 .stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stMetricLabel"] *,
 .stApp [data-testid="stMetricValue"],
-.stApp [data-testid="stNotificationContent"] {
+.stApp [data-testid="stMetricValue"] *,
+.stApp [data-testid="stNotificationContent"],
+.stApp [data-testid="stNotificationContent"] * {
     color: var(--labrat-text);
     font-family: var(--labrat-font-family);
-    font-size: var(--labrat-font-size);
+    font-size: var(--labrat-font-size) !important;
 }
 
-.stApp h1,
 .stApp h2,
 .stApp h3 {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size) !important;
+    line-height: 1.35;
+}
+
+.stApp h1 {
     color: var(--labrat-text);
     font-family: var(--labrat-font-family);
 }
@@ -48,17 +66,40 @@
     padding: 0.55rem 0.7rem;
 }
 
+.stApp .st-key-labrat_chat_window {
+    background: var(--labrat-surface);
+    border: 1px solid var(--labrat-border) !important;
+    border-radius: 6px;
+    padding: 0.55rem;
+}
+
 .stApp [data-testid="stChatMessage"] {
     border: 1px solid var(--labrat-border);
     border-radius: 6px;
     margin-bottom: 0.45rem;
 }
 
+.stApp [data-testid="stChatInput"],
+.stApp [data-testid="stChatInput"] > div,
+.stApp [data-testid="stChatInput"] [data-baseweb="textarea"],
+.stApp [data-testid="stChatInput"] textarea {
+    background: var(--labrat-surface) !important;
+    color: var(--labrat-text) !important;
+}
+
 .stApp [data-testid="stChatInput"] textarea {
     color: var(--labrat-text);
     font-family: var(--labrat-font-family);
-    font-size: var(--labrat-font-size);
-    background: var(--labrat-surface);
+    font-size: var(--labrat-font-size) !important;
+    background: var(--labrat-surface) !important;
+    caret-color: var(--labrat-text) !important;
+    -webkit-text-fill-color: var(--labrat-text);
+}
+
+.stApp [data-testid="stChatInput"] textarea::placeholder {
+    color: var(--labrat-muted-text) !important;
+    opacity: 1;
+    -webkit-text-fill-color: var(--labrat-muted-text);
 }
 
 .stApp [data-testid="stButton"] button {

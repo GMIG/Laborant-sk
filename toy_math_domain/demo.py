@@ -22,8 +22,8 @@ from toy_math_domain.runner import run_math_model
 def _example_operations() -> list[ArithmeticOperation]:
     return [
         ArithmeticOperation(a=2, b=3, operation="add"),
-        ArithmeticOperation(a=9, b=4, operation="subtract"),
-        ArithmeticOperation(a=6, b=7, operation="multiply"),
+        ArithmeticOperation(a=10, b=21, operation="subtract"),
+        ArithmeticOperation(a=323, b=22, operation="multiply"),
     ]
 
 
