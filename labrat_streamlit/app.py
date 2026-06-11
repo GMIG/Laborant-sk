@@ -64,7 +64,7 @@ def _render_domain_setup(session_state: dict[str, Any]) -> None:
     st.subheader("Domain setup")
     session = state.active_labrat_session(session_state)
     if session.domain_manifest is None:
-        st.info("Hardwired toy_math_domain is not connected.")
+        st.info("Hardwired domain is not connected.")
         st.caption("The Planner can load the hardwired domain with read_domain.")
         return
 
@@ -73,7 +73,7 @@ def _render_domain_setup(session_state: dict[str, Any]) -> None:
     functions = manifest.get("functions", [])
     variables = manifest.get("variables", [])
 
-    st.success("Hardwired toy_math_domain connected.")
+    st.success("Hardwired domain connected.")
     columns = st.columns(3)
     with columns[0]:
         st.metric("Models", len(models) if isinstance(models, list) else 0)
@@ -156,7 +156,7 @@ def _render_actions(session_state: dict[str, Any]) -> None:
 def _handle_chat_input(session_state: dict[str, Any]) -> None:
     with st.container(key="labrat_chat_input_panel"):
         prompt = st.chat_input(
-            "Hello. I am your Laborant bot helper. Right now I am in an MVP mode.",
+            "Type here",
             key="labrat_planner_chat_input",
         )
     if not prompt:

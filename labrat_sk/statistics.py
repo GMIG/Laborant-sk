@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -48,6 +49,23 @@ def numeric_mean_by_condition(
     return means
 
 
+def numeric_standard_deviation_by_condition(
+    observations: ConditionObservations,
+) -> dict[str, float]:
+    standard_deviations: dict[str, float] = {}
+    for condition, values in observations.items():
+        _require_non_empty(condition, values)
+        if any(type(value) not in (int, float) for value in values):
+            raise TypeError(
+                f"condition {condition!r} expected numeric observations"
+            )
+        mean = float(sum(values)) / len(values)
+        standard_deviations[condition] = math.sqrt(
+            sum((value - mean) ** 2 for value in values) / len(values)
+        )
+    return standard_deviations
+
+
 STATISTIC_FUNCTIONS: list[StatisticFunction] = [
     StatisticFunction(
         name="boolean_rate_by_condition",
@@ -60,6 +78,12 @@ STATISTIC_FUNCTIONS: list[StatisticFunction] = [
         description="Computes the mean numeric observation per condition.",
         accepted_observation_types=["int", "float"],
         function=numeric_mean_by_condition,
+    ),
+    StatisticFunction(
+        name="numeric_standard_deviation_by_condition",
+        description="Computes the population standard deviation per condition.",
+        accepted_observation_types=["int", "float"],
+        function=numeric_standard_deviation_by_condition,
     ),
 ]
 

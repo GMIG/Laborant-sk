@@ -131,7 +131,7 @@ def test_render_domain_setup_uses_workflow_session_manifest(monkeypatch) -> None
 
     app._render_domain_setup({state.LABRAT_SESSION_KEY: session})
 
-    assert success_messages == ["Hardwired toy_math_domain connected."]
+    assert success_messages == ["Hardwired domain connected."]
     assert ("Models", 3) in metric_values
     assert ("Functions", 3) in metric_values
     assert ("Variables", 6) in metric_values

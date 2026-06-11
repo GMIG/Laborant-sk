@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from labrat_sk import statistics
 from labrat_sk.statistics import (
     STATISTIC_FUNCTIONS,
     StatisticFunction,
@@ -50,6 +51,19 @@ def test_statistic_function_by_name_returns_registered_function() -> None:
     assert statistic.function is boolean_rate_by_condition
 
 
+def test_standard_deviation_statistic_is_registered() -> None:
+    statistic = statistic_function_by_name(
+        "numeric_standard_deviation_by_condition"
+    )
+
+    assert statistic.name == "numeric_standard_deviation_by_condition"
+    assert (
+        statistic.description
+        == "Computes the population standard deviation per condition."
+    )
+    assert statistic.function is statistics.numeric_standard_deviation_by_condition
+
+
 def test_statistic_function_by_name_rejects_unknown_name() -> None:
     with pytest.raises(KeyError, match="unknown statistic function"):
         statistic_function_by_name("missing")
@@ -85,3 +99,19 @@ def test_numeric_mean_by_condition_computes_mean() -> None:
 def test_numeric_mean_by_condition_rejects_bool_values() -> None:
     with pytest.raises(TypeError, match="expected numeric observations"):
         numeric_mean_by_condition({"plain": [True]})
+
+
+def test_numeric_standard_deviation_by_condition_computes_population_standard_deviation() -> None:
+    result = statistics.numeric_standard_deviation_by_condition(
+        {
+            "constant": [3, 3, 3],
+            "spread": [2, 4, 4, 4, 5, 5, 7, 9],
+        }
+    )
+
+    assert result == {"constant": 0.0, "spread": 2.0}
+
+
+def test_numeric_standard_deviation_by_condition_rejects_bool_values() -> None:
+    with pytest.raises(TypeError, match="expected numeric observations"):
+        statistics.numeric_standard_deviation_by_condition({"plain": [True]})
