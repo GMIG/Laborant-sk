@@ -16,7 +16,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
-                variable_id="operation.a",
+                name="operation.a",
                 label="Left operand",
                 description="Controls the left-hand integer operand.",
                 domain_path="ArithmeticOperation.a",
@@ -24,7 +24,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 role_candidates=["independent", "control"],
             ),
             VariableManifest(
-                variable_id="operation.b",
+                name="operation.b",
                 label="Right operand",
                 description="Controls the right-hand integer operand.",
                 domain_path="ArithmeticOperation.b",
@@ -32,7 +32,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 role_candidates=["independent", "control"],
             ),
             VariableManifest(
-                variable_id="operation.operation",
+                name="operation.operation",
                 label="Arithmetic operation",
                 description="Controls which arithmetic operation the model must solve.",
                 domain_path="ArithmeticOperation.operation",
@@ -41,7 +41,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 allowed_values=["add", "subtract", "multiply"],
             ),
             VariableManifest(
-                variable_id="presentation.wording",
+                name="presentation.wording",
                 label="Presentation wording",
                 description="Controls whether the arithmetic prompt is plain or a word problem.",
                 domain_path="ProblemPresentation.wording",
@@ -50,7 +50,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 allowed_values=["plain", "word_problem"],
             ),
             VariableManifest(
-                variable_id="presentation.answer_format",
+                name="presentation.answer_format",
                 label="Answer format",
                 description="Controls whether the model should answer as an integer or JSON.",
                 domain_path="ProblemPresentation.answer_format",
@@ -59,7 +59,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 allowed_values=["integer_only", "json"],
             ),
             VariableManifest(
-                variable_id="presentation.include_distractor",
+                name="presentation.include_distractor",
                 label="Distractor sentence",
                 description="Controls whether the prompt includes an irrelevant distractor sentence.",
                 domain_path="ProblemPresentation.include_distractor",

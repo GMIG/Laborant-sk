@@ -50,9 +50,8 @@ labrat-sk
 
 Status row:
 Domain: not loaded / ready
-Script: none / generated / check failed / checked
+Script: none / check failed / checked
 Execution: not run / running / completed / failed
-Statistics: not calculated / calculated
 Report: not generated / generated
 
 Domain setup:
@@ -63,7 +62,7 @@ Domain setup:
 Planner chat history
 
 Action buttons:
-[Generate script] [Execute] [Calculate statistics] [Generate report]
+[Generate script] [Execute] [Generate report]
 
 Chat input:
 Ask the Planner a question, enter a hypothesis, or give an instruction...
@@ -135,12 +134,11 @@ Probe responses must state that probes are not part of the final experiment.
 
 ## Workflow buttons
 
-There are four buttons:
+There are three buttons:
 
 ```text
 Generate script
 Execute
-Calculate statistics
 Generate report
 ```
 
@@ -158,10 +156,11 @@ Button sends this command into Planner chat:
 Generate script
 ```
 
-Planner creates `PlannerProposal` if missing, generates the script, stores it, and prints both:
+Planner resolves `ExperimentDesign` if missing, writes the script, calls
+`save_script`, and prints both:
 
 ```text
-PlannerProposal
+ExperimentDesign
 full generated script
 ```
 
@@ -172,9 +171,8 @@ The full script appears directly in chat as a code block.
 Button runs a guarded sequence:
 
 ```text
-check generated script
-if checker passes: execute script
-if checker fails: stop and explain in chat
+if saved script is checked: execute script
+if saved script is not checked: stop and explain in chat
 ```
 
 No separate Check button.
@@ -191,34 +189,20 @@ Please ask me to repair the script in the chat.
 
 Repair happens through Planner chat.
 
-## Calculate statistics
-
-Button requires `observations`.
-
-It runs the Planner-selected statistic function.
-
-It prints both:
-
-```text
-raw observations
-computed statistics
-```
-
-in chat.
-
-Statistics are computed by Python, not by the analyser LLM.
+The saved script computes statistics during execution. There is no separate
+Calculate statistics button in the simplified workflow.
 
 ## Generate report
 
-Button requires `statistic_result`.
+Button requires script-produced statistics.
 
 It sends:
 
 ```text
 hypothesis
-PlannerProposal
+ExperimentDesign
 observations
-statistic_result
+statistics
 ```
 
 to the analyser LLM.
@@ -233,7 +217,7 @@ Minimal message shape:
 
 ```text
 role: user | assistant
-kind: text | manifest_json | proposal | script | checker_result | execution_result | probe_result | probe_observation | observations | statistics | report | error
+kind: text | manifest_json | proposal | script | script_check_result | execution_result | probe_result | probe_observation | observations | statistics | report | error
 content: any
 ```
 
@@ -244,7 +228,7 @@ text -> st.markdown
 manifest_json -> st.json
 proposal -> st.markdown
 script -> st.code(language="python")
-checker_result -> st.json or friendly markdown
+script_check_result -> st.json or friendly markdown
 execution_result -> st.json or friendly markdown
 probe_result -> friendly markdown
 probe_observation -> friendly markdown
@@ -296,14 +280,13 @@ active_hypothesis_id
 Clear active downstream state:
 
 ```text
-planner_proposal
-generated_script
-active_script
-checker_result
+experiment_design
+current_script
+latest_script_check
 execution_result
 trial_results
 observations
-statistic_result
+statistics
 report
 latest_probe_result
 latest_probe_observation
@@ -328,22 +311,20 @@ hypothesis
 active_hypothesis_id
 
 planner_messages
-planner_probe_results
-latest_probe_result
-latest_probe_observation
+latest_runner_probe
+latest_evaluator_probe
 
-planner_proposal
+experiment_design
 
-generated_script
-active_script
-checker_result
+current_script
+latest_script_check
 
 execution_result
 trial_results
 observations
 
 selected_statistic_function
-statistic_result
+statistics
 
 report
 
@@ -375,22 +356,21 @@ Generate script button
 → planner_chat command: Generate script
 
 Execute button
-→ check_script
-→ execute_script if valid
-
-Calculate statistics button
-→ process_observations
+→ execute_script if saved script is checked
 
 Generate report button
 → analyser LLM
 ```
 
-The UI must not duplicate Planner logic, checker logic, script execution, statistics processing, or tool orchestration.
+The UI must not duplicate Planner logic, checker logic, script execution,
+statistics logic, or tool orchestration.
 
 ## Final claim
 
 The UI is a single-page Streamlit chat-first tool-using agent interface.
 
-It lets the user load a domain, explore it through conversation, run probes, state or revise a hypothesis, generate code, execute checked code, calculate statistics, and receive a cautious report.
+It lets the user load a domain, explore it through conversation, run probes,
+state or revise a hypothesis, generate checked code, execute checked code that
+computes statistics, and receive a cautious report.
 
 Buttons are shortcuts. The Planner chat is the actual interface.

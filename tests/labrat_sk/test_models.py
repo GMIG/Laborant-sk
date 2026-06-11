@@ -45,7 +45,7 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
         provenance="human",
     )
     variable = VariableManifest(
-        variable_id="presentation.wording",
+        name="presentation.wording",
         label="Presentation wording",
         description="Controls whether the arithmetic prompt is plain or a word problem.",
         domain_path="ProblemPresentation.wording",
@@ -76,7 +76,7 @@ def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
-                variable_id="presentation.answer_format",
+                name="presentation.answer_format",
                 label="Answer format",
                 description="Controls whether the model should answer as an integer or JSON.",
                 domain_path="ProblemPresentation.answer_format",

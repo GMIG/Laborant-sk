@@ -68,7 +68,6 @@ Do not create:
 - `labrat_sk/probes.py`
 - `labrat_sk/script_checker.py`
 - `labrat_sk/script_runner.py`
-- `labrat_sk/statistics.py`
 - `labrat_sk/analyser.py`
 - `labrat_sk/workflow.py`
 - `tests/labrat_sk/test_graph.py`
@@ -245,7 +244,7 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
         provenance="human",
     )
     variable = VariableManifest(
-        variable_id="presentation.wording",
+        name="presentation.wording",
         label="Presentation wording",
         description=(
             "Controls whether the arithmetic prompt is plain or a word problem."
@@ -278,7 +277,7 @@ def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
-                variable_id="presentation.answer_format",
+                name="presentation.answer_format",
                 label="Answer format",
                 description=(
                     "Controls whether the model should answer as an integer or JSON."
@@ -340,7 +339,6 @@ def test_domain_runtime_accepts_callable_registries() -> None:
     assert runtime.domain_manifest is manifest
     assert runtime.model_registry["SampleModel"] is SampleModel
     assert runtime.function_registry["sample_function"] is sample_function
-    assert runtime.statistic_registry == {}
 
 
 def test_raw_manifest_is_separate_from_annotated_domain_manifest() -> None:
@@ -430,7 +428,7 @@ class RawManifest(BaseModel):
 
 
 class VariableManifest(BaseModel):
-    variable_id: str
+    name: str
     label: str
     description: str
     domain_path: str
@@ -469,8 +467,10 @@ class DomainRuntime(BaseModel):
     domain_manifest: DomainManifest
     model_registry: dict[str, type[Any]]
     function_registry: dict[str, Callable[..., Any]]
-    statistic_registry: dict[str, Callable[..., Any]] = Field(default_factory=dict)
 ```
+
+Statistics are intentionally not part of `DomainRuntime`. Statistic functions
+are Labrat-owned and added in the Planner/graph stage.
 
 - [ ] **Step 5: Add Labrat packages to project type check**
 
@@ -819,7 +819,7 @@ def test_apply_annotation_overlay_adds_variables_and_function_annotations() -> N
         "evaluator"
     ]
 
-    variables = {variable.variable_id: variable for variable in manifest.variables}
+    variables = {variable.name: variable for variable in manifest.variables}
     assert (
         variables["presentation.wording"].domain_path
         == "ProblemPresentation.wording"
@@ -919,7 +919,6 @@ def test_load_toy_math_domain_runtime_builds_ready_runtime() -> None:
         "evaluate_exact_answer": evaluate_exact_answer,
         "evaluate_format_compliance": evaluate_format_compliance,
     }
-    assert runtime.statistic_registry == {}
 
 
 def test_load_toy_math_domain_runtime_does_not_execute_domain_functions(
@@ -988,7 +987,7 @@ def _validate_overlay(raw: RawManifest, overlay: AnnotationOverlay) -> None:
         prefix = variable.domain_path.split(".", maxsplit=1)[0]
         if prefix not in source_prefixes:
             raise ValueError(
-                f"overlay variable {variable.variable_id} uses unknown domain_path "
+                f"overlay variable {variable.name} uses unknown domain_path "
                 f"{variable.domain_path}"
             )
 
@@ -1030,7 +1029,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
-                variable_id="presentation.wording",
+                name="presentation.wording",
                 label="Presentation wording",
                 description=(
                     "Controls whether the arithmetic prompt is direct or written "
@@ -1043,7 +1042,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="presentation.answer_format",
+                name="presentation.answer_format",
                 label="Answer format",
                 description=(
                     "Controls whether the answer must be an integer or JSON."
@@ -1055,7 +1054,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="presentation.include_distractor",
+                name="presentation.include_distractor",
                 label="Distractor text",
                 description=(
                     "Controls whether the prompt includes irrelevant distractor text."
@@ -1067,7 +1066,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="operation.operation",
+                name="operation.operation",
                 label="Arithmetic operation",
                 description=(
                     "Controls whether the arithmetic task is addition, "
@@ -1080,7 +1079,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="runner.model",
+                name="runner.model",
                 label="Model name",
                 description="Names the model passed to the runner.",
                 domain_path="run_math_model.model",
@@ -1090,7 +1089,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="runner.provider",
+                name="runner.provider",
                 label="Model provider",
                 description=(
                     "Controls which configured model provider executes the call."
@@ -1102,7 +1101,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 provenance="human",
             ),
             VariableManifest(
-                variable_id="runner.timeout_seconds",
+                name="runner.timeout_seconds",
                 label="Timeout seconds",
                 description="Controls the maximum runner call duration.",
                 domain_path="run_math_model.timeout_seconds",
@@ -1226,7 +1225,7 @@ class _ManifestStub:
             "domain_id": "toy_math_domain",
             "models": [{"name": "ArithmeticOperation"}],
             "functions": [{"name": "run_math_model"}],
-            "variables": [{"variable_id": "presentation.wording"}],
+            "variables": [{"name": "presentation.wording"}],
         }
 
 
@@ -1249,7 +1248,7 @@ def test_connect_domain_runtime_marks_domain_ready() -> None:
         "domain_id": "toy_math_domain",
         "models": [{"name": "ArithmeticOperation"}],
         "functions": [{"name": "run_math_model"}],
-        "variables": [{"variable_id": "presentation.wording"}],
+        "variables": [{"name": "presentation.wording"}],
     }
 
 
@@ -1472,7 +1471,6 @@ Run:
 Test-Path labrat_sk\graph.py
 Test-Path labrat_sk\planner.py
 Test-Path labrat_sk\script_runner.py
-Test-Path labrat_sk\statistics.py
 ```
 
 Expected:

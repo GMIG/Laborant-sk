@@ -189,7 +189,7 @@ def test_apply_annotation_overlay_merges_overlay_with_raw_manifest() -> None:
     wording = next(
         variable
         for variable in manifest.variables
-        if variable.variable_id == "presentation.wording"
+        if variable.name == "presentation.wording"
     )
     assert wording.label == "Presentation wording"
     assert wording.domain_path == "ProblemPresentation.wording"
@@ -244,7 +244,7 @@ def test_apply_annotation_overlay_rejects_unknown_variable_domain_path() -> None
         domain_id="toy_math_domain",
         variables=[
             VariableManifest(
-                variable_id="presentation.missing",
+                name="presentation.missing",
                 label="Missing field",
                 description="Invalid annotation.",
                 domain_path="ProblemPresentation.missing",

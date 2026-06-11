@@ -22,7 +22,7 @@ Probe mode
 Script mode
 ```
 
-The Planner reads an annotated domain interface, receives or refines one user hypothesis, probes approved domain functions when needed, designs an experiment, generates executable Python code, checks and repairs that code, waits for explicit user execution approval, runs the script in a restricted namespace, processes observations deterministically, and sends statistics to an analyser LLM.
+The Planner reads an annotated domain interface, receives or refines one user hypothesis, probes approved domain functions when needed, designs an experiment, writes executable Python code, saves that code through a checker-backed tool, waits for explicit user execution approval, runs the script in a restricted namespace, and sends script-produced statistics to an analyser LLM.
 
 ### 1.3 Phase separation
 
@@ -53,19 +53,15 @@ User works in Hypothesis design / Probe / Script mode
 ↓
 Planner produces or updates one experiment proposal
 ↓
-Planner generates script when requested
+Planner writes script when requested
 ↓
-Hardcoded checker validates script
+save_script stores the script and runs the checker
 ↓
-Architectural Reviewer repairs if needed
-↓
-Checker validates repaired script
+Planner revises the script if checker feedback requires it
 ↓
 User explicitly initiates execution
 ↓
 Restricted script runner executes
-↓
-Observation processor computes selected statistic
 ↓
 Analyser LLM writes report
 ```
@@ -481,10 +477,6 @@ planner_tool_loop
 user_execution_request
 ↓
 execute_script
-↓
-process_observations
-↓
-analyse_statistics
 ```
 
 ### 4.3 Planner chat modes
@@ -543,14 +535,13 @@ Probe results are not final experiment evidence.
 
 #### 4.3.3 Script mode
 
-Purpose: generate, show, check, repair, and execute the experiment script.
+Purpose: write, save, check, revise, and execute the experiment script.
 
 User examples:
 
 ```text
 Generate script.
 Show script.
-Check script.
 Repair script.
 Execute.
 Cancel.
@@ -559,9 +550,7 @@ Cancel.
 Planner tools used:
 
 ```text
-generate_script
-check_script
-review_and_repair_script
+save_script
 ```
 
 Execution is only possible from Script mode and only after checker success.
@@ -575,16 +564,15 @@ read DomainManifest
 receive and refine one user hypothesis
 identify candidate independent variables
 select conditions as tested values of the independent variable
-select one or more trial runners if justified
+select exactly one trial runner for MVP
 select an observation method
 select a statistic function
 run small probe calls
 inspect probe results
 generate executable Python code
 show the generated script to the user
-run the checker tool
+save the script through save_script
 revise after checker feedback
-call Architectural Reviewer for repair
 ```
 
 The Planner cannot:
@@ -602,16 +590,13 @@ approve execution by itself
 
 The Planner has these tools. Each tool can be invoked by the user through chat or by the Planner when needed.
 
-| Tool                                        | Mode              | When it is called                                                                     | Result stored in state                       |
-| ------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `get_domain_manifest()`                     | Hypothesis design | When the Planner needs available models, functions, roles, or candidate variables.    | latest domain manifest view                  |
-| `construct_model(model_id, kwargs)`         | Probe             | During probes, when the Planner wants to create a concrete domain object.             | constructed object or validation error       |
-| `call_domain_function(function_id, kwargs)` | Probe             | During probes, when the Planner wants to test a runner or helper on a small input.    | probe trial result or error                  |
-| `call_evaluator(function_id, kwargs)`       | Probe             | During probes, when the Planner wants to inspect an evaluator output.                 | scalar observation or error                  |
-| `record_probe_result(...)`                  | Probe             | After a probe, to preserve useful evidence in Planner state.                          | probe history                                |
-| `generate_script(...)`                      | Script            | When the user or Planner asks to create executable experiment code.                   | generated script and script summary          |
-| `check_script(script_ref)`                  | Script            | When the user or Planner asks whether the script is valid and safe enough to execute. | checker result                               |
-| `review_and_repair_script(...)`             | Script            | When checker errors or semantic concerns need LLM repair.                             | reviewer result and optional repaired script |
+| Tool                           | Mode              | When it is called                                                                  | Result stored in state               |
+| ------------------------------ | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| `read_domain()`                | Hypothesis design | When the Planner needs available models, functions, roles, or candidate variables. | latest domain manifest view          |
+| `resolve_experiment_design(...)` | Hypothesis design | When the Planner has a complete manifest-grounded design proposal.                 | experiment design                    |
+| `run_probe_runner(...)`        | Probe             | During probes, when the Planner wants to test an approved runner on a small input. | latest runner probe scratch result   |
+| `run_probe_evaluator(...)`     | Probe             | During probes, when the Planner wants to inspect one evaluator output.             | latest evaluator probe scratch result |
+| `save_script(...)`             | Script            | When the Planner has written a complete experiment script.                         | current script and checker result    |
 
 ### 4.6 State keeps previous tool results
 
@@ -622,32 +607,30 @@ Minimal Planner state fields:
 ```text
 planner_messages
 current_planner_mode
-planner_probe_results
-planner_proposal
-generated_script
-script_summary
-checker_result
-reviewer_result
-repaired_script
-repaired_checker_result
+experiment_design
+latest_runner_probe
+latest_evaluator_probe
+current_script
+latest_script_check
 ```
 
 This is important because the Planner may need to use earlier probe outputs when generating or repairing the script.
 
-### 4.7 PlannerProposal
+### 4.7 ExperimentDesign
 
-The Planner produces a proposal before or together with script generation.
+The Planner produces a complete experiment design before or together with
+script generation.
 
-Minimal proposal:
+Minimal design:
 
 ```text
 hypothesis interpretation
 selected independent variable
 conditions
-selected runner or runners
-selected observation method
+selected runner
+selected evaluator
 selected statistic function
-sample size
+replicates per condition
 rationale
 probe evidence
 ```
@@ -668,13 +651,13 @@ conditions:
 selected runner:
   run_math_model
 
-selected observation method:
+selected evaluator:
   evaluate_exact_answer
 
 selected statistic function:
   boolean_rate_by_condition
 
-sample size:
+replicates per condition:
   3 trials per condition
 ```
 
@@ -689,7 +672,7 @@ evaluate_exact_answer -> bool
 evaluate_format_compliance -> bool
 ```
 
-The evaluator output is appended into `observations[condition]`.
+The evaluator output is stored by the saved script in `observations[condition]`.
 
 ### 4.9 Statistic function selection
 
@@ -715,71 +698,66 @@ future numeric evaluator -> int/float -> numeric_summary_by_condition
 
 The Planner chooses the statistic function.
 
-Python executes it deterministically after the script finishes.
+The saved script calls it deterministically after collecting observations.
 
-### 4.10 Script generation as a tool
+### 4.10 Script writing and saving
 
-Script generation is a Planner tool.
+Script generation is Planner behavior, not a backend generator tool.
 
 The user can ask:
 
 ```text
 generate script
 show script
-check script
 repair script
 execute
 cancel
 ```
 
-`generate_script(...)` creates a Python script and stores it in state as `generated_script`.
+The Planner writes the script text and calls `save_script(script, rationale)`.
 
 Script generation does not automatically execute anything.
 
-### 4.11 Hardcoded checker as a tool
+### 4.11 Hardcoded checker inside save_script
 
-The checker is a deterministic tool.
+The checker is deterministic backend logic invoked by `save_script`.
 
-The Planner can call:
+The Planner does not call a separate checker tool.
 
 ```text
-check_script(generated_script)
+save_script(script, rationale)
 ```
 
-The checker returns structured errors if the script fails.
+`save_script` stores the script, runs the checker, and returns structured errors if the script fails.
 
 Checker errors return to Planner state and can be used for repair.
 
-### 4.12 Architectural Reviewer
+### 4.12 Repair loop
 
-After the hardcoded checker, a second LLM can review and repair the script.
+There is no separate reviewer role in the simplified MVP.
 
-The reviewer receives:
+The same Planner receives:
 
 ```text
 user hypothesis
 DomainManifest
-PlannerProposal
-generated script
-checker result
+ExperimentDesign
+failed script
+checker issues
+previous conversation
 ```
 
-The reviewer returns:
+The Planner writes a revised script and calls `save_script` again.
 
 ```text
-approved
-needs_repair
-rejected
-repaired_script
-issues
-user_explanation
+failed save_script -> Planner revises -> save_script again
 ```
 
 Important rule:
 
 ```text
-Repaired code must pass the hardcoded checker again.
-Reviewer cannot override checker failure.
+Revised code must pass the hardcoded checker.
+The Planner cannot override checker failure.
 ```
 
 ### 4.13 Experiment designer output
@@ -787,11 +765,9 @@ Reviewer cannot override checker failure.
 The Experiment Designer produces enough information to run the experiment.
 
 ```text
-PlannerProposal
-generated_script
-checker_result
-optional repaired_script
-repaired_checker_result
+ExperimentDesign
+current_script
+latest_script_check
 ```
 
 The user must explicitly request execution.
@@ -898,7 +874,7 @@ strict output convention
 
 ### 5.5 Observation and statistic functions
 
-The generated script runs the selected observation method.
+The generated script runs the selected evaluator and statistic function.
 
 Example:
 
@@ -907,9 +883,7 @@ obs = evaluate_exact_answer(result)
 observations[wording].append(obs)
 ```
 
-The generated script does not run the statistic function.
-
-The system runs the Planner-selected statistic function after script execution.
+The generated script then runs the Planner-selected statistic function.
 
 Example:
 
@@ -922,14 +896,11 @@ So the split is:
 ```text
 generated script:
   runner calls
-  observation method calls
+  evaluator calls
   fill trial_results
   fill observations
-
-observation processor:
   selected statistic function
-  process observations
-  produce statistic result
+  fill statistics
 ```
 
 ### 5.6 Result collection convention
@@ -941,6 +912,7 @@ Therefore, generated scripts must fill exactly these variables:
 ```text
 trial_results = []
 observations = {}
+statistics = {}
 ```
 
 `trial_results` is a list of raw domain results.
@@ -994,11 +966,12 @@ for wording in ["plain", "word_problem"]:
 
         obs = evaluate_exact_answer(result)
         observations[wording].append(obs)
+
+statistics = boolean_rate_by_condition(observations)
 ```
 
-The generated script does not compute statistics.
-
-It only collects raw trial results and scalar observations by condition.
+The generated script computes statistics after collecting raw trial results and
+scalar observations by condition.
 
 ### 5.8 Script checker requirements
 
@@ -1007,10 +980,12 @@ The checker should verify:
 ```text
 script fills trial_results
 script fills observations
+script fills statistics
 observations is a condition-keyed dictionary
 script appends raw results to trial_results
 script appends scalar evaluator output to observations[condition]
 script calls at least one approved evaluator
+script calls the selected statistic function
 script creates at least two conditions
 script uses bounded loops only
 script does not call unknown functions
@@ -1021,6 +996,10 @@ script does not compute final report
 The checker should reject clearly unsafe code.
 
 The checker should avoid overfitting to one exact script shape.
+
+For the first simplified checker, required output variable validation is future
+hardening. The Planner prompt should still instruct scripts to create
+`trial_results`, `observations`, and `statistics`.
 
 ### 5.9 Error handling
 
@@ -1046,30 +1025,35 @@ The runner returns:
 ExecutionResult
   trial_results
   observations
+  statistics
   errors
   logs
 ```
 
-If execution fails, the graph should not continue to statistics unless a valid `observations` object exists.
+If execution fails, the graph returns execution feedback to the Planner. A
+revised script must be saved and checked, then the user must explicitly press
+Execute again.
 
 ### 5.10 Script runner output
 
-The Script Runner returns the data needed for deterministic observation processing.
+The Script Runner returns the data needed for display and report generation.
 
 ```text
 trial_results
 observations
+statistics
 execution_errors
 execution_logs
 ```
 
 ---
 
-## 6. Observation processor, statistics, and analyser LLM
+## 6. Script-produced statistics and analyser LLM
 
 ### 6.1 Purpose
 
-This part processes scalar observations, computes deterministic statistics with the Planner-selected statistic function, and sends the result to the analyser LLM.
+This part documents the output convention for script-produced observations and
+statistics, then sends the statistics to the analyser LLM.
 
 ### 6.2 Observation structure
 
@@ -1106,7 +1090,7 @@ STATISTIC_FUNCTIONS = {
 }
 ```
 
-The Planner sees statistic IDs, descriptions, accepted value types, and output shapes.
+The Planner sees statistic names, descriptions, accepted value types, and output shapes.
 
 ### 6.4 Statistic function selection
 
@@ -1233,20 +1217,20 @@ The analyser LLM receives:
 
 ```text
 hypothesis
-PlannerProposal
+ExperimentDesign
 selected independent variable
 conditions
 selected runner
-selected observation method
+selected evaluator
 selected statistic function
 observations
-statistic result
+statistics
 limitations
 ```
 
 It does not recompute statistics.
 
-It explains computed statistics.
+It explains script-produced statistics.
 
 ### 6.10 Analyser LLM output
 
@@ -1304,10 +1288,6 @@ cli_user_execution_request
 ↓
 execute_script
 ↓
-process_observations
-↓
-analyse_statistics
-↓
 END
 ```
 
@@ -1341,23 +1321,21 @@ current_planner_mode
 
 planner_messages
 planner_probe_results
-planner_proposal
+experiment_design
 
-generated_script
-generated_script_visible_to_user
-script_summary
-checker_result
+current_script
+current_script_visible_to_user
+latest_script_check
 
-reviewer_result
-repaired_script
-repaired_checker_result
+latest_runner_probe
+latest_evaluator_probe
 
 execution_requested_by_user
 approved
 
 trial_results
 observations
-statistic_result
+statistics
 report
 
 status
@@ -1371,12 +1349,11 @@ hypothesis is empty during domain ingestion
 hypothesis is filled only in Planner chat
 Planner mode is one of hypothesis_design, probe, script
 tool call results are kept in state
-generated_script is stored in state after generate_script tool
-checker_result is stored after check_script tool
+current_script is stored in state after save_script
+latest_script_check is stored after save_script runs the checker internally
 execution starts only after user execution request
-trial_results and observations are filled only by script execution
-statistic_result is computed after execution
-report is generated after statistic_result
+trial_results, observations, and statistics are filled only by script execution
+report is generated after script-produced statistics exist
 ```
 
 ---
@@ -1470,19 +1447,21 @@ Script fills:
 ```text
 trial_results
 observations
+statistics
 ```
 
-### Step 11: Observation processor computes statistics
+### Step 11: Script-produced statistics are available
 
-The Planner-selected statistic function processes:
+The checked script has already called the Planner-selected statistic function
+and filled:
 
 ```text
-observations: dict[str, list[bool | int | float]]
+statistics
 ```
 
 ### Step 12: Analyser LLM writes report
 
-Analyser LLM receives computed statistics and writes a cautious report.
+Analyser LLM receives script-produced statistics and writes a cautious report.
 
 ---
 
@@ -1617,15 +1596,13 @@ The system no longer assumes multiple hypotheses.
 
 The minimal version supports one active hypothesis per session.
 
-The generated script no longer computes statistics.
+The generated script computes statistics.
 
-The Planner selects the statistic function.
-
-The observation processor runs the selected statistic function.
+The Planner selects the statistic function as part of the experiment design.
 
 The analyser LLM no longer receives raw guesses.
 
-It receives deterministic statistics.
+It receives script-produced deterministic statistics.
 
 ### 10.2 Remaining risks
 

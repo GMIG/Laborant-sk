@@ -107,18 +107,12 @@ Likely scope:
 - Add `labrat_sk.tracing` for optional LangSmith config and no-op behavior.
 - Add Planner tool/state routing for:
   - read domain;
-  - resolve hypothesis;
-  - select variables;
-  - define conditions;
-  - construct probe input;
-  - run probe;
-  - analyse probe;
-  - test evaluator;
-  - generate script;
-  - check script.
+  - resolve experiment design;
+  - run probe runner;
+  - run probe evaluator;
+  - save script.
 - Add stub user-command nodes for:
   - execute checked script;
-  - calculate statistics;
   - generate report.
 - Show visible `LabratToolEvent` messages in Streamlit.
 
@@ -127,8 +121,9 @@ Runnability target:
 - User can enter a hypothesis in the UI.
 - Planner can ask clarifying questions or propose domain-supported alternatives.
 - Planner can run probe-style interactions.
-- Script generation/checking can be exercised with stubs where needed.
-- Execute/statistics/report buttons clearly report that those backend parts are still stubbed.
+- Planner can write and save a script.
+- `save_script` checks the script internally and returns checker feedback to the Planner.
+- Execute/report buttons clearly report that those backend parts are still stubbed.
 
 Review checkpoint:
 
@@ -146,7 +141,8 @@ Likely scope:
 - Add `labrat_sk.script_runner`.
 - Add or expand `ExecutionResult`.
 - Build restricted namespace from `DomainRuntime`.
-- Validate `trial_results` and `observations`.
+- Run checked scripts that create `trial_results`, `observations`, and `statistics`.
+- Validate execution output shape.
 - Route execution failures into Planner feedback context.
 - Require a second explicit Execute after a revised script is checked.
 - Add tests with fake scripts and fake domain registries.
@@ -156,39 +152,36 @@ Runnability target:
 - A test script can execute through the runner without the Planner.
 - A Streamlit Execute action can run an approved/emulated checked script.
 - Execution failure returns structured feedback instead of crashing.
+- Script-produced statistics are visible after execution.
 
 Review checkpoint:
 
 - User reviews sandbox/checker boundary and runner behavior.
 - User verifies the Execute UX and failure feedback loop.
 
-## Stage 5: Evaluator Adapter And Statistics
+## Stage 5: Checker Hardening And Execution Output Validation
 
 Purpose:
 
-- Connect evaluator scalar adaptation and deterministic statistics as an autonomous backend slice.
+- Harden the checker and execution validation after the full script-owned statistics path exists.
 
 Likely scope:
 
-- Add evaluator scalar adaptation.
-- Add `labrat_sk.statistics`.
-- Implement:
-  - `boolean_rate_by_condition`;
-  - `numeric_mean_by_condition`;
-  - `numeric_summary_by_condition`.
-- Validate statistic compatibility with observation value types.
-- Wire Calculate Statistics to the real backend.
+- Require saved scripts to assign `trial_results`, `observations`, and `statistics`.
+- Validate condition-key coverage when statically knowable.
+- Validate runtime output shapes after execution.
+- Expand evaluator scalar adaptation tests.
+- Expand statistic metadata compatibility tests.
 
 Runnability target:
 
-- Statistics can run from fake observations without Planner or script execution.
-- Statistics can run from actual execution observations.
-- UI shows raw observations and computed statistics.
+- Invalid scripts fail earlier with precise checker errors.
+- Executed scripts expose raw trial results, observations, and statistics.
+- UI shows raw observations and script-produced statistics.
 
 Review checkpoint:
 
-- User reviews observation structure, scalar adaptation, and statistic outputs.
-- User confirms statistics before analyser is made real.
+- User reviews checker strictness, output validation, and statistics display.
 
 ## Stage 6: Real Analyser And End-To-End Polish
 
@@ -200,7 +193,7 @@ Likely scope:
 
 - Add `labrat_sk.analyser`.
 - Use Labrat-owned analyser settings with existing `char_lab` LLM client helper.
-- Pass deterministic statistics and limitations into analyser prompt.
+- Pass script-produced statistics and limitations into analyser prompt.
 - Ensure analyser does not recompute statistics.
 - Add tests with fake chat model.
 - Run end-to-end manual Streamlit smoke test.

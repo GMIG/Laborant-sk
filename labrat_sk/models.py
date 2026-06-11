@@ -46,7 +46,7 @@ class RawManifest(BaseModel):
 
 
 class VariableManifest(BaseModel):
-    variable_id: str
+    name: str
     label: str
     description: str
     domain_path: str

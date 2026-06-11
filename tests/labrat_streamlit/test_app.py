@@ -92,7 +92,7 @@ class _ManifestStub:
             "domain_id": "toy_math_domain",
             "models": [{"name": "ArithmeticOperation"}],
             "functions": [{"name": "run_math_model"}],
-            "variables": [{"variable_id": "presentation.wording"}],
+            "variables": [{"name": "presentation.wording"}],
         }
 
 
@@ -116,7 +116,7 @@ def test_connect_domain_runtime_stores_json_manifest(monkeypatch) -> None:
         "domain_id": "toy_math_domain",
         "models": [{"name": "ArithmeticOperation"}],
         "functions": [{"name": "run_math_model"}],
-        "variables": [{"variable_id": "presentation.wording"}],
+        "variables": [{"name": "presentation.wording"}],
     }
 
 
