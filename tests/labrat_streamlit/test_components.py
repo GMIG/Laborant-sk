@@ -1,22 +1,27 @@
 from __future__ import annotations
 
+from labrat_sk.models import (
+    CheckerIssue,
+    LabratChatMessage,
+    LabratSessionState,
+    SavedScript,
+    ScriptCheckResult,
+    ToolEvent,
+)
 from labrat_streamlit.components import (
     ACTION_BUTTONS,
     blocking_label_for_action,
     chat_message_markdown,
-    status_items,
+    checker_issue_markdown,
+    status_items_for_session,
+    tool_event_markdown,
 )
 
 
-def test_status_items_preserve_display_order() -> None:
-    items = status_items(
-        domain_status="not connected",
-        script_status="none",
-        execution_status="not run",
-        report_status="not generated",
-    )
+def test_status_items_for_session_preserve_display_order() -> None:
+    session = LabratSessionState(session_id="session-1")
 
-    assert items == [
+    assert status_items_for_session(session) == [
         ("Domain", "not connected"),
         ("Script", "none"),
         ("Execution", "not run"),
@@ -24,7 +29,26 @@ def test_status_items_preserve_display_order() -> None:
     ]
 
 
-def test_action_buttons_match_shell_controls() -> None:
+def test_status_items_for_session_reports_script_ready_and_failed() -> None:
+    ready = LabratSessionState(
+        session_id="ready",
+        current_script=SavedScript(script="trial_results = []"),
+        latest_script_check=ScriptCheckResult(passed=True),
+    )
+    failed = LabratSessionState(
+        session_id="failed",
+        current_script=SavedScript(script="import os"),
+        latest_script_check=ScriptCheckResult(
+            passed=False,
+            issues=[CheckerIssue(code="bad", message="Bad.")],
+        ),
+    )
+
+    assert ("Script", "ready") in status_items_for_session(ready)
+    assert ("Script", "check failed") in status_items_for_session(failed)
+
+
+def test_action_buttons_match_workflow_controls() -> None:
     assert ACTION_BUTTONS == [
         ("generate_script", "Generate script"),
         ("execute", "Execute"),
@@ -51,11 +75,11 @@ def test_blocking_label_rejects_unknown_action() -> None:
 
 
 def test_chat_message_markdown_escapes_content_and_labels_error() -> None:
-    message = {
-        "role": "assistant",
-        "kind": "error",
-        "content": "<bad>",
-    }
+    message = LabratChatMessage(
+        role="assistant",
+        kind="error",
+        content="<bad>",
+    )
 
     markdown = chat_message_markdown(message)
 
@@ -66,10 +90,29 @@ def test_chat_message_markdown_escapes_content_and_labels_error() -> None:
 
 
 def test_chat_message_markdown_labels_user_text() -> None:
-    message = {
-        "role": "user",
-        "kind": "text",
-        "content": "Hello",
-    }
+    message = LabratChatMessage(role="user", kind="text", content="Hello")
 
     assert chat_message_markdown(message) == "**User**\n\nHello"
+
+
+def test_tool_event_markdown_labels_phase_and_tool() -> None:
+    event = ToolEvent(
+        tool_name="read_domain",
+        phase="completed",
+        summary="Loaded domain.",
+    )
+
+    assert tool_event_markdown(event) == "**read_domain** `completed`\n\nLoaded domain."
+
+
+def test_checker_issue_markdown_labels_code_and_location() -> None:
+    issue = CheckerIssue(
+        code="import_not_allowed",
+        message="Imports are not allowed.",
+        line=1,
+        column=0,
+    )
+
+    assert checker_issue_markdown(issue) == (
+        "**import_not_allowed** line 1, column 0\n\nImports are not allowed."
+    )

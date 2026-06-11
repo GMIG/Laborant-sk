@@ -1,110 +1,95 @@
 from __future__ import annotations
 
+from labrat_sk.models import LabratChatMessage, LabratSessionState, WorkflowCommand
 from labrat_streamlit import state
 
 
-def test_initialize_state_sets_shell_defaults() -> None:
+def test_initialize_state_creates_labrat_session() -> None:
     session_state: dict[str, object] = {}
 
     state.initialize_state(session_state)
 
-    assert session_state[state.CHAT_MESSAGES_KEY] == [
-        {
-            "role": "assistant",
-            "kind": "text",
-            "content": "Labrat shell is ready. Backend is not connected yet.",
-        }
+    session = session_state[state.LABRAT_SESSION_KEY]
+    assert isinstance(session, LabratSessionState)
+    assert session.session_id
+    assert session.chat_messages == [
+        LabratChatMessage(
+            role="assistant",
+            content="Labrat workflow is ready.",
+        )
     ]
-    assert session_state[state.DOMAIN_STATUS_KEY] == "not connected"
-    assert session_state[state.SCRIPT_STATUS_KEY] == "none"
-    assert session_state[state.EXECUTION_STATUS_KEY] == "not run"
-    assert session_state[state.REPORT_STATUS_KEY] == "not generated"
-    assert session_state[state.DOMAIN_MANIFEST_KEY] == {}
     assert session_state[state.OPERATION_IN_PROGRESS_KEY] is False
     assert session_state[state.LAST_ERROR_KEY] == ""
 
 
-def test_initialize_state_preserves_existing_chat_messages() -> None:
-    session_state: dict[str, object] = {
-        state.CHAT_MESSAGES_KEY: [
-            {"role": "user", "kind": "text", "content": "existing"}
-        ]
-    }
+def test_initialize_state_preserves_existing_labrat_session() -> None:
+    existing = LabratSessionState(session_id="existing")
+    session_state: dict[str, object] = {state.LABRAT_SESSION_KEY: existing}
 
     state.initialize_state(session_state)
 
-    assert session_state[state.CHAT_MESSAGES_KEY] == [
-        {"role": "user", "kind": "text", "content": "existing"}
-    ]
+    assert session_state[state.LABRAT_SESSION_KEY] is existing
 
 
-def test_append_chat_message_adds_message_to_existing_list() -> None:
+def test_active_labrat_session_repairs_invalid_session_value() -> None:
+    session_state: dict[str, object] = {state.LABRAT_SESSION_KEY: "bad"}
+
+    session = state.active_labrat_session(session_state)
+
+    assert isinstance(session, LabratSessionState)
+    assert session_state[state.LABRAT_SESSION_KEY] is session
+
+
+def test_handle_labrat_chat_input_dispatches_workflow(monkeypatch) -> None:
     session_state: dict[str, object] = {}
     state.initialize_state(session_state)
+    captured: list[WorkflowCommand] = []
 
-    state.append_chat_message(
-        session_state,
-        role="user",
-        kind="text",
-        content="Test hypothesis.",
-    )
+    def fake_workflow(
+        session: LabratSessionState,
+        command: WorkflowCommand,
+    ) -> LabratSessionState:
+        captured.append(command)
+        session.chat_messages.append(
+            LabratChatMessage(role="assistant", content="Handled chat.")
+        )
+        return session
 
-    messages = session_state[state.CHAT_MESSAGES_KEY]
-    assert isinstance(messages, list)
-    assert messages[-1] == {
-        "role": "user",
-        "kind": "text",
-        "content": "Test hypothesis.",
-    }
+    monkeypatch.setattr(state, "run_labrat_workflow", fake_workflow)
+
+    state.handle_labrat_chat_input(session_state, "Does wording matter?")
+
+    session = state.active_labrat_session(session_state)
+    assert captured == [WorkflowCommand(kind="chat", content="Does wording matter?")]
+    assert session.chat_messages[-1].content == "Handled chat."
 
 
-def test_handle_shell_chat_input_records_user_and_placeholder_reply() -> None:
+def test_handle_labrat_action_dispatches_known_action(monkeypatch) -> None:
     session_state: dict[str, object] = {}
     state.initialize_state(session_state)
+    captured: list[WorkflowCommand] = []
 
-    state.handle_shell_chat_input(session_state, "Does wording matter?")
+    def fake_workflow(
+        session: LabratSessionState,
+        command: WorkflowCommand,
+    ) -> LabratSessionState:
+        captured.append(command)
+        return session
 
-    messages = session_state[state.CHAT_MESSAGES_KEY]
-    assert isinstance(messages, list)
-    assert messages[-2] == {
-        "role": "user",
-        "kind": "text",
-        "content": "Does wording matter?",
-    }
-    assert messages[-1] == {
-        "role": "assistant",
-        "kind": "text",
-        "content": "Planner backend is not connected yet.",
-    }
+    monkeypatch.setattr(state, "run_labrat_workflow", fake_workflow)
 
+    state.handle_labrat_action(session_state, "generate_script")
 
-def test_handle_shell_action_records_placeholder_for_known_action() -> None:
-    session_state: dict[str, object] = {}
-    state.initialize_state(session_state)
-
-    state.handle_shell_action(session_state, "generate_script")
-
-    messages = session_state[state.CHAT_MESSAGES_KEY]
-    assert isinstance(messages, list)
-    assert messages[-2] == {
-        "role": "user",
-        "kind": "text",
-        "content": "Generate script",
-    }
-    assert messages[-1] == {
-        "role": "assistant",
-        "kind": "error",
-        "content": "Backend not connected yet. This shell only verifies the UI.",
-    }
+    assert captured == [WorkflowCommand(kind="generate_script")]
 
 
-def test_handle_shell_action_rejects_unknown_action() -> None:
+def test_handle_labrat_action_rejects_unknown_action() -> None:
     session_state: dict[str, object] = {}
     state.initialize_state(session_state)
 
     try:
-        state.handle_shell_action(session_state, "unknown")
+        state.handle_labrat_action(session_state, "unknown")
     except ValueError as exc:
-        assert str(exc) == "unknown shell action: unknown"
+        assert str(exc) == "unknown Labrat action: unknown"
     else:
         raise AssertionError("expected ValueError")

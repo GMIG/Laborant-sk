@@ -10,6 +10,31 @@ FunctionRoleCandidate = Literal["runner", "evaluator", "helper"]
 VariableRoleCandidate = Literal["independent", "control"]
 AnnotationProvenance = Literal["human", "llm", "deterministic"]
 ManifestScalar = bool | int | float | str
+WorkflowCommandKind = Literal[
+    "chat",
+    "generate_script",
+    "execute",
+    "generate_report",
+]
+PlannerToolName = Literal[
+    "read_domain",
+    "resolve_experiment_design",
+    "run_probe_runner",
+    "run_probe_evaluator",
+    "save_script",
+]
+WorkflowPhase = Literal[
+    "new",
+    "domain_loaded",
+    "design_ready",
+    "script_ready",
+    "blocked",
+]
+ObservationValueType = Literal["bool", "int", "float", "str"]
+FinalObservationScalar = bool | int | float
+ChatRole = Literal["user", "assistant", "tool", "system"]
+ChatMessageKind = Literal["text", "error", "tool_event", "script", "json"]
+ToolEventPhase = Literal["started", "completed", "blocked", "error"]
 
 
 class FieldManifest(BaseModel):
@@ -85,3 +110,103 @@ class DomainRuntime(BaseModel):
     domain_manifest: DomainManifest
     model_registry: dict[str, type[Any]]
     function_registry: dict[str, Callable[..., Any]]
+
+
+class LabratWorkflowStatus(BaseModel):
+    phase: WorkflowPhase = "new"
+    loop_iteration_count: int = 0
+    script_save_attempts: int = 0
+    checker_feedback_count: int = 0
+    execution_feedback_count: int = 0
+    probe_call_count: int = 0
+    last_error: str | None = None
+
+
+class WorkflowCommand(BaseModel):
+    kind: WorkflowCommandKind
+    content: str = ""
+
+
+class LabratChatMessage(BaseModel):
+    role: ChatRole
+    content: str
+    kind: ChatMessageKind = "text"
+    payload: dict[str, Any] | None = None
+
+
+class ToolEvent(BaseModel):
+    tool_name: str
+    phase: ToolEventPhase
+    summary: str
+    payload: dict[str, Any] | None = None
+
+
+class ConditionDefinition(BaseModel):
+    condition_id: str
+    label: str
+    values: dict[str, ManifestScalar] = Field(default_factory=dict)
+    rationale: str = ""
+
+
+class ExperimentDesign(BaseModel):
+    hypothesis: str
+    selected_runner_name: str
+    selected_evaluator_name: str
+    selected_independent_variable_name: str
+    selected_control_variable_names: list[str] = Field(default_factory=list)
+    control_values: dict[str, ManifestScalar] = Field(default_factory=dict)
+    conditions: list[ConditionDefinition]
+    selected_statistic_function_name: str
+    replicates_per_condition: int
+    rationale: str = ""
+
+
+class ProbeRunnerResult(BaseModel):
+    runner_name: str
+    inputs: dict[str, Any]
+    output: ManifestScalar | dict | list | None
+    success: bool
+    error: str | None = None
+    rationale: str = ""
+
+
+class ProbeEvaluatorResult(BaseModel):
+    evaluator_name: str
+    runner_output: ManifestScalar | dict | list | None
+    output: ManifestScalar | dict | list | None
+    adapted_observation: FinalObservationScalar | None = None
+    success: bool
+    error: str | None = None
+    rationale: str = ""
+
+
+class CheckerIssue(BaseModel):
+    code: str
+    message: str
+    line: int | None = None
+    column: int | None = None
+
+
+class ScriptCheckResult(BaseModel):
+    passed: bool
+    issues: list[CheckerIssue] = Field(default_factory=list)
+
+
+class SavedScript(BaseModel):
+    script: str
+    rationale: str = ""
+
+
+class LabratSessionState(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    session_id: str
+    status: LabratWorkflowStatus = Field(default_factory=LabratWorkflowStatus)
+    chat_messages: list[LabratChatMessage] = Field(default_factory=list)
+    visible_tool_events: list[ToolEvent] = Field(default_factory=list)
+    domain_manifest: DomainManifest | None = None
+    experiment_design: ExperimentDesign | None = None
+    current_script: SavedScript | None = None
+    latest_script_check: ScriptCheckResult | None = None
+    latest_runner_probe: ProbeRunnerResult | None = None
+    latest_evaluator_probe: ProbeEvaluatorResult | None = None

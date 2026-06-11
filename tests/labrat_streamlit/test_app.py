@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, cast
+from typing import Any
 
-from labrat_sk.models import DomainRuntime
+from labrat_sk.domain import load_toy_math_domain_runtime
+from labrat_sk.models import LabratChatMessage, LabratSessionState
 from labrat_streamlit import app, state
 
 
@@ -65,11 +66,15 @@ def test_render_chat_uses_fixed_height_scroll_container(monkeypatch) -> None:
     monkeypatch.setattr(app.st, "markdown", markdown_values.append)
     monkeypatch.setattr(app.st, "error", lambda _message: None)
 
+    session = LabratSessionState(
+        session_id="session-1",
+        chat_messages=[
+            LabratChatMessage(role="assistant", kind="text", content="Hello")
+        ],
+    )
     app._render_chat(
         {
-            state.CHAT_MESSAGES_KEY: [
-                {"role": "assistant", "kind": "text", "content": "Hello"}
-            ]
+            state.LABRAT_SESSION_KEY: session,
         }
     )
 
@@ -85,52 +90,49 @@ def test_render_chat_uses_fixed_height_scroll_container(monkeypatch) -> None:
     assert markdown_values == ["**Assistant**\n\nHello"]
 
 
-class _ManifestStub:
-    def model_dump(self, *, mode: str) -> dict[str, Any]:
-        assert mode == "json"
-        return {
-            "domain_id": "toy_math_domain",
-            "models": [{"name": "ArithmeticOperation"}],
-            "functions": [{"name": "run_math_model"}],
-            "variables": [{"name": "presentation.wording"}],
-        }
+def test_render_domain_setup_uses_workflow_session_manifest(monkeypatch) -> None:
+    success_messages: list[str] = []
+    metric_values: list[tuple[str, int]] = []
+    json_values: list[dict[str, Any]] = []
 
+    @contextmanager
+    def fake_expander(_label: str, *, expanded: bool) -> Iterator[None]:
+        assert expanded is False
+        yield
 
-class _RuntimeStub:
-    domain_manifest = _ManifestStub()
+    class Column:
+        def __enter__(self) -> Column:
+            return self
 
+        def __exit__(self, *_args: object) -> None:
+            return None
 
-def test_connect_domain_runtime_stores_json_manifest(monkeypatch) -> None:
-    session_state: dict[str, Any] = {}
-
+    runtime = load_toy_math_domain_runtime()
+    session = LabratSessionState(
+        session_id="session-1",
+        domain_manifest=runtime.domain_manifest,
+    )
+    monkeypatch.setattr(app.st, "subheader", lambda _label: None)
+    monkeypatch.setattr(app.st, "success", success_messages.append)
+    monkeypatch.setattr(app.st, "info", lambda _message: None)
+    monkeypatch.setattr(app.st, "caption", lambda _message: None)
+    monkeypatch.setattr(app.st, "columns", lambda count: [Column() for _ in range(count)])
     monkeypatch.setattr(
-        app,
-        "load_toy_math_domain_runtime",
-        lambda: cast(DomainRuntime, _RuntimeStub()),
+        app.st,
+        "metric",
+        lambda label, value: metric_values.append((label, value)),
+    )
+    monkeypatch.setattr(app.st, "expander", fake_expander)
+    monkeypatch.setattr(
+        app.st,
+        "json",
+        lambda value, *, expanded: json_values.append(value),
     )
 
-    app._connect_domain_runtime(session_state)
+    app._render_domain_setup({state.LABRAT_SESSION_KEY: session})
 
-    assert session_state[state.DOMAIN_STATUS_KEY] == "connected"
-    assert session_state[state.DOMAIN_MANIFEST_KEY] == {
-        "domain_id": "toy_math_domain",
-        "models": [{"name": "ArithmeticOperation"}],
-        "functions": [{"name": "run_math_model"}],
-        "variables": [{"name": "presentation.wording"}],
-    }
-
-
-def test_connect_domain_runtime_does_not_reload_existing_manifest(monkeypatch) -> None:
-    session_state: dict[str, Any] = {
-        state.DOMAIN_STATUS_KEY: "connected",
-        state.DOMAIN_MANIFEST_KEY: {"domain_id": "existing"},
-    }
-
-    def fail_if_called() -> DomainRuntime:
-        raise AssertionError("runtime should not be reloaded")
-
-    monkeypatch.setattr(app, "load_toy_math_domain_runtime", fail_if_called)
-
-    app._connect_domain_runtime(session_state)
-
-    assert session_state[state.DOMAIN_MANIFEST_KEY] == {"domain_id": "existing"}
+    assert success_messages == ["Hardwired toy_math_domain connected."]
+    assert ("Models", 3) in metric_values
+    assert ("Functions", 3) in metric_values
+    assert ("Variables", 6) in metric_values
+    assert json_values[0]["domain_id"] == "toy_math_domain"

@@ -16,14 +16,15 @@ from char_lab.runtime_logging import (  # noqa: E402
     add_log_level_argument,
     configure_runtime_logging,
 )
-from labrat_sk.domain import load_toy_math_domain_runtime  # noqa: E402
 from labrat_streamlit import state  # noqa: E402
 from labrat_streamlit.components import (  # noqa: E402
     ACTION_BUTTONS,
     blocking_label_for_action,
+    checker_issue_markdown,
     chat_message_markdown,
     styles_html,
-    status_items,
+    status_items_for_session,
+    tool_event_markdown,
 )
 
 
@@ -40,61 +41,34 @@ def main() -> None:
     st.markdown(styles_html(), unsafe_allow_html=True)
     session_state = _session_state()
     state.initialize_state(session_state)
-    _connect_domain_runtime(session_state)
 
     st.title("Laborant. Your in-house scientist for domain experimentation.")
     _render_status_row(session_state)
     _render_domain_setup(session_state)
+    _render_workflow_details(session_state)
     _render_chat(session_state)
     _handle_chat_input(session_state)
     _render_actions(session_state)
 
 
 def _render_status_row(session_state: dict[str, Any]) -> None:
-    items = status_items(
-        domain_status=str(session_state.get(state.DOMAIN_STATUS_KEY, "")),
-        script_status=str(session_state.get(state.SCRIPT_STATUS_KEY, "")),
-        execution_status=str(session_state.get(state.EXECUTION_STATUS_KEY, "")),
-        report_status=str(session_state.get(state.REPORT_STATUS_KEY, "")),
-    )
+    session = state.active_labrat_session(session_state)
+    items = status_items_for_session(session)
     columns = st.columns(len(items))
     for column, (label, value) in zip(columns, items, strict=True):
         with column:
             st.metric(label, value)
 
 
-def _connect_domain_runtime(session_state: dict[str, Any]) -> None:
-    if session_state.get(state.DOMAIN_MANIFEST_KEY):
-        return
-
-    try:
-        runtime = load_toy_math_domain_runtime()
-    except Exception as error:
-        message = f"Failed to connect toy_math_domain: {error}"
-        session_state[state.DOMAIN_STATUS_KEY] = "error"
-        session_state[state.LAST_ERROR_KEY] = message
-        state.append_chat_message(
-            session_state,
-            role="assistant",
-            kind="error",
-            content=message,
-        )
-        return
-
-    session_state[state.DOMAIN_MANIFEST_KEY] = runtime.domain_manifest.model_dump(
-        mode="json"
-    )
-    session_state[state.DOMAIN_STATUS_KEY] = "connected"
-
-
 def _render_domain_setup(session_state: dict[str, Any]) -> None:
     st.subheader("Domain setup")
-    manifest = session_state.get(state.DOMAIN_MANIFEST_KEY, {})
-    if not isinstance(manifest, dict) or not manifest:
+    session = state.active_labrat_session(session_state)
+    if session.domain_manifest is None:
         st.info("Hardwired toy_math_domain is not connected.")
-        st.caption("Future: manifest upload and external domain loading.")
+        st.caption("The Planner can load the hardwired domain with read_domain.")
         return
 
+    manifest = session.domain_manifest.model_dump(mode="json")
     models = manifest.get("models", [])
     functions = manifest.get("functions", [])
     variables = manifest.get("variables", [])
@@ -112,25 +86,49 @@ def _render_domain_setup(session_state: dict[str, Any]) -> None:
     st.caption("TODO: support manifest upload and external domain loading.")
 
 
+def _render_workflow_details(session_state: dict[str, Any]) -> None:
+    session = state.active_labrat_session(session_state)
+    if session.visible_tool_events:
+        with st.expander("Tool events", expanded=False):
+            for event in session.visible_tool_events:
+                st.markdown(tool_event_markdown(event))
+                if event.payload is not None:
+                    st.json(event.payload, expanded=False)
+    if session.experiment_design is not None:
+        with st.expander("Experiment design", expanded=False):
+            st.json(session.experiment_design.model_dump(mode="json"), expanded=False)
+    if session.latest_runner_probe is not None or session.latest_evaluator_probe is not None:
+        with st.expander("Latest probes", expanded=False):
+            if session.latest_runner_probe is not None:
+                st.json(session.latest_runner_probe.model_dump(mode="json"), expanded=False)
+            if session.latest_evaluator_probe is not None:
+                st.json(
+                    session.latest_evaluator_probe.model_dump(mode="json"),
+                    expanded=False,
+                )
+    if session.current_script is not None:
+        with st.expander("Current script", expanded=True):
+            st.code(session.current_script.script, language="python")
+    if session.latest_script_check is not None and session.latest_script_check.issues:
+        with st.expander("Checker issues", expanded=True):
+            for issue in session.latest_script_check.issues:
+                st.markdown(checker_issue_markdown(issue))
+
+
 def _render_chat(session_state: dict[str, Any]) -> None:
     st.subheader("Planner chat")
-    messages = session_state.get(state.CHAT_MESSAGES_KEY, [])
-    if not isinstance(messages, list):
-        return
+    session = state.active_labrat_session(session_state)
     with st.container(
         height=520,
         border=True,
         key="labrat_chat_window",
         autoscroll=True,
     ):
-        for message in messages:
-            if not isinstance(message, dict):
-                continue
-            role = str(message.get("role", "assistant"))
+        for message in session.chat_messages:
+            role = message.role
             with st.chat_message(role):
-                kind = str(message.get("kind", "text"))
-                if kind == "error":
-                    st.error(str(message.get("content", "")))
+                if message.kind == "error":
+                    st.error(message.content)
                 else:
                     st.markdown(chat_message_markdown(message))
 
@@ -147,7 +145,7 @@ def _render_actions(session_state: dict[str, Any]) -> None:
             if st.button(label, key=f"labrat_action_{action}", width=buttonwidth):
                 _run_workflow_action(
                     blocking_label_for_action(action),
-                    lambda action=action: state.handle_shell_action(
+                    lambda action=action: state.handle_labrat_action(
                         session_state,
                         action,
                     ),
@@ -165,7 +163,7 @@ def _handle_chat_input(session_state: dict[str, Any]) -> None:
         return
     _run_workflow_action(
         blocking_label_for_action("chat"),
-        lambda: state.handle_shell_chat_input(session_state, prompt),
+        lambda: state.handle_labrat_chat_input(session_state, prompt),
     )
     st.rerun()
 

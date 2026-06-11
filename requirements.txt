@@ -14,3 +14,4 @@ streamlit-code-editor
 pytest
 ruff
 pyright
+langgraph

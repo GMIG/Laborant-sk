@@ -49,5 +49,13 @@
     "max_concurrent_actor_rehearsals": 2,
     "max_concurrent_retrievals": 3,
     "max_concurrent_ingestions": 1
+  },
+  "labrat": {
+    "langsmith": {
+      "enabled": true,
+      "project_name": "labrat-sk",
+      "run_name_prefix": "labrat-dev",
+      "include_payloads": false
+    }
   }
 }

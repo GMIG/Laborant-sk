@@ -4,6 +4,13 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from labrat_sk.models import (
+    CheckerIssue,
+    LabratChatMessage,
+    LabratSessionState,
+    ToolEvent,
+)
+
 
 STYLE_PATH = Path(__file__).with_name("styles.css")
 
@@ -40,6 +47,21 @@ def status_items(
     ]
 
 
+def status_items_for_session(session: LabratSessionState) -> list[tuple[str, str]]:
+    domain_status = "connected" if session.domain_manifest is not None else "not connected"
+    script_status = "none"
+    if session.current_script is not None:
+        script_status = "saved"
+    if session.latest_script_check is not None:
+        script_status = "ready" if session.latest_script_check.passed else "check failed"
+    return status_items(
+        domain_status=domain_status,
+        script_status=script_status,
+        execution_status="not run",
+        report_status="not generated",
+    )
+
+
 def blocking_label_for_action(action: str) -> str:
     try:
         return _BLOCKING_LABELS[action]
@@ -47,10 +69,28 @@ def blocking_label_for_action(action: str) -> str:
         raise ValueError(f"unknown blocking action: {action}") from exc
 
 
-def chat_message_markdown(message: dict[str, Any]) -> str:
-    role = str(message.get("role", "assistant")).title()
-    kind = str(message.get("kind", "text"))
-    content = escape(str(message.get("content", "")))
+def chat_message_markdown(message: LabratChatMessage | dict[str, Any]) -> str:
+    data = _message_data(message)
+    role = str(data.get("role", "assistant")).title()
+    kind = str(data.get("kind", "text"))
+    content = escape(str(data.get("content", "")))
     if kind == "text":
         return f"**{role}**\n\n{content}"
     return f"**{role}** `{kind}`\n\n{content}"
+
+
+def tool_event_markdown(event: ToolEvent) -> str:
+    return f"**{escape(event.tool_name)}** `{event.phase}`\n\n{escape(event.summary)}"
+
+
+def checker_issue_markdown(issue: CheckerIssue) -> str:
+    location = ""
+    if issue.line is not None and issue.column is not None:
+        location = f" line {issue.line}, column {issue.column}"
+    return f"**{escape(issue.code)}**{location}\n\n{escape(issue.message)}"
+
+
+def _message_data(message: LabratChatMessage | dict[str, Any]) -> dict[str, Any]:
+    if isinstance(message, LabratChatMessage):
+        return message.model_dump(mode="json")
+    return message
