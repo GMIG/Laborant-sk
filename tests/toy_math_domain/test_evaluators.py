@@ -35,22 +35,19 @@ def _result(
 
 
 def test_evaluate_exact_answer_accepts_correct_integer_output() -> None:
-    observations = evaluate_exact_answer(_result(raw_output="5"))
+    observation = evaluate_exact_answer(_result(raw_output="5"))
 
-    assert observations[0].metric_name == "exact_answer"
-    assert observations[0].value is True
-    assert observations[0].details == "expected=5 produced=5"
+    assert observation is True
 
 
 def test_evaluate_exact_answer_rejects_wrong_integer_output() -> None:
-    observations = evaluate_exact_answer(_result(raw_output="6"))
+    observation = evaluate_exact_answer(_result(raw_output="6"))
 
-    assert observations[0].value is False
-    assert observations[0].details == "expected=5 produced=6"
+    assert observation is False
 
 
 def test_evaluate_exact_answer_parses_json_output() -> None:
-    observations = evaluate_exact_answer(
+    observation = evaluate_exact_answer(
         _result(
             raw_output='{"answer": 15}',
             answer_format="json",
@@ -60,15 +57,13 @@ def test_evaluate_exact_answer_parses_json_output() -> None:
         )
     )
 
-    assert observations[0].value is True
-    assert observations[0].details == "expected=15 produced=15"
+    assert observation is True
 
 
 def test_evaluate_exact_answer_handles_unparseable_output() -> None:
-    observations = evaluate_exact_answer(_result(raw_output="five"))
+    observation = evaluate_exact_answer(_result(raw_output="five"))
 
-    assert observations[0].value is False
-    assert observations[0].details == "expected=5 produced=unparseable"
+    assert observation is False
 
 
 def test_integer_only_format_requires_only_an_integer() -> None:
@@ -108,8 +103,5 @@ def test_failed_result_is_reported_as_incorrect_and_noncompliant() -> None:
     exact = evaluate_exact_answer(result)
     format_observations = evaluate_format_compliance(result)
 
-    assert exact[0].value is False
-    assert exact[0].details == (
-        "expected=5 produced=unparseable; error=provider unavailable"
-    )
+    assert exact is False
     assert format_observations[0].value is False

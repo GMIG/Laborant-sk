@@ -48,6 +48,7 @@ def test_math_graph_runs_full_flow(monkeypatch) -> None:
     )
 
     assert output["result"].raw_output == "5"
+    assert output["exact_observation"] is True
     assert [observation.metric_name for observation in output["observations"]] == [
         "exact_answer",
         "format_compliance",

@@ -7,7 +7,6 @@ CHAT_MESSAGES_KEY = "labrat_chat_messages"
 DOMAIN_STATUS_KEY = "labrat_domain_status"
 SCRIPT_STATUS_KEY = "labrat_script_status"
 EXECUTION_STATUS_KEY = "labrat_execution_status"
-STATISTICS_STATUS_KEY = "labrat_statistics_status"
 REPORT_STATUS_KEY = "labrat_report_status"
 OPERATION_IN_PROGRESS_KEY = "labrat_operation_in_progress"
 LAST_ERROR_KEY = "labrat_last_error"
@@ -16,14 +15,12 @@ DOMAIN_MANIFEST_KEY = "labrat_domain_manifest"
 ShellAction = Literal[
     "generate_script",
     "execute",
-    "calculate_statistics",
     "generate_report",
 ]
 
 ACTION_LABELS: dict[ShellAction, str] = {
     "generate_script": "Generate script",
     "execute": "Execute",
-    "calculate_statistics": "Calculate statistics",
     "generate_report": "Generate report",
 }
 
@@ -42,7 +39,6 @@ def initialize_state(session_state: dict[str, Any]) -> None:
     session_state.setdefault(DOMAIN_STATUS_KEY, "not connected")
     session_state.setdefault(SCRIPT_STATUS_KEY, "none")
     session_state.setdefault(EXECUTION_STATUS_KEY, "not run")
-    session_state.setdefault(STATISTICS_STATUS_KEY, "not calculated")
     session_state.setdefault(REPORT_STATUS_KEY, "not generated")
     session_state.setdefault(DOMAIN_MANIFEST_KEY, {})
     session_state.setdefault(OPERATION_IN_PROGRESS_KEY, False)

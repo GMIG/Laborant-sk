@@ -10,7 +10,6 @@ STYLE_PATH = Path(__file__).with_name("styles.css")
 ACTION_BUTTONS: list[tuple[str, str]] = [
     ("generate_script", "Generate script"),
     ("execute", "Execute"),
-    ("calculate_statistics", "Calculate statistics"),
     ("generate_report", "Generate report"),
 ]
 
@@ -18,7 +17,6 @@ _BLOCKING_LABELS: dict[str, str] = {
     "chat": "Thinking...",
     "generate_script": "Generating and checking script...",
     "execute": "Executing checked script...",
-    "calculate_statistics": "Calculating statistics...",
     "generate_report": "Generating report...",
 }
 
@@ -32,14 +30,12 @@ def status_items(
     domain_status: str,
     script_status: str,
     execution_status: str,
-    statistics_status: str,
     report_status: str,
 ) -> list[tuple[str, str]]:
     return [
         ("Domain", domain_status),
         ("Script", script_status),
         ("Execution", execution_status),
-        ("Statistics", statistics_status),
         ("Report", report_status),
     ]
 

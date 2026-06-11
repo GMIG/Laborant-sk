@@ -24,7 +24,7 @@ class MathGraphState(TypedDict):
     model: NotRequired[str]
     provider: NotRequired[ModelProvider]
     result: NotRequired[MathModelResult]
-    exact_observations: NotRequired[list[Observation]]
+    exact_observation: NotRequired[bool]
     format_observations: NotRequired[list[Observation]]
     observations: NotRequired[list[Observation]]
 
@@ -75,7 +75,7 @@ def run_model(state: MathGraphState) -> MathGraphState:
 
 
 def evaluate_exact_answer_node(state: MathGraphState) -> MathGraphState:
-    return {"exact_observations": evaluate_exact_answer(_require_result(state))}
+    return {"exact_observation": evaluate_exact_answer(_require_result(state))}
 
 
 def evaluate_format_compliance_node(state: MathGraphState) -> MathGraphState:
@@ -83,11 +83,17 @@ def evaluate_format_compliance_node(state: MathGraphState) -> MathGraphState:
 
 
 def collect_results(state: MathGraphState) -> MathGraphState:
+    observations: list[Observation] = []
+    if "exact_observation" in state:
+        observations.append(
+            Observation(
+                metric_name="exact_answer",
+                value=state["exact_observation"],
+            )
+        )
+    observations.extend(state.get("format_observations", []))
     return {
-        "observations": [
-            *state.get("exact_observations", []),
-            *state.get("format_observations", []),
-        ]
+        "observations": observations,
     }
 
 

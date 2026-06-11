@@ -55,7 +55,6 @@ def _render_status_row(session_state: dict[str, Any]) -> None:
         domain_status=str(session_state.get(state.DOMAIN_STATUS_KEY, "")),
         script_status=str(session_state.get(state.SCRIPT_STATUS_KEY, "")),
         execution_status=str(session_state.get(state.EXECUTION_STATUS_KEY, "")),
-        statistics_status=str(session_state.get(state.STATISTICS_STATUS_KEY, "")),
         report_status=str(session_state.get(state.REPORT_STATUS_KEY, "")),
     )
     columns = st.columns(len(items))

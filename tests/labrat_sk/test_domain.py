@@ -14,7 +14,7 @@ def test_load_toy_math_domain_runtime_returns_manifest_and_registries() -> None:
     assert runtime.domain_manifest.domain_id == "toy_math_domain"
     assert runtime.model_registry == LABRAT_MODELS
     assert runtime.function_registry == LABRAT_FUNCTIONS
-    assert runtime.statistic_registry == {}
+    assert "statistic_registry" not in runtime.model_dump()
     assert runtime.domain_manifest.variables
     assert runtime.domain_manifest.function_annotations
 

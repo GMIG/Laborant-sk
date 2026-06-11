@@ -136,7 +136,7 @@ def test_build_raw_manifest_captures_function_signatures() -> None:
     ]
     assert runner.return_type == "MathModelResult"
     assert evaluator.parameters[0].type_name == "MathModelResult"
-    assert evaluator.return_type == "list[Observation]"
+    assert evaluator.return_type == "bool"
 
 
 def test_build_raw_manifest_rejects_non_pydantic_models() -> None:

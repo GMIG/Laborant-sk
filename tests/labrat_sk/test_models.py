@@ -35,7 +35,7 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
                 required=True,
             )
         ],
-        return_type="list[Observation]",
+        return_type="bool",
     )
     function_annotation = FunctionAnnotation(
         function_name="evaluate_exact_answer",
@@ -112,7 +112,7 @@ def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
     assert overlay.variables[0].provenance == "human"
 
 
-def test_domain_runtime_accepts_callable_registries() -> None:
+def test_domain_runtime_accepts_domain_callable_registries_only() -> None:
     def sample_function() -> bool:
         return True
 
@@ -136,7 +136,7 @@ def test_domain_runtime_accepts_callable_registries() -> None:
     assert runtime.domain_manifest is manifest
     assert runtime.model_registry["SampleModel"] is SampleModel
     assert runtime.function_registry["sample_function"] is sample_function
-    assert runtime.statistic_registry == {}
+    assert "statistic_registry" not in runtime.model_dump()
 
 
 def test_raw_manifest_is_separate_from_annotated_domain_manifest() -> None:

@@ -49,22 +49,10 @@ def _parse_answer(result: MathModelResult) -> tuple[int | None, str | None]:
     return _parse_json(result.raw_output)
 
 
-def evaluate_exact_answer(result: MathModelResult) -> list[Observation]:
+def evaluate_exact_answer(result: MathModelResult) -> bool:
     expected = _expected_answer(result)
-    produced, error = _parse_answer(result)
-    is_correct = produced == expected
-    produced_text = str(produced) if produced is not None else "unparseable"
-    details = f"expected={expected} produced={produced_text}"
-    if error is not None and result.error is not None:
-        details = f"{details}; error={result.error}"
-
-    return [
-        Observation(
-            metric_name="exact_answer",
-            value=is_correct,
-            details=details,
-        )
-    ]
+    produced, _error = _parse_answer(result)
+    return produced == expected
 
 
 def evaluate_format_compliance(result: MathModelResult) -> list[Observation]:

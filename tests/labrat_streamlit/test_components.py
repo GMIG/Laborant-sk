@@ -13,7 +13,6 @@ def test_status_items_preserve_display_order() -> None:
         domain_status="not connected",
         script_status="none",
         execution_status="not run",
-        statistics_status="not calculated",
         report_status="not generated",
     )
 
@@ -21,7 +20,6 @@ def test_status_items_preserve_display_order() -> None:
         ("Domain", "not connected"),
         ("Script", "none"),
         ("Execution", "not run"),
-        ("Statistics", "not calculated"),
         ("Report", "not generated"),
     ]
 
@@ -30,7 +28,6 @@ def test_action_buttons_match_shell_controls() -> None:
     assert ACTION_BUTTONS == [
         ("generate_script", "Generate script"),
         ("execute", "Execute"),
-        ("calculate_statistics", "Calculate statistics"),
         ("generate_report", "Generate report"),
     ]
 
@@ -41,9 +38,6 @@ def test_blocking_labels_are_specific_for_each_action() -> None:
         "Generating and checking script..."
     )
     assert blocking_label_for_action("execute") == "Executing checked script..."
-    assert blocking_label_for_action("calculate_statistics") == (
-        "Calculating statistics..."
-    )
     assert blocking_label_for_action("generate_report") == "Generating report..."
 
 

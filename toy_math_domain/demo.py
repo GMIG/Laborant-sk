@@ -90,7 +90,7 @@ def run_demo(
             timeout_seconds=timeout_seconds,
         )
         observations = [
-            *evaluate_exact_answer(result),
+            Observation(metric_name="exact_answer", value=evaluate_exact_answer(result)),
             *evaluate_format_compliance(result),
         ]
         rows.append((result, observations))

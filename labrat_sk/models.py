@@ -85,4 +85,3 @@ class DomainRuntime(BaseModel):
     domain_manifest: DomainManifest
     model_registry: dict[str, type[Any]]
     function_registry: dict[str, Callable[..., Any]]
-    statistic_registry: dict[str, Callable[..., Any]] = Field(default_factory=dict)
