@@ -17,6 +17,7 @@ from labrat_sk.models import (
     ProbeRunnerResult,
     SavedScript,
     ScriptCheckResult,
+    ScriptLocalEvaluatorHelper,
 )
 from labrat_sk.planner import (
     ReadDomainArgs,
@@ -43,7 +44,21 @@ _UNSAFE_CALLS = {
     "setattr",
     "vars",
 }
-_ALLOWED_METHOD_CALLS = {"append", "extend", "items", "keys", "values"}
+_GENERAL_ALLOWED_CALLS = {"range", "sum"}
+_GENERAL_ALLOWED_METHOD_CALLS = {"append", "extend", "items", "keys", "values"}
+_SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS = {
+    "abs",
+    "bool",
+    "float",
+    "int",
+    "len",
+    "str",
+}
+_SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS = {"lower", "strip", "upper"}
+SCRIPT_LOCAL_EVALUATOR_HELPERS = (
+    _SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS
+    | _SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS
+)
 
 
 def read_domain(
@@ -187,7 +202,7 @@ def save_script(
 
     session.current_script = SavedScript(script=args.script, rationale=args.rationale)
     session.status.script_save_attempts += 1
-    check = check_saved_script(args.script, domain_runtime)
+    check = check_saved_script(args.script, domain_runtime, session.experiment_design)
     session.latest_script_check = check
     if check.passed:
         session.status.phase = "script_ready"
@@ -203,6 +218,7 @@ def save_script(
 def check_saved_script(
     script: str,
     domain_runtime: DomainRuntime,
+    experiment_design: ExperimentDesign | None = None,
 ) -> ScriptCheckResult:
     try:
         tree = ast.parse(script)
@@ -224,9 +240,16 @@ def check_saved_script(
         *domain_runtime.function_registry,
         *(statistic.name for statistic in STATISTIC_FUNCTIONS),
     }
+    declared_evaluator_helpers = _declared_script_local_evaluator_helpers(
+        experiment_design
+    )
     issues: list[CheckerIssue] = []
     for node in ast.walk(tree):
-        issue = _checker_issue_for_node(node, allowed_calls)
+        issue = _checker_issue_for_node(
+            node,
+            allowed_calls,
+            declared_evaluator_helpers,
+        )
         if issue is not None:
             issues.append(issue)
     return ScriptCheckResult(passed=not issues, issues=issues)
@@ -249,8 +272,19 @@ def _experiment_design_issues(
 
     if design.selected_runner_name not in domain_runtime.function_registry:
         issues.append(f"unknown runner: {design.selected_runner_name}")
-    if design.selected_evaluator_name not in domain_runtime.function_registry:
+    if (
+        design.selected_evaluator_name
+        and design.selected_evaluator_name not in domain_runtime.function_registry
+    ):
         issues.append(f"unknown evaluator: {design.selected_evaluator_name}")
+    if not design.selected_evaluator_name:
+        if not design.script_local_evaluator_rationale.strip():
+            issues.append("script_local_evaluator_rationale is required")
+        issues.extend(
+            _script_local_evaluator_helper_issues(
+                design.script_local_evaluator_helpers
+            )
+        )
     if design.selected_independent_variable_name not in variable_names:
         issues.append(
             f"unknown variable: {design.selected_independent_variable_name}"
@@ -421,9 +455,41 @@ def _to_json_like(value: Any) -> Any:
     return str(value)
 
 
+def _script_local_evaluator_helper_issues(
+    helpers: list[ScriptLocalEvaluatorHelper],
+) -> list[str]:
+    issues: list[str] = []
+    for helper in helpers:
+        if helper.name not in SCRIPT_LOCAL_EVALUATOR_HELPERS:
+            issues.append(f"unknown script-local evaluator helper: {helper.name}")
+        if not helper.rationale.strip():
+            issues.append(
+                f"script-local evaluator helper rationale is required: {helper.name}"
+            )
+    return issues
+
+
+def _declared_script_local_evaluator_helpers(
+    experiment_design: ExperimentDesign | None,
+) -> set[str]:
+    if (
+        experiment_design is None
+        or experiment_design.selected_evaluator_name
+        or not experiment_design.script_local_evaluator_rationale.strip()
+    ):
+        return set()
+    return {
+        helper.name
+        for helper in experiment_design.script_local_evaluator_helpers
+        if helper.name in SCRIPT_LOCAL_EVALUATOR_HELPERS
+        and helper.rationale.strip()
+    }
+
+
 def _checker_issue_for_node(
     node: ast.AST,
     allowed_calls: set[str],
+    declared_evaluator_helpers: set[str],
 ) -> CheckerIssue | None:
     if isinstance(node, (ast.Import, ast.ImportFrom)):
         return _issue("import_not_allowed", "Imports are not allowed.", node)
@@ -438,7 +504,11 @@ def _checker_issue_for_node(
     if isinstance(node, ast.Try):
         return _issue("try_not_allowed", "Try blocks are not allowed.", node)
     if isinstance(node, ast.Call):
-        return _checker_issue_for_call(node, allowed_calls)
+        return _checker_issue_for_call(
+            node,
+            allowed_calls,
+            declared_evaluator_helpers,
+        )
     if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
         return _issue(
             "dunder_attribute_not_allowed",
@@ -451,22 +521,39 @@ def _checker_issue_for_node(
 def _checker_issue_for_call(
     node: ast.Call,
     allowed_calls: set[str],
+    declared_evaluator_helpers: set[str],
 ) -> CheckerIssue | None:
     if isinstance(node.func, ast.Name):
         name = node.func.id
         if name in _UNSAFE_CALLS:
             return _issue("unsafe_call", f"Call is not allowed: {name}", node)
-        if name not in allowed_calls and name not in {"range", "len", "sum", "float"}:
+        if name in _SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS:
+            if name not in declared_evaluator_helpers:
+                return _undeclared_evaluator_helper_issue(name, node)
+            return None
+        if name not in allowed_calls and name not in _GENERAL_ALLOWED_CALLS:
             return _issue("unknown_call", f"Unknown call: {name}", node)
     elif isinstance(node.func, ast.Attribute):
         name = node.func.attr
         if name in _UNSAFE_CALLS or name.startswith("__"):
             return _issue("unsafe_call", f"Call is not allowed: {name}", node)
-        if name not in _ALLOWED_METHOD_CALLS:
+        if name in _SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS:
+            if name not in declared_evaluator_helpers:
+                return _undeclared_evaluator_helper_issue(name, node)
+            return None
+        if name not in _GENERAL_ALLOWED_METHOD_CALLS:
             return _issue("unknown_method_call", f"Unknown method call: {name}", node)
     else:
         return _issue("unknown_call", "Unknown dynamic call.", node)
     return None
+
+
+def _undeclared_evaluator_helper_issue(name: str, node: ast.AST) -> CheckerIssue:
+    return _issue(
+        "undeclared_evaluator_helper",
+        f"Script-local evaluator helper is not declared: {name}",
+        node,
+    )
 
 
 def _issue(code: str, message: str, node: ast.AST) -> CheckerIssue:

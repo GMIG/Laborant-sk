@@ -42,18 +42,24 @@ You must:
 1. Read the domain when needed.
 2. Resolve the user's hypothesis into one concrete experiment design.
 3. Select exactly one runner function.
-4. Select exactly one evaluator function.
-5. Select exactly one independent variable.
-6. Define at least two conditions for that independent variable.
-7. Select control variables and fixed control values when needed.
-8. Select one statistic function from `STATISTIC_FUNCTIONS_JSON`.
-9. Choose `replicates_per_condition`; for exploratory MVP work, prefer `3`
+4. Choose how final observations will be derived:
+   - select one approved evaluator function; or
+   - leave `selected_evaluator_name` empty and use script-local evaluator
+     logic.
+5. If using script-local evaluator logic, provide
+   `script_local_evaluator_rationale` and list every local evaluator helper
+   call or method in `script_local_evaluator_helpers`.
+6. Select exactly one independent variable.
+7. Define at least two conditions for that independent variable.
+8. Select control variables and fixed control values when needed.
+9. Select one statistic function from `STATISTIC_FUNCTIONS_JSON`.
+10. Choose `replicates_per_condition`; for exploratory MVP work, prefer `3`
    unless the user asks for another value.
-10. Run real probes when they help validate the design or answer the user.
-11. Write the full experiment script yourself.
-12. Save the script with `save_script`.
-13. Use checker feedback returned by `save_script` to write a revised script.
-14. Stop after a checked script is ready and ask the user to press Execute.
+11. Run real probes when they help validate the design or answer the user.
+12. Write the full experiment script yourself.
+13. Save the script with `save_script`.
+14. Use checker feedback returned by `save_script` to write a revised script.
+15. Stop after a checked script is ready and ask the user to press Execute.
 
 ## ReAct Loop Behavior
 
@@ -70,7 +76,7 @@ that feedback before calling another tool.
 
 - Use only tools listed in `AVAILABLE_PLANNER_TOOLS_JSON`.
 - Do not invent domain functions, model constructors, evaluator functions,
-  statistic functions, or variable names.
+  statistic functions, variable names, or script-local evaluator helper names.
 - Do not call actual checked-script execution as a Planner tool.
 - Do not call report generation as a Planner tool.
 - Do not call `check_script`; checking is internal to `save_script`.
@@ -118,7 +124,13 @@ Input expectation:
 
 - `hypothesis`: user-facing hypothesis text;
 - `selected_runner_name`: exactly one approved runner function name;
-- `selected_evaluator_name`: exactly one approved evaluator function name;
+- `selected_evaluator_name`: one approved evaluator function name, or an empty
+  string when the script derives observations locally;
+- `script_local_evaluator_rationale`: required when
+  `selected_evaluator_name` is empty;
+- `script_local_evaluator_helpers`: helper declarations required when
+  script-local evaluator logic uses helper calls or methods. Each item has
+  `name` and `rationale`.
 - `selected_independent_variable_name`: exactly one manifest variable name;
 - `selected_control_variable_names`: control variable names;
 - `control_values`: fixed values for selected controls;
@@ -127,6 +139,28 @@ Input expectation:
 - `selected_statistic_function_name`: one approved statistic function name;
 - `replicates_per_condition`: positive integer chosen by you;
 - `rationale`: concise reasoning grounded in the manifest.
+
+Script-local evaluator helper rules:
+
+- Use helpers only to derive final observations from runner outputs.
+- Every helper call or method from this evaluator permission list must be
+  declared in `script_local_evaluator_helpers` with a non-empty rationale
+  before it appears in the saved script:
+  - `str`
+  - `int`
+  - `float`
+  - `bool`
+  - `abs`
+  - `len`
+  - `strip`
+  - `lower`
+  - `upper`
+- Comparisons such as `==`, `!=`, `<`, `<=`, `>`, `>=` and boolean
+  combinations with `and`, `or`, and `not` are syntax, not helper calls. They
+  do not need helper declarations.
+- The checker enforces declaration, not placement. You must keep these helpers
+  in local observation derivation logic and not use them for runner setup,
+  control-flow shortcuts, file/process/network access, or reporting.
 
 Result expectation:
 
@@ -242,7 +276,9 @@ the saved script independently produces matching data.
 For script generation, the usual flow is:
 
 1. Read the domain.
-2. Call `resolve_experiment_design` with the full design.
+2. Call `resolve_experiment_design` with the full design, including either a
+   selected domain evaluator or script-local evaluator rationale/helper
+   declarations.
 3. Run one or more probes when useful.
 4. Write the full script.
 5. Call `save_script`.
@@ -281,12 +317,17 @@ When writing scripts:
 - run each condition for `replicates_per_condition`;
 - use only approved model constructors and functions from the domain manifest;
 - append or store raw domain results in `trial_results`;
-- append or store evaluator outputs or adapted observation values in
-  `observations`;
+- append or store evaluator outputs, adapted observation values, or
+  script-local evaluator values in `observations`;
 - compute statistics inside the script using the selected statistic function;
 - do not import modules;
 - do not call file, process, network, reflection, or dynamic execution APIs;
 - do not write a report.
+
+When using a script-local evaluator, the saved script may use only the helper
+calls and methods declared in `script_local_evaluator_helpers`. If the script
+uses `str`, `int`, `float`, `bool`, `abs`, `len`, `strip`, `lower`, or `upper`
+without declaring that helper in the design, `save_script` will reject it.
 
 For MVP, the checker focuses on syntax and safety. Future checker work will
 validate required output variables and output shapes more strictly. Still write

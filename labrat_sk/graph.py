@@ -25,6 +25,7 @@ from labrat_sk.planner_tools import (
     run_probe_runner,
     save_script,
 )
+from labrat_sk.settings import LabratSettings
 
 
 class PlannerGraphState(TypedDict):
@@ -41,19 +42,26 @@ def build_labrat_planner_graph(
     *,
     planner_client: PlannerClient,
     domain_runtime: DomainRuntime | None = None,
+    labrat_settings: LabratSettings | None = None,
 ) -> Any:
     runtime = domain_runtime or load_toy_math_domain_runtime()
+    settings = labrat_settings or LabratSettings()
     graph = StateGraph(PlannerGraphState)
     graph.add_node(
         "planner",
         lambda state: planner_node(
             cast(PlannerGraphState, state),
             planner_client=planner_client,
+            labrat_settings=settings,
         ),
     )
     graph.add_node(
         "tools",
-        lambda state: tools_node(cast(PlannerGraphState, state), domain_runtime=runtime),
+        lambda state: tools_node(
+            cast(PlannerGraphState, state),
+            domain_runtime=runtime,
+            labrat_settings=settings,
+        ),
     )
     graph.add_edge(START, "planner")
     graph.add_conditional_edges(
@@ -73,8 +81,17 @@ def planner_node(
     state: PlannerGraphState,
     *,
     planner_client: PlannerClient,
+    labrat_settings: LabratSettings | None = None,
 ) -> dict[str, Any]:
+    settings = labrat_settings or LabratSettings()
     session = state["session"]
+    if session.status.loop_iteration_count >= settings.max_graph_loop_iterations:
+        session.status.phase = "blocked"
+        session.status.last_error = "max graph loop iterations reached"
+        return {
+            "messages": [AIMessage(content="Max graph loop iterations reached.")],
+            "session": session,
+        }
     session.status.loop_iteration_count += 1
     message = planner_client(state)
     return {"messages": [message], "session": session}
@@ -84,7 +101,9 @@ def tools_node(
     state: PlannerGraphState,
     *,
     domain_runtime: DomainRuntime,
+    labrat_settings: LabratSettings | None = None,
 ) -> dict[str, Any]:
+    settings = labrat_settings or LabratSettings()
     session = state["session"]
     latest_message = state["messages"][-1]
     if not isinstance(latest_message, AIMessage):
@@ -99,6 +118,7 @@ def tools_node(
         payload = _dispatch_tool_call(
             session=session,
             domain_runtime=domain_runtime,
+            labrat_settings=settings,
             tool_name=tool_name,
             args=args,
         )
@@ -133,6 +153,7 @@ def _dispatch_tool_call(
     *,
     session: LabratSessionState,
     domain_runtime: DomainRuntime,
+    labrat_settings: LabratSettings,
     tool_name: str,
     args: dict[str, Any],
 ) -> dict[str, Any]:
@@ -140,6 +161,21 @@ def _dispatch_tool_call(
         payload = {"success": False, "error": f"unknown tool: {tool_name}"}
         _append_tool_event(session, tool_name, "blocked", payload["error"], payload)
         return payload
+
+    limit_payload = _limit_payload_for_tool(
+        session=session,
+        labrat_settings=labrat_settings,
+        tool_name=tool_name,
+    )
+    if limit_payload is not None:
+        _append_tool_event(
+            session,
+            tool_name,
+            "blocked",
+            str(limit_payload["error"]),
+            limit_payload,
+        )
+        return limit_payload
 
     _append_tool_event(session, tool_name, "started", f"Started {tool_name}.", args)
     try:
@@ -193,6 +229,34 @@ def _execute_known_tool(
     if tool_name == "save_script":
         return save_script(session, domain_runtime, SaveScriptArgs.model_validate(args))
     raise ValueError(f"unknown tool: {tool_name}")
+
+
+def _limit_payload_for_tool(
+    *,
+    session: LabratSessionState,
+    labrat_settings: LabratSettings,
+    tool_name: str,
+) -> dict[str, Any] | None:
+    if (
+        tool_name in {"run_probe_runner", "run_probe_evaluator"}
+        and session.status.probe_call_count >= labrat_settings.max_probe_calls
+    ):
+        return {
+            "success": False,
+            "error": "max probe calls exceeded",
+            "limit": labrat_settings.max_probe_calls,
+        }
+    if (
+        tool_name == "save_script"
+        and session.status.script_save_attempts
+        >= labrat_settings.max_script_save_attempts
+    ):
+        return {
+            "success": False,
+            "error": "max script save attempts exceeded",
+            "limit": labrat_settings.max_script_save_attempts,
+        }
+    return None
 
 
 def _append_tool_event(

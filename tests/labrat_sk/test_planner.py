@@ -111,6 +111,8 @@ def test_resolve_experiment_design_schema_contains_merged_design_fields() -> Non
 
     assert schema["properties"]["selected_runner_name"]["type"] == "string"
     assert schema["properties"]["selected_evaluator_name"]["type"] == "string"
+    assert "script_local_evaluator_rationale" in schema["properties"]
+    assert "script_local_evaluator_helpers" in schema["properties"]
     assert (
         schema["properties"]["selected_independent_variable_name"]["type"]
         == "string"

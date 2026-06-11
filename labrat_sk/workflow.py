@@ -14,7 +14,7 @@ from labrat_sk.models import (
     WorkflowCommand,
 )
 from labrat_sk.planner import build_planner_client
-from labrat_sk.settings import load_labrat_settings
+from labrat_sk.settings import LabratSettings, load_labrat_settings
 
 
 _COMMAND_LABELS = {
@@ -35,6 +35,7 @@ def handle_labrat_command(
     *,
     planner_client: PlannerClient | None = None,
     domain_runtime: DomainRuntime | None = None,
+    labrat_settings: LabratSettings | None = None,
 ) -> LabratSessionState:
     user_content = _user_content_for_command(command)
     if user_content:
@@ -52,9 +53,11 @@ def handle_labrat_command(
         _append_error(session, "Report generation is not implemented in Stage 3.")
         return session
 
+    settings = labrat_settings or load_labrat_settings()
     graph = build_labrat_planner_graph(
-        planner_client=planner_client or _default_planner_client(),
+        planner_client=planner_client or build_planner_client(labrat_settings=settings),
         domain_runtime=domain_runtime or load_toy_math_domain_runtime(),
+        labrat_settings=settings,
     )
     output = graph.invoke(
         {
@@ -94,8 +97,3 @@ def _append_error(session: LabratSessionState, content: str) -> None:
     session.chat_messages.append(
         LabratChatMessage(role="assistant", kind="error", content=content)
     )
-
-
-def _default_planner_client() -> PlannerClient:
-    settings = load_labrat_settings()
-    return build_planner_client(labrat_settings=settings)

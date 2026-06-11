@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
@@ -13,6 +14,7 @@ from labrat_sk.graph import (
     tools_node,
 )
 from labrat_sk.models import DomainRuntime, LabratSessionState, WorkflowCommand
+from labrat_sk.settings import LabratSettings
 from toy_math_domain.models import (
     ArithmeticOperation,
     MathModelResult,
@@ -144,6 +146,130 @@ def test_tools_node_blocks_unknown_tools() -> None:
     assert output["session"].visible_tool_events[-1].phase == "blocked"
     assert output["latest_tool_results"][0]["success"] is False
     assert output["latest_tool_results"][0]["error"] == "unknown tool: missing_tool"
+
+
+def test_tools_node_blocks_probe_calls_beyond_limit_without_changing_phase() -> None:
+    session = LabratSessionState(session_id="session-1")
+    session.status.phase = "design_ready"
+    session.status.probe_call_count = 1
+    state: PlannerGraphState = {
+        "messages": [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "run_probe_runner",
+                        "args": {
+                            "runner_name": "run_math_model",
+                            "inputs": _runner_inputs(),
+                        },
+                        "id": "call-runner",
+                    },
+                ],
+            )
+        ],
+        "session": session,
+        "command": None,
+        "latest_tool_results": [],
+    }
+
+    output = tools_node(
+        state,
+        domain_runtime=_runtime_with_fake_runner(),
+        labrat_settings=LabratSettings(project_root=Path.cwd(), max_probe_calls=1),
+    )
+
+    assert output["session"].status.phase == "design_ready"
+    assert output["session"].status.probe_call_count == 1
+    assert output["session"].latest_runner_probe is None
+    assert output["session"].visible_tool_events[-1].phase == "blocked"
+    assert output["latest_tool_results"][0] == {
+        "success": False,
+        "error": "max probe calls exceeded",
+        "limit": 1,
+    }
+
+
+def test_tools_node_blocks_script_saves_beyond_limit_without_changing_phase() -> None:
+    session = LabratSessionState(session_id="session-1")
+    session.status.phase = "design_ready"
+    session.status.script_save_attempts = 1
+    state: PlannerGraphState = {
+        "messages": [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "save_script",
+                        "args": {"script": "trial_results = []"},
+                        "id": "call-save",
+                    },
+                ],
+            )
+        ],
+        "session": session,
+        "command": None,
+        "latest_tool_results": [],
+    }
+
+    output = tools_node(
+        state,
+        domain_runtime=_runtime_with_fake_runner(),
+        labrat_settings=LabratSettings(
+            project_root=Path.cwd(),
+            max_script_save_attempts=1,
+        ),
+    )
+
+    assert output["session"].status.phase == "design_ready"
+    assert output["session"].status.script_save_attempts == 1
+    assert output["session"].current_script is None
+    assert output["session"].latest_script_check is None
+    assert output["session"].visible_tool_events[-1].phase == "blocked"
+    assert output["latest_tool_results"][0] == {
+        "success": False,
+        "error": "max script save attempts exceeded",
+        "limit": 1,
+    }
+
+
+def test_graph_blocks_when_loop_limit_is_reached() -> None:
+    calls = 0
+
+    def planner_client(_state: PlannerGraphState) -> AIMessage:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise AssertionError("planner should not be called after loop limit")
+        return AIMessage(
+            content="",
+            tool_calls=[
+                {"name": "read_domain", "args": {}, "id": "call-read"},
+            ],
+        )
+
+    graph = build_labrat_planner_graph(
+        planner_client=planner_client,
+        domain_runtime=_runtime_with_fake_runner(),
+        labrat_settings=LabratSettings(
+            project_root=Path.cwd(),
+            max_graph_loop_iterations=1,
+        ),
+    )
+    output = graph.invoke(
+        {
+            "messages": [HumanMessage(content="Read the domain.")],
+            "session": LabratSessionState(session_id="session-1"),
+            "command": WorkflowCommand(kind="chat", content="Read the domain."),
+            "latest_tool_results": [],
+        }
+    )
+
+    assert calls == 1
+    assert output["session"].status.phase == "blocked"
+    assert output["session"].status.loop_iteration_count == 1
+    assert output["session"].status.last_error == "max graph loop iterations reached"
+    assert output["messages"][-1].content == "Max graph loop iterations reached."
 
 
 def test_graph_runs_direct_probe_flow_with_fake_planner() -> None:

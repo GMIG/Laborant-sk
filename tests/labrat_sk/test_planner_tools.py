@@ -7,6 +7,7 @@ from labrat_sk.models import (
     ConditionDefinition,
     DomainRuntime,
     LabratSessionState,
+    ScriptLocalEvaluatorHelper,
 )
 from labrat_sk.planner import (
     ReadDomainArgs,
@@ -148,6 +149,51 @@ def test_resolve_experiment_design_stores_valid_design() -> None:
     assert session.experiment_design.selected_runner_name == "run_math_model"
 
 
+def test_resolve_experiment_design_accepts_script_local_evaluator() -> None:
+    session = _session()
+    runtime = load_toy_math_domain_runtime()
+    read_domain(session, runtime, ReadDomainArgs())
+    data = _valid_design_args().model_dump(mode="python")
+    data.update(
+        {
+            "selected_evaluator_name": "",
+            "script_local_evaluator_rationale": (
+                "The script compares normalized raw model output to the expected answer."
+            ),
+            "script_local_evaluator_helpers": [
+                {
+                    "name": "str",
+                    "rationale": "Convert raw output before text comparison.",
+                },
+                {
+                    "name": "strip",
+                    "rationale": "Ignore surrounding whitespace in raw output.",
+                },
+            ],
+        }
+    )
+
+    result = resolve_experiment_design(
+        session,
+        runtime,
+        ResolveExperimentDesignArgs.model_validate(data),
+    )
+
+    assert result["success"] is True
+    assert session.experiment_design is not None
+    assert session.experiment_design.selected_evaluator_name == ""
+    assert session.experiment_design.script_local_evaluator_helpers == [
+        ScriptLocalEvaluatorHelper(
+            name="str",
+            rationale="Convert raw output before text comparison.",
+        ),
+        ScriptLocalEvaluatorHelper(
+            name="strip",
+            rationale="Ignore surrounding whitespace in raw output.",
+        ),
+    ]
+
+
 def test_resolve_experiment_design_rejects_invalid_names_and_conditions() -> None:
     session = _session()
     runtime = load_toy_math_domain_runtime()
@@ -179,6 +225,43 @@ def test_resolve_experiment_design_rejects_invalid_names_and_conditions() -> Non
     assert "at least two conditions are required" in result["issues"]
     assert "unknown statistic function: missing_statistic" in result["issues"]
     assert "replicates_per_condition must be positive" in result["issues"]
+
+
+def test_resolve_experiment_design_rejects_invalid_script_local_evaluator_metadata() -> None:
+    session = _session()
+    runtime = load_toy_math_domain_runtime()
+    read_domain(session, runtime, ReadDomainArgs())
+    data = _valid_design_args().model_dump(mode="python")
+    data.update(
+        {
+            "selected_evaluator_name": "",
+            "script_local_evaluator_rationale": "",
+            "script_local_evaluator_helpers": [
+                {
+                    "name": "replace",
+                    "rationale": "Normalize punctuation.",
+                },
+                {
+                    "name": "str",
+                    "rationale": "",
+                },
+            ],
+        }
+    )
+
+    result = resolve_experiment_design(
+        session,
+        runtime,
+        ResolveExperimentDesignArgs.model_validate(data),
+    )
+
+    assert result["success"] is False
+    assert "script_local_evaluator_rationale is required" in result["issues"]
+    assert "unknown script-local evaluator helper: replace" in result["issues"]
+    assert (
+        "script-local evaluator helper rationale is required: str"
+        in result["issues"]
+    )
 
 
 def test_run_probe_runner_constructs_domain_models_and_stores_result() -> None:
@@ -317,6 +400,87 @@ def test_save_script_overwrites_script_and_runs_checker() -> None:
     assert session.latest_script_check.passed is True
     assert session.status.phase == "script_ready"
     assert session.status.script_save_attempts == 2
+
+
+def test_save_script_allows_declared_script_local_evaluator_helpers() -> None:
+    session = _session()
+    runtime = _runtime_with_fake_runner()
+    design = _valid_design_args().model_copy(
+        update={
+            "selected_evaluator_name": "",
+            "script_local_evaluator_rationale": (
+                "The script normalizes raw output before comparing it."
+            ),
+            "script_local_evaluator_helpers": [
+                ScriptLocalEvaluatorHelper(
+                    name="str",
+                    rationale="Convert raw output before normalization.",
+                ),
+                ScriptLocalEvaluatorHelper(
+                    name="strip",
+                    rationale="Remove surrounding whitespace before comparison.",
+                ),
+                ScriptLocalEvaluatorHelper(
+                    name="len",
+                    rationale="Check that a normalized output was produced.",
+                ),
+            ],
+        }
+    )
+    session.experiment_design = design
+
+    result = save_script(
+        session,
+        runtime,
+        SaveScriptArgs(
+            script=(
+                "trial_results = []\n"
+                "observations = {}\n"
+                "statistics = {}\n"
+                "normalized_output = str(5).strip()\n"
+                "observation_value = normalized_output == '5'\n"
+                "has_output = len(normalized_output) > 0"
+            )
+        ),
+    )
+
+    assert result["success"] is True
+    assert session.latest_script_check is not None
+    assert session.latest_script_check.passed is True
+
+
+def test_save_script_rejects_undeclared_script_local_evaluator_helpers() -> None:
+    session = _session()
+    runtime = _runtime_with_fake_runner()
+    design = _valid_design_args().model_copy(
+        update={
+            "selected_evaluator_name": "",
+            "script_local_evaluator_rationale": (
+                "The script compares raw output directly."
+            ),
+            "script_local_evaluator_helpers": [],
+        }
+    )
+    session.experiment_design = design
+
+    result = save_script(
+        session,
+        runtime,
+        SaveScriptArgs(
+            script=(
+                "trial_results = []\n"
+                "observations = {}\n"
+                "statistics = {}\n"
+                "observation_value = len(trial_results) == 0"
+            )
+        ),
+    )
+
+    assert result["success"] is False
+    assert result["check"]["issues"][0]["code"] == "undeclared_evaluator_helper"
+    assert result["check"]["issues"][0]["message"] == (
+        "Script-local evaluator helper is not declared: len"
+    )
 
 
 def test_save_script_rejects_empty_script_without_overwrite() -> None:

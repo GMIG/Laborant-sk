@@ -148,10 +148,19 @@ class ConditionDefinition(BaseModel):
     rationale: str = ""
 
 
+class ScriptLocalEvaluatorHelper(BaseModel):
+    name: str
+    rationale: str
+
+
 class ExperimentDesign(BaseModel):
     hypothesis: str
     selected_runner_name: str
     selected_evaluator_name: str
+    script_local_evaluator_rationale: str = ""
+    script_local_evaluator_helpers: list[ScriptLocalEvaluatorHelper] = Field(
+        default_factory=list
+    )
     selected_independent_variable_name: str
     selected_control_variable_names: list[str] = Field(default_factory=list)
     control_values: dict[str, ManifestScalar] = Field(default_factory=dict)

@@ -14,6 +14,7 @@ from labrat_sk.models import (
     ProbeRunnerResult,
     SavedScript,
     ScriptCheckResult,
+    ScriptLocalEvaluatorHelper,
     ToolEvent,
     WorkflowCommand,
 )
@@ -115,6 +116,35 @@ def test_experiment_design_stores_single_function_and_variable_names() -> None:
         "word_problem",
     ]
     assert design.replicates_per_condition == 3
+
+
+def test_experiment_design_accepts_script_local_evaluator_metadata() -> None:
+    design = ExperimentDesign(
+        hypothesis="Raw output can be evaluated locally.",
+        selected_runner_name="run_math_model",
+        selected_evaluator_name="",
+        script_local_evaluator_rationale=(
+            "The script compares normalized raw output with the expected answer."
+        ),
+        script_local_evaluator_helpers=[
+            ScriptLocalEvaluatorHelper(
+                name="str",
+                rationale="Convert raw output to text before normalization.",
+            ),
+            ScriptLocalEvaluatorHelper(
+                name="strip",
+                rationale="Remove surrounding whitespace before comparison.",
+            ),
+        ],
+        selected_independent_variable_name="presentation.wording",
+        conditions=_conditions(),
+        selected_statistic_function_name="boolean_rate_by_condition",
+        replicates_per_condition=3,
+    )
+
+    assert design.selected_evaluator_name == ""
+    assert design.script_local_evaluator_helpers[0].name == "str"
+    assert design.script_local_evaluator_helpers[1].rationale.startswith("Remove")
 
 
 def test_probe_results_record_factual_success_without_lifecycle_status() -> None:
