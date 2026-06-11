@@ -6,6 +6,7 @@ from labrat_sk.domain import load_toy_math_domain_runtime
 from labrat_sk.models import (
     ConditionDefinition,
     DomainRuntime,
+    ExecutionResult,
     LabratSessionState,
     ScriptLocalEvaluatorHelper,
 )
@@ -400,6 +401,26 @@ def test_save_script_overwrites_script_and_runs_checker() -> None:
     assert session.latest_script_check.passed is True
     assert session.status.phase == "script_ready"
     assert session.status.script_save_attempts == 2
+
+
+def test_save_script_clears_previous_execution_result() -> None:
+    session = _session()
+    runtime = _runtime_with_fake_runner()
+    session.latest_execution_result = ExecutionResult(
+        success=True,
+        trial_results=[],
+        observations={"plain": [True]},
+        statistics={"plain": 1.0},
+    )
+
+    result = save_script(
+        session,
+        runtime,
+        SaveScriptArgs(script="trial_results = []\nobservations = {}\nstatistics = {}"),
+    )
+
+    assert result["success"] is True
+    assert session.latest_execution_result is None
 
 
 def test_save_script_allows_declared_script_local_evaluator_helpers() -> None:

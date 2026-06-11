@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from labrat_sk.domain import load_toy_math_domain_runtime
-from labrat_sk.models import LabratChatMessage, LabratSessionState
+from labrat_sk.models import ExecutionResult, LabratChatMessage, LabratSessionState
 from labrat_streamlit import app, state
 
 
@@ -136,3 +136,38 @@ def test_render_domain_setup_uses_workflow_session_manifest(monkeypatch) -> None
     assert ("Functions", 3) in metric_values
     assert ("Variables", 6) in metric_values
     assert json_values[0]["domain_id"] == "toy_math_domain"
+
+
+def test_render_workflow_details_shows_execution_result(monkeypatch) -> None:
+    json_values: list[dict[str, Any]] = []
+    labels: list[str] = []
+
+    @contextmanager
+    def fake_expander(label: str, *, expanded: bool) -> Iterator[None]:
+        labels.append(label)
+        assert expanded is False
+        yield
+
+    monkeypatch.setattr(app.st, "expander", fake_expander)
+    monkeypatch.setattr(
+        app.st,
+        "json",
+        lambda value, *, expanded: json_values.append(value),
+    )
+    monkeypatch.setattr(app.st, "markdown", lambda _value: None)
+    monkeypatch.setattr(app.st, "code", lambda *_args, **_kwargs: None)
+
+    session = LabratSessionState(
+        session_id="session-1",
+        latest_execution_result=ExecutionResult(
+            success=True,
+            trial_results=[],
+            observations={"plain": [True]},
+            statistics={"plain": 1.0},
+        ),
+    )
+
+    app._render_workflow_details({state.LABRAT_SESSION_KEY: session})
+
+    assert "Execution result" in labels
+    assert json_values[0]["statistics"] == {"plain": 1.0}

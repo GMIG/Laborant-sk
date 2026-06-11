@@ -78,6 +78,26 @@ def test_default_rendered_prompt_mentions_active_simplified_tools_only() -> None
     assert '"generate_script"' not in tool_json
 
 
+def test_default_rendered_prompt_guides_execution_error_revisions() -> None:
+    prompt = render_planner_prompt(
+        PlannerPromptInputs(
+            current_workflow_state_json=(
+                '{"latest_execution_result":{"success":false,"error":"boom"}}'
+            ),
+            domain_manifest_json="{}",
+            statistic_functions_json="[]",
+            available_planner_tools_json="[]",
+            recent_chat_history="assistant: boom",
+            latest_user_message_or_command="fix it",
+            latest_tool_results_json="[]",
+        )
+    )
+
+    assert "latest_execution_result.error" in prompt
+    assert "save_script" in prompt
+    assert "press Execute again" in prompt
+
+
 def test_planner_tool_schema_registry_uses_simplified_tool_set() -> None:
     assert list(PLANNER_TOOL_SCHEMAS) == [
         "read_domain",

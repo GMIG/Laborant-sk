@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from labrat_sk.models import (
     CheckerIssue,
+    ExecutionResult,
     LabratChatMessage,
     LabratSessionState,
     SavedScript,
@@ -46,6 +47,25 @@ def test_status_items_for_session_reports_script_ready_and_failed() -> None:
 
     assert ("Script", "ready") in status_items_for_session(ready)
     assert ("Script", "check failed") in status_items_for_session(failed)
+
+
+def test_status_items_for_session_reports_execution_result() -> None:
+    completed = LabratSessionState(
+        session_id="completed",
+        latest_execution_result=ExecutionResult(
+            success=True,
+            trial_results=[],
+            observations={"plain": [True]},
+            statistics={"plain": 1.0},
+        ),
+    )
+    failed = LabratSessionState(
+        session_id="failed",
+        latest_execution_result=ExecutionResult(success=False, error="boom"),
+    )
+
+    assert ("Execution", "completed") in status_items_for_session(completed)
+    assert ("Execution", "failed") in status_items_for_session(failed)
 
 
 def test_action_buttons_match_workflow_controls() -> None:

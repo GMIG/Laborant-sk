@@ -86,8 +86,11 @@ that feedback before calling another tool.
   statistics.
 - Do not claim a script is ready to execute unless `save_script` returned a
   passing checker result.
-- If execution feedback later causes a revised script, save the revised script
-  and ask the user to press Execute again. Do not auto-execute.
+- If `CURRENT_WORKFLOW_STATE_JSON` contains a failed
+  `latest_execution_result`, read `latest_execution_result.error` before
+  revising. If the fix requires a script change, call `save_script` with the
+  corrected script; after a passing checker result, ask the user to
+  press Execute again. Do not auto-execute.
 
 ## Planner Tools
 

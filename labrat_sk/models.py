@@ -206,6 +206,14 @@ class SavedScript(BaseModel):
     rationale: str = ""
 
 
+class ExecutionResult(BaseModel):
+    success: bool
+    trial_results: ManifestScalar | dict | list | None = None
+    observations: dict[str, list[FinalObservationScalar]] | None = None
+    statistics: dict[str, Any] | None = None
+    error: str | None = None
+
+
 class LabratSessionState(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -219,3 +227,4 @@ class LabratSessionState(BaseModel):
     latest_script_check: ScriptCheckResult | None = None
     latest_runner_probe: ProbeRunnerResult | None = None
     latest_evaluator_probe: ProbeEvaluatorResult | None = None
+    latest_execution_result: ExecutionResult | None = None

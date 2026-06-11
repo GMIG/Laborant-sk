@@ -201,6 +201,7 @@ def save_script(
         return {"success": False, "issues": ["script must be non-empty"]}
 
     session.current_script = SavedScript(script=args.script, rationale=args.rationale)
+    session.latest_execution_result = None
     session.status.script_save_attempts += 1
     check = check_saved_script(args.script, domain_runtime, session.experiment_design)
     session.latest_script_check = check

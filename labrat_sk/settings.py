@@ -54,6 +54,7 @@ class LabratSettings(BaseModel):
     max_graph_loop_iterations: int = Field(default=12, ge=1)
     max_probe_calls: int = Field(default=6, ge=1)
     max_script_save_attempts: int = Field(default=3, ge=1)
+    script_execution_timeout_seconds: float = Field(default=30.0, gt=0)
     langsmith_enabled: bool = False
     langsmith_project_name: str = "labrat-sk"
     langsmith_run_name_prefix: str = "labrat"
@@ -93,6 +94,10 @@ def load_labrat_settings(project_root: Path | None = None) -> LabratSettings:
         max_script_save_attempts=limits.get(
             "max_script_save_attempts",
             defaults.max_script_save_attempts,
+        ),
+        script_execution_timeout_seconds=limits.get(
+            "script_execution_timeout_seconds",
+            defaults.script_execution_timeout_seconds,
         ),
         langsmith_enabled=langsmith.get("enabled", defaults.langsmith_enabled),
         langsmith_project_name=langsmith.get(

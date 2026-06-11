@@ -7,6 +7,7 @@ from labrat_sk.models import (
     CheckerIssue,
     ConditionDefinition,
     ExperimentDesign,
+    ExecutionResult,
     LabratChatMessage,
     LabratSessionState,
     LabratWorkflowStatus,
@@ -147,6 +148,28 @@ def test_experiment_design_accepts_script_local_evaluator_metadata() -> None:
     assert design.script_local_evaluator_helpers[1].rationale.startswith("Remove")
 
 
+def test_execution_result_records_outputs_and_session_slot() -> None:
+    result = ExecutionResult(
+        success=True,
+        trial_results=[{"condition_id": "plain", "raw_output": "5"}],
+        observations={"plain": [True, False], "word_problem": [True]},
+        statistics={"plain": 0.5, "word_problem": 1.0},
+    )
+    session = LabratSessionState(
+        session_id="session-1",
+        latest_execution_result=result,
+    )
+
+    assert result.error is None
+    assert session.latest_execution_result is result
+    stored_result = session.latest_execution_result
+    assert stored_result is not None
+    assert stored_result.statistics == {
+        "plain": 0.5,
+        "word_problem": 1.0,
+    }
+
+
 def test_probe_results_record_factual_success_without_lifecycle_status() -> None:
     runner_result = ProbeRunnerResult(
         runner_name="run_math_model",
@@ -198,3 +221,4 @@ def test_labrat_session_state_defaults_to_empty_workflow_records() -> None:
     assert session.latest_script_check is None
     assert session.latest_runner_probe is None
     assert session.latest_evaluator_probe is None
+    assert session.latest_execution_result is None

@@ -24,6 +24,7 @@ def test_labrat_settings_defaults_are_stage3_safe(tmp_path: Path) -> None:
     assert settings.max_graph_loop_iterations == 12
     assert settings.max_probe_calls == 6
     assert settings.max_script_save_attempts == 3
+    assert settings.script_execution_timeout_seconds == 30.0
     assert settings.langsmith_enabled is False
     assert settings.langsmith_project_name == "labrat-sk"
     assert settings.langsmith_run_name_prefix == "labrat"
@@ -45,6 +46,7 @@ def test_load_labrat_settings_reads_own_settings_section(tmp_path: Path) -> None
                         "max_graph_loop_iterations": 8,
                         "max_probe_calls": 4,
                         "max_script_save_attempts": 2,
+                        "script_execution_timeout_seconds": 12.5,
                     },
                     "langsmith": {
                         "enabled": True,
@@ -70,6 +72,7 @@ def test_load_labrat_settings_reads_own_settings_section(tmp_path: Path) -> None
     assert settings.max_graph_loop_iterations == 8
     assert settings.max_probe_calls == 4
     assert settings.max_script_save_attempts == 2
+    assert settings.script_execution_timeout_seconds == 12.5
     assert settings.langsmith_enabled is True
     assert settings.langsmith_project_name == "labrat-local"
     assert settings.langsmith_run_name_prefix == "labrat-dev"

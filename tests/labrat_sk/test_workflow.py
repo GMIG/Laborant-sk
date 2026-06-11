@@ -5,7 +5,7 @@ from collections.abc import Callable
 from langchain_core.messages import AIMessage
 
 from labrat_sk.domain import load_toy_math_domain_runtime
-from labrat_sk.models import WorkflowCommand
+from labrat_sk.models import SavedScript, ScriptCheckResult, WorkflowCommand
 from labrat_sk.workflow import (
     create_initial_labrat_session,
     handle_labrat_command,
@@ -112,16 +112,42 @@ def test_handle_generate_script_command_runs_planner_with_command_context() -> N
     assert updated.chat_messages[-1].content == "Script is ready. Press Execute."
 
 
-def test_handle_execute_command_returns_stage3_stub() -> None:
+def test_handle_execute_command_runs_checked_script() -> None:
+    session = create_initial_labrat_session("session-1")
+    session.current_script = SavedScript(
+        script=(
+            "trial_results = []\n"
+            "observations = {'plain': [True]}\n"
+            "statistics = boolean_rate_by_condition(observations)"
+        )
+    )
+    session.latest_script_check = ScriptCheckResult(passed=True)
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="execute"),
+        domain_runtime=_runtime_with_fake_runner(),
+    )
+
+    assert updated.latest_execution_result is not None
+    assert updated.latest_execution_result.success is True
+    assert updated.latest_execution_result.statistics == {"plain": 1.0}
+    assert updated.chat_messages[-1].content == "Checked script executed."
+
+
+def test_handle_execute_command_reports_missing_checked_script() -> None:
     session = create_initial_labrat_session("session-1")
 
-    updated = handle_labrat_command(session, WorkflowCommand(kind="execute"))
-
-    assert updated.chat_messages[-1].role == "assistant"
-    assert updated.chat_messages[-1].kind == "error"
-    assert updated.chat_messages[-1].content == (
-        "Checked-script execution is not implemented in Stage 3."
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="execute"),
+        domain_runtime=_runtime_with_fake_runner(),
     )
+
+    assert updated.latest_execution_result is not None
+    assert updated.latest_execution_result.success is False
+    assert updated.chat_messages[-1].kind == "error"
+    assert updated.chat_messages[-1].content == "no checked script is ready to execute"
 
 
 def test_handle_generate_report_command_returns_stage3_stub() -> None:

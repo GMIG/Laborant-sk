@@ -14,6 +14,7 @@ from labrat_sk.models import (
     WorkflowCommand,
 )
 from labrat_sk.planner import build_planner_client
+from labrat_sk.script_runner import execute_checked_script
 from labrat_sk.settings import LabratSettings, load_labrat_settings
 
 
@@ -44,10 +45,23 @@ def handle_labrat_command(
         )
 
     if command.kind == "execute":
-        _append_error(
+        settings = labrat_settings or load_labrat_settings()
+        result = execute_checked_script(
             session,
-            "Checked-script execution is not implemented in Stage 3.",
+            domain_runtime or load_toy_math_domain_runtime(),
+            timeout_seconds=settings.script_execution_timeout_seconds,
         )
+        if result.success:
+            session.chat_messages.append(
+                LabratChatMessage(
+                    role="assistant",
+                    content="Checked script executed.",
+                    kind="json",
+                    payload=result.model_dump(mode="json"),
+                )
+            )
+        else:
+            _append_error(session, result.error or "Script execution failed.")
         return session
     if command.kind == "generate_report":
         _append_error(session, "Report generation is not implemented in Stage 3.")

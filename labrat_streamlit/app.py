@@ -113,6 +113,9 @@ def _render_workflow_details(session_state: dict[str, Any]) -> None:
         with st.expander("Checker issues", expanded=True):
             for issue in session.latest_script_check.issues:
                 st.markdown(checker_issue_markdown(issue))
+    if session.latest_execution_result is not None:
+        with st.expander("Execution result", expanded=False):
+            st.json(session.latest_execution_result.model_dump(mode="json"), expanded=False)
 
 
 def _render_chat(session_state: dict[str, Any]) -> None:
