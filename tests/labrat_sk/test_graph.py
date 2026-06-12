@@ -272,6 +272,39 @@ def test_graph_blocks_when_loop_limit_is_reached() -> None:
     assert output["messages"][-1].content == "Max graph loop iterations reached."
 
 
+def test_graph_resets_loop_iteration_count_for_new_invocation() -> None:
+    calls = 0
+    session = LabratSessionState(session_id="session-1")
+    session.status.loop_iteration_count = 1
+
+    def planner_client(_state: PlannerGraphState) -> AIMessage:
+        nonlocal calls
+        calls += 1
+        return AIMessage(content="Fresh invocation.")
+
+    graph = build_labrat_planner_graph(
+        planner_client=planner_client,
+        domain_runtime=_runtime_with_fake_runner(),
+        labrat_settings=LabratSettings(
+            project_root=Path.cwd(),
+            max_graph_loop_iterations=1,
+        ),
+    )
+    output = graph.invoke(
+        {
+            "messages": [HumanMessage(content="Hello again.")],
+            "session": session,
+            "command": WorkflowCommand(kind="chat", content="Hello again."),
+            "latest_tool_results": [],
+        }
+    )
+
+    assert calls == 1
+    assert output["session"].status.loop_iteration_count == 1
+    assert output["session"].status.last_error is None
+    assert output["messages"][-1].content == "Fresh invocation."
+
+
 def test_graph_runs_direct_probe_flow_with_fake_planner() -> None:
     responses = iter(
         [

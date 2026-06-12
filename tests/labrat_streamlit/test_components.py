@@ -109,6 +109,18 @@ def test_chat_message_markdown_escapes_content_and_labels_error() -> None:
     assert "<bad>" not in markdown
 
 
+def test_chat_message_markdown_preserves_apostrophes_in_content() -> None:
+    message = LabratChatMessage(
+        role="assistant",
+        kind="text",
+        content="'dict' object has no attribute 'wording'",
+    )
+
+    assert chat_message_markdown(message) == (
+        "**Assistant**\n\n'dict' object has no attribute 'wording'"
+    )
+
+
 def test_chat_message_markdown_labels_user_text() -> None:
     message = LabratChatMessage(role="user", kind="text", content="Hello")
 

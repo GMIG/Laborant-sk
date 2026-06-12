@@ -76,26 +76,33 @@ def blocking_label_for_action(action: str) -> str:
 
 def chat_message_markdown(message: LabratChatMessage | dict[str, Any]) -> str:
     data = _message_data(message)
-    role = str(data.get("role", "assistant")).title()
+    role = _escape_text(str(data.get("role", "assistant")).title())
     kind = str(data.get("kind", "text"))
-    content = escape(str(data.get("content", "")))
+    content = _escape_text(str(data.get("content", "")))
     if kind == "text":
         return f"**{role}**\n\n{content}"
     return f"**{role}** `{kind}`\n\n{content}"
 
 
 def tool_event_markdown(event: ToolEvent) -> str:
-    return f"**{escape(event.tool_name)}** `{event.phase}`\n\n{escape(event.summary)}"
+    return (
+        f"**{_escape_text(event.tool_name)}** `{event.phase}`\n\n"
+        f"{_escape_text(event.summary)}"
+    )
 
 
 def checker_issue_markdown(issue: CheckerIssue) -> str:
     location = ""
     if issue.line is not None and issue.column is not None:
         location = f" line {issue.line}, column {issue.column}"
-    return f"**{escape(issue.code)}**{location}\n\n{escape(issue.message)}"
+    return f"**{_escape_text(issue.code)}**{location}\n\n{_escape_text(issue.message)}"
 
 
 def _message_data(message: LabratChatMessage | dict[str, Any]) -> dict[str, Any]:
     if isinstance(message, LabratChatMessage):
         return message.model_dump(mode="json")
     return message
+
+
+def _escape_text(value: str) -> str:
+    return escape(value, quote=False)

@@ -47,6 +47,7 @@ def main() -> None:
     _render_domain_setup(session_state)
     _render_workflow_details(session_state)
     _render_chat(session_state)
+    _handle_pending_workflow_command(session_state)
     _handle_chat_input(session_state)
     _render_actions(session_state)
 
@@ -132,6 +133,8 @@ def _render_chat(session_state: dict[str, Any]) -> None:
             with st.chat_message(role):
                 if message.kind == "error":
                     st.error(message.content)
+                elif message.kind == "json" and message.payload is not None:
+                    st.json(message.payload, expanded=False)
                 else:
                     st.markdown(chat_message_markdown(message))
 
@@ -146,12 +149,9 @@ def _render_actions(session_state: dict[str, Any]) -> None:
     for column, (action, label) in zip(columns, ACTION_BUTTONS, strict=True):
         with column:
             if st.button(label, key=f"labrat_action_{action}", width=buttonwidth):
-                _run_workflow_action(
-                    blocking_label_for_action(action),
-                    lambda action=action: state.handle_labrat_action(
-                        session_state,
-                        action,
-                    ),
+                state.handle_labrat_action(
+                    session_state,
+                    action,
                 )
                 st.rerun()
 
@@ -164,11 +164,23 @@ def _handle_chat_input(session_state: dict[str, Any]) -> None:
         )
     if not prompt:
         return
+    state.handle_labrat_chat_input(session_state, prompt)
+    st.rerun()
+
+
+def _handle_pending_workflow_command(session_state: dict[str, Any]) -> None:
+    command = state.pending_labrat_command(session_state)
+    if command is None:
+        return
     _run_workflow_action(
-        blocking_label_for_action("chat"),
-        lambda: state.handle_labrat_chat_input(session_state, prompt),
+        blocking_label_for_action(command.kind),
+        lambda: _process_pending_labrat_command(session_state),
     )
     st.rerun()
+
+
+def _process_pending_labrat_command(session_state: dict[str, Any]) -> None:
+    state.process_pending_labrat_command(session_state)
 
 
 def _run_workflow_action(label: str, action: Callable[[], None]) -> None:

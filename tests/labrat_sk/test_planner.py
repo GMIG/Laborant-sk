@@ -98,6 +98,25 @@ def test_default_rendered_prompt_guides_execution_error_revisions() -> None:
     assert "press Execute again" in prompt
 
 
+def test_default_rendered_prompt_requires_probe_report_before_script() -> None:
+    prompt = render_planner_prompt(
+        PlannerPromptInputs(
+            current_workflow_state_json="{}",
+            domain_manifest_json="{}",
+            statistic_functions_json="[]",
+            available_planner_tools_json="[]",
+            recent_chat_history="",
+            latest_user_message_or_command="design an experiment",
+            latest_tool_results_json="[]",
+        )
+    )
+
+    assert "After `resolve_experiment_design` succeeds" in prompt
+    assert "run probes for every runner and evaluator function" in prompt
+    assert "Report the probe results to the user" in prompt
+    assert "Wait for an explicit script-creation instruction" in prompt
+
+
 def test_planner_tool_schema_registry_uses_simplified_tool_set() -> None:
     assert list(PLANNER_TOOL_SCHEMAS) == [
         "read_domain",

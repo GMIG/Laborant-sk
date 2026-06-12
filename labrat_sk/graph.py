@@ -47,6 +47,7 @@ def build_labrat_planner_graph(
     runtime = domain_runtime or load_toy_math_domain_runtime()
     settings = labrat_settings or LabratSettings()
     graph = StateGraph(PlannerGraphState)
+    graph.add_node("initialize", initialize_node)
     graph.add_node(
         "planner",
         lambda state: planner_node(
@@ -63,7 +64,8 @@ def build_labrat_planner_graph(
             labrat_settings=settings,
         ),
     )
-    graph.add_edge(START, "planner")
+    graph.add_edge(START, "initialize")
+    graph.add_edge("initialize", "planner")
     graph.add_conditional_edges(
         "planner",
         route_after_planner,
@@ -75,6 +77,12 @@ def build_labrat_planner_graph(
         {"planner": "planner"},
     )
     return graph.compile()
+
+
+def initialize_node(state: PlannerGraphState) -> dict[str, Any]:
+    session = state["session"]
+    session.status.loop_iteration_count = 0
+    return {"session": session}
 
 
 def planner_node(

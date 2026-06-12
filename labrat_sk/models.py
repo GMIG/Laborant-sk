@@ -15,6 +15,7 @@ WorkflowCommandKind = Literal[
     "generate_script",
     "execute",
     "generate_report",
+    "repair_script_after_execution_failure",
 ]
 PlannerToolName = Literal[
     "read_domain",

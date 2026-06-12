@@ -5,7 +5,13 @@ from collections.abc import Callable
 from langchain_core.messages import AIMessage
 
 from labrat_sk.domain import load_toy_math_domain_runtime
-from labrat_sk.models import SavedScript, ScriptCheckResult, WorkflowCommand
+from labrat_sk.graph import PlannerGraphState
+from labrat_sk.models import (
+    LabratChatMessage,
+    SavedScript,
+    ScriptCheckResult,
+    WorkflowCommand,
+)
 from labrat_sk.workflow import (
     create_initial_labrat_session,
     handle_labrat_command,
@@ -66,6 +72,26 @@ def test_handle_chat_command_appends_user_message_and_runs_graph() -> None:
     )
 
     assert updated is session
+    assert [message.role for message in updated.chat_messages] == [
+        "user",
+        "assistant",
+    ]
+    assert updated.chat_messages[0].content == "Hello"
+    assert updated.chat_messages[1].content == "Hello from planner."
+
+
+def test_handle_chat_command_can_skip_user_message_recording() -> None:
+    session = create_initial_labrat_session("session-1")
+    session.chat_messages.append(LabratChatMessage(role="user", content="Hello"))
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="chat", content="Hello"),
+        planner_client=lambda _state: AIMessage(content="Hello from planner."),
+        domain_runtime=_runtime_with_fake_runner(),
+        record_user_message=False,
+    )
+
     assert [message.role for message in updated.chat_messages] == [
         "user",
         "assistant",
@@ -147,7 +173,54 @@ def test_handle_execute_command_reports_missing_checked_script() -> None:
     assert updated.latest_execution_result is not None
     assert updated.latest_execution_result.success is False
     assert updated.chat_messages[-1].kind == "error"
-    assert updated.chat_messages[-1].content == "no checked script is ready to execute"
+    assert updated.chat_messages[-1].content == (
+        "Script execution failed.\n\n"
+        "Error reason: no checked script is ready to execute"
+    )
+
+
+def test_handle_execute_command_sends_failure_to_planner_for_repair() -> None:
+    planner_states: list[PlannerGraphState] = []
+    session = create_initial_labrat_session("session-1")
+    session.current_script = SavedScript(
+        script=(
+            "trial_results = []\n"
+            "observations = {'plain': ['bad']}\n"
+            "statistics = {}"
+        )
+    )
+    session.latest_script_check = ScriptCheckResult(passed=True)
+
+    def planner_client(state: PlannerGraphState) -> AIMessage:
+        planner_states.append(state)
+        return AIMessage(content="Script repaired. Press Execute.")
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="execute"),
+        planner_client=planner_client,
+        domain_runtime=_runtime_with_fake_runner(),
+    )
+
+    assert updated.latest_execution_result is not None
+    assert updated.latest_execution_result.success is False
+    assert updated.latest_execution_result.error == (
+        "observation plain[0] must be bool, int, or float"
+    )
+    assert len(planner_states) == 1
+    repair_command = planner_states[0]["command"]
+    assert isinstance(repair_command, WorkflowCommand)
+    assert repair_command.kind == "repair_script_after_execution_failure"
+    assert repair_command.content == "Repair failed script after execution failure"
+    repair_session = planner_states[0]["session"]
+    assert repair_session is updated
+    assert updated.chat_messages[-2].kind == "error"
+    assert updated.chat_messages[-2].content == (
+        "Script execution failed.\n\n"
+        "Error reason: observation plain[0] must be bool, int, or float\n\n"
+        "Sending failure to planner for script repair."
+    )
+    assert updated.chat_messages[-1].content == "Script repaired. Press Execute."
 
 
 def test_handle_generate_report_command_returns_stage3_stub() -> None:
