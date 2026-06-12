@@ -268,8 +268,19 @@ def _experiment_design_issues(
     variable_names = {
         variable.name for variable in domain_runtime.domain_manifest.variables
     }
-    runner_parameter_names = _function_parameter_names(domain_runtime)
-    known_control_names = variable_names | runner_parameter_names
+    runner_independent_names = _runner_parameter_names_by_role(
+        domain_runtime,
+        design.selected_runner_name,
+        "independent",
+    )
+    runner_control_names = _runner_parameter_names_by_role(
+        domain_runtime,
+        design.selected_runner_name,
+        "control",
+    )
+    known_independent_names = variable_names | runner_independent_names
+    known_control_names = variable_names | runner_control_names
+    known_condition_names = variable_names | runner_independent_names
 
     if design.selected_runner_name not in domain_runtime.function_registry:
         issues.append(f"unknown runner: {design.selected_runner_name}")
@@ -286,7 +297,7 @@ def _experiment_design_issues(
                 design.script_local_evaluator_helpers
             )
         )
-    if design.selected_independent_variable_name not in variable_names:
+    if design.selected_independent_variable_name not in known_independent_names:
         issues.append(
             f"unknown variable: {design.selected_independent_variable_name}"
         )
@@ -313,7 +324,7 @@ def _experiment_design_issues(
                 f"{condition.condition_id}"
             )
         for variable_name in condition.values:
-            if variable_name not in variable_names:
+            if variable_name not in known_condition_names:
                 issues.append(f"unknown condition variable: {variable_name}")
 
     try:
@@ -327,11 +338,17 @@ def _experiment_design_issues(
     return issues
 
 
-def _function_parameter_names(domain_runtime: DomainRuntime) -> set[str]:
-    names: set[str] = set()
-    for function in domain_runtime.domain_manifest.functions:
-        names.update(parameter.name for parameter in function.parameters)
-    return names
+def _runner_parameter_names_by_role(
+    domain_runtime: DomainRuntime,
+    runner_name: str,
+    role: str,
+) -> set[str]:
+    return {
+        annotation.name
+        for annotation in domain_runtime.domain_manifest.function_parameter_annotations
+        if annotation.function_name == runner_name
+        and role in annotation.role_candidates
+    }
 
 
 def _construct_call_kwargs(

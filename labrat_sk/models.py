@@ -90,10 +90,25 @@ class FunctionAnnotation(BaseModel):
     provenance: AnnotationProvenance = "human"
 
 
+class FunctionParameterAnnotation(BaseModel):
+    name: str
+    label: str
+    description: str
+    function_name: str
+    parameter_name: str
+    type_name: str
+    role_candidates: list[VariableRoleCandidate]
+    allowed_values: list[ManifestScalar] | None = None
+    provenance: AnnotationProvenance = "human"
+
+
 class AnnotationOverlay(BaseModel):
     domain_id: str
     variables: list[VariableManifest] = Field(default_factory=list)
     functions: list[FunctionAnnotation] = Field(default_factory=list)
+    function_parameters: list[FunctionParameterAnnotation] = Field(
+        default_factory=list
+    )
 
 
 class DomainManifest(BaseModel):
@@ -102,6 +117,9 @@ class DomainManifest(BaseModel):
     models: list[ModelManifest] = Field(default_factory=list)
     functions: list[FunctionManifest] = Field(default_factory=list)
     function_annotations: list[FunctionAnnotation] = Field(default_factory=list)
+    function_parameter_annotations: list[FunctionParameterAnnotation] = Field(
+        default_factory=list
+    )
     variables: list[VariableManifest] = Field(default_factory=list)
 
 

@@ -48,6 +48,7 @@ def apply_annotation_overlay(
         models=raw_manifest.models,
         functions=raw_manifest.functions,
         function_annotations=overlay.functions,
+        function_parameter_annotations=overlay.function_parameters,
         variables=overlay.variables,
     )
 
@@ -67,6 +68,20 @@ def _validate_overlay(raw_manifest: RawManifest, overlay: AnnotationOverlay) -> 
                 f"{annotation.function_name!r}"
             )
 
+    function_parameters = _known_function_parameters(raw_manifest)
+    for annotation in overlay.function_parameters:
+        parameter_names = function_parameters.get(annotation.function_name)
+        if parameter_names is None:
+            raise ValueError(
+                "Annotation overlay references unknown function "
+                f"{annotation.function_name!r}"
+            )
+        if annotation.parameter_name not in parameter_names:
+            raise ValueError(
+                "Annotation overlay references unknown function parameter "
+                f"{annotation.function_name}.{annotation.parameter_name}"
+            )
+
     domain_paths = _known_domain_paths(raw_manifest)
     for variable in overlay.variables:
         if variable.domain_path not in domain_paths:
@@ -81,6 +96,13 @@ def _known_domain_paths(raw_manifest: RawManifest) -> set[str]:
         f"{model.name}.{field.name}"
         for model in raw_manifest.models
         for field in model.fields
+    }
+
+
+def _known_function_parameters(raw_manifest: RawManifest) -> dict[str, set[str]]:
+    return {
+        function.name: {parameter.name for parameter in function.parameters}
+        for function in raw_manifest.functions
     }
 
 

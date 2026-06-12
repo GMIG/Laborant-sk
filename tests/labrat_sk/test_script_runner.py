@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 
 from labrat_sk.domain import load_toy_math_domain_runtime
@@ -20,6 +21,9 @@ from toy_math_domain.models import (
     ModelProvider,
     ProblemPresentation,
 )
+
+
+_TEST_TIMEOUT_SECONDS = 5.0
 
 
 def _fake_runner(
@@ -93,6 +97,13 @@ def _checked_session(script: str, *, local: bool = False) -> LabratSessionState:
     )
 
 
+def test_execute_checked_script_requires_explicit_timeout() -> None:
+    signature = inspect.signature(execute_checked_script)
+
+    assert signature.parameters["timeout_seconds"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert signature.parameters["timeout_seconds"].default is inspect.Parameter.empty
+
+
 def test_execute_checked_script_runs_script_and_stores_outputs() -> None:
     session = _checked_session(
         "trial_results = [{'condition_id': 'plain', 'raw_output': '5'}]\n"
@@ -100,7 +111,11 @@ def test_execute_checked_script_runs_script_and_stores_outputs() -> None:
         "statistics = boolean_rate_by_condition(observations)"
     )
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert isinstance(result, ExecutionResult)
     assert result.success is True
@@ -112,7 +127,11 @@ def test_execute_checked_script_runs_script_and_stores_outputs() -> None:
 def test_execute_checked_script_requires_checked_script() -> None:
     session = LabratSessionState(session_id="session-1")
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert result.success is False
     assert result.error == "no checked script is ready to execute"
@@ -122,7 +141,11 @@ def test_execute_checked_script_requires_checked_script() -> None:
 def test_execute_checked_script_rejects_missing_output_variables() -> None:
     session = _checked_session("trial_results = []")
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert result.success is False
     assert result.error == "script did not produce required output: observations"
@@ -135,7 +158,11 @@ def test_execute_checked_script_rejects_invalid_observation_shape() -> None:
         "statistics = {}"
     )
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert result.success is False
     assert result.error == "observation plain[0] must be bool, int, or float"
@@ -148,7 +175,11 @@ def test_execute_checked_script_captures_runtime_errors() -> None:
         "statistics = 1 / 0"
     )
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert result.success is False
     assert result.error == "division by zero"
@@ -185,7 +216,11 @@ def test_execute_checked_script_exposes_declared_local_evaluator_helpers() -> No
         local=True,
     )
 
-    result = execute_checked_script(session, _runtime_with_fake_runner())
+    result = execute_checked_script(
+        session,
+        _runtime_with_fake_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
 
     assert result.success is True
     assert result.observations == {"plain": [True]}

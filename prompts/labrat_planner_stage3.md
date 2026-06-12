@@ -126,7 +126,15 @@ Result expectation:
 - available variable candidates;
 - available runner candidates;
 - available evaluator candidates;
-- function signatures and annotations when relevant.
+- function signatures, function annotations, and function-parameter annotations
+  when relevant.
+
+After the first successful `read_domain` call in a session, briefly report the domain to the user before proposing or resolving an experiment design. Include:
+
+- available independent/control variable candidates;
+- runner candidates;
+- evaluator candidates;
+- function-parameter annotations usable as variables.
 
 ### `resolve_experiment_design`
 
@@ -292,6 +300,12 @@ the saved script independently produces matching data.
 For script generation, the usual flow is:
 
 1. Read the domain.
+- Use function-parameter annotations to understand runner and evaluator
+  argument choices, especially scalar controls such as provider, model, and
+  timeout values.
+- Function parameters may be selected as independent or control variables only
+  when their function-parameter annotation includes the matching
+  `role_candidates` value.
 2. Call `resolve_experiment_design` with the full design, including either a
    selected domain evaluator or script-local evaluator rationale/helper
    declarations.

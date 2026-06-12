@@ -22,9 +22,9 @@ def test_labrat_settings_defaults_are_stage3_safe(tmp_path: Path) -> None:
         prompt_path=tmp_path / "prompts" / "labrat_planner_stage3.md",
     )
     assert settings.max_graph_loop_iterations == 12
-    assert settings.max_probe_calls == 6
-    assert settings.max_script_save_attempts == 3
-    assert settings.script_execution_timeout_seconds == 30.0
+    assert settings.max_probe_calls == 20
+    assert settings.max_script_save_attempts == 20
+    assert settings.script_execution_timeout_seconds == 120.0
     assert settings.langsmith_enabled is False
     assert settings.langsmith_project_name == "labrat-sk"
     assert settings.langsmith_run_name_prefix == "labrat"

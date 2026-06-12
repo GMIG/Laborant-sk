@@ -7,6 +7,7 @@ from labrat_sk.models import (
     AnnotationOverlay,
     DomainRuntime,
     FunctionAnnotation,
+    FunctionParameterAnnotation,
     VariableManifest,
 )
 
@@ -34,7 +35,7 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
             VariableManifest(
                 name="operation.operation",
                 label="Arithmetic operation",
-                description="Controls which arithmetic operation the model must solve.",
+                description="Controls which arithmetic operation.",
                 domain_path="ArithmeticOperation.operation",
                 type_name="Literal[add, subtract, multiply]",
                 role_candidates=["independent", "control"],
@@ -86,6 +87,36 @@ def toy_math_annotation_overlay() -> AnnotationOverlay:
                 label="Evaluate format compliance",
                 description="Checks whether the model output follows the requested answer format.",
                 role_candidates=["evaluator"],
+            ),
+        ],
+        function_parameters=[
+            FunctionParameterAnnotation(
+                name="model",
+                label="Model name",
+                description="Model identifier passed to the selected provider.",
+                function_name="run_math_model",
+                parameter_name="model",
+                type_name="str",
+                role_candidates=["independent", "control"],
+            ),
+            FunctionParameterAnnotation(
+                name="provider",
+                label="Model provider",
+                description="Backend provider used for the model call.",
+                function_name="run_math_model",
+                parameter_name="provider",
+                type_name="Literal[ollama, openrouter]",
+                role_candidates=["control"],
+                allowed_values=["ollama", "openrouter"],
+            ),
+            FunctionParameterAnnotation(
+                name="timeout_seconds",
+                label="Runner timeout seconds",
+                description="Maximum seconds allowed for one model call.",
+                function_name="run_math_model",
+                parameter_name="timeout_seconds",
+                type_name="float",
+                role_candidates=["control"],
             ),
         ],
     )

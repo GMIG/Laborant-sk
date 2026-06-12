@@ -150,6 +150,68 @@ def test_resolve_experiment_design_stores_valid_design() -> None:
     assert session.experiment_design.selected_runner_name == "run_math_model"
 
 
+def test_resolve_experiment_design_accepts_annotated_runner_parameter_as_independent_variable() -> None:
+    session = _session()
+    runtime = load_toy_math_domain_runtime()
+    read_domain(session, runtime, ReadDomainArgs())
+    data = _valid_design_args().model_dump(mode="python")
+    data.update(
+        {
+            "hypothesis": "Model choice changes exact answer rate.",
+            "selected_independent_variable_name": "model",
+            "selected_control_variable_names": [
+                name
+                for name in data["selected_control_variable_names"]
+                if name != "model"
+            ],
+            "control_values": {
+                key: value
+                for key, value in data["control_values"].items()
+                if key != "model"
+            },
+            "conditions": [
+                {
+                    "condition_id": "small_model",
+                    "label": "Small model",
+                    "values": {"model": "llama3.2:3b"},
+                },
+                {
+                    "condition_id": "large_model",
+                    "label": "Large model",
+                    "values": {"model": "llama3.1:8b"},
+                },
+            ],
+        }
+    )
+
+    result = resolve_experiment_design(
+        session,
+        runtime,
+        ResolveExperimentDesignArgs.model_validate(data),
+    )
+
+    assert result["success"] is True
+    assert session.experiment_design is not None
+    assert session.experiment_design.selected_independent_variable_name == "model"
+
+
+def test_resolve_experiment_design_rejects_unannotated_runner_parameter_as_control() -> None:
+    session = _session()
+    runtime = load_toy_math_domain_runtime()
+    read_domain(session, runtime, ReadDomainArgs())
+    data = _valid_design_args().model_dump(mode="python")
+    data["selected_control_variable_names"].append("operation")
+
+    result = resolve_experiment_design(
+        session,
+        runtime,
+        ResolveExperimentDesignArgs.model_validate(data),
+    )
+
+    assert result["success"] is False
+    assert "unknown control variable: operation" in result["issues"]
+
+
 def test_resolve_experiment_design_accepts_script_local_evaluator() -> None:
     session = _session()
     runtime = load_toy_math_domain_runtime()

@@ -7,6 +7,7 @@ from labrat_sk.models import (
     FieldManifest,
     FunctionAnnotation,
     FunctionManifest,
+    FunctionParameterAnnotation,
     FunctionParameterManifest,
     ModelManifest,
     RawManifest,
@@ -44,6 +45,16 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
         role_candidates=["evaluator"],
         provenance="human",
     )
+    parameter_annotation = FunctionParameterAnnotation(
+        name="result",
+        function_name="evaluate_exact_answer",
+        parameter_name="result",
+        label="Model result",
+        description="Completed runner output passed to the evaluator.",
+        type_name="MathModelResult",
+        role_candidates=[],
+        provenance="human",
+    )
     variable = VariableManifest(
         name="presentation.wording",
         label="Presentation wording",
@@ -61,6 +72,7 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
         models=[model],
         functions=[function],
         function_annotations=[function_annotation],
+        function_parameter_annotations=[parameter_annotation],
         variables=[variable],
     )
 
@@ -68,6 +80,7 @@ def test_domain_manifest_preserves_raw_models_functions_and_variables() -> None:
     assert manifest.models == [model]
     assert manifest.functions == [function]
     assert manifest.function_annotations == [function_annotation]
+    assert manifest.function_parameter_annotations == [parameter_annotation]
     assert manifest.variables == [variable]
 
 
@@ -104,10 +117,30 @@ def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
                 provenance="human",
             ),
         ],
+        function_parameters=[
+            FunctionParameterAnnotation(
+                name="provider",
+                function_name="run_math_model",
+                parameter_name="provider",
+                label="Model provider",
+                description="Selects the backend provider used for the model call.",
+                type_name="Literal[ollama, openrouter]",
+                role_candidates=["control"],
+                allowed_values=["ollama", "openrouter"],
+                provenance="human",
+            )
+        ],
     )
 
     assert overlay.functions[0].role_candidates == ["runner"]
     assert overlay.functions[1].label == "Evaluate exact answer"
+    assert overlay.function_parameters[0].function_name == "run_math_model"
+    assert overlay.function_parameters[0].parameter_name == "provider"
+    assert overlay.function_parameters[0].type_name == (
+        "Literal[ollama, openrouter]"
+    )
+    assert overlay.function_parameters[0].role_candidates == ["control"]
+    assert overlay.function_parameters[0].allowed_values == ["ollama", "openrouter"]
     assert overlay.variables[0].role_candidates == ["independent", "control"]
     assert overlay.variables[0].provenance == "human"
 

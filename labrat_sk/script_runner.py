@@ -35,7 +35,7 @@ def execute_checked_script(
     session: LabratSessionState,
     domain_runtime: DomainRuntime,
     *,
-    timeout_seconds: float = 120,
+    timeout_seconds: float,
 ) -> ExecutionResult:
     if (
         session.current_script is None

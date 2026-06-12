@@ -52,9 +52,9 @@ class LabratSettings(BaseModel):
         )
     )
     max_graph_loop_iterations: int = Field(default=12, ge=1)
-    max_probe_calls: int = Field(default=6, ge=1)
-    max_script_save_attempts: int = Field(default=3, ge=1)
-    script_execution_timeout_seconds: float = Field(default=30.0, gt=0)
+    max_probe_calls: int = Field(default=20, ge=1)
+    max_script_save_attempts: int = Field(default=20, ge=1)
+    script_execution_timeout_seconds: float = Field(default=120.0, gt=0)
     langsmith_enabled: bool = False
     langsmith_project_name: str = "labrat-sk"
     langsmith_run_name_prefix: str = "labrat"

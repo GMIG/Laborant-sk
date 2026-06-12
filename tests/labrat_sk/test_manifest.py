@@ -6,7 +6,12 @@ import pytest
 
 from labrat_sk.domain import toy_math_annotation_overlay
 from labrat_sk.manifest import apply_annotation_overlay, build_raw_manifest
-from labrat_sk.models import AnnotationOverlay, FunctionAnnotation, VariableManifest
+from labrat_sk.models import (
+    AnnotationOverlay,
+    FunctionAnnotation,
+    FunctionParameterAnnotation,
+    VariableManifest,
+)
 from toy_math_domain import (
     LABRAT_DOMAIN_DESCRIPTION,
     LABRAT_FUNCTIONS,
@@ -170,10 +175,20 @@ def test_apply_annotation_overlay_merges_overlay_with_raw_manifest() -> None:
         functions=LABRAT_FUNCTIONS,
     )
 
-    manifest = apply_annotation_overlay(
-        raw_manifest,
-        toy_math_annotation_overlay(),
+    overlay = toy_math_annotation_overlay()
+    overlay.function_parameters.append(
+        FunctionParameterAnnotation(
+            name="provider",
+            function_name="run_math_model",
+            parameter_name="provider",
+            label="Model provider",
+            description="Backend provider used for the model call.",
+            type_name="Literal[ollama, openrouter]",
+            role_candidates=["control"],
+            allowed_values=["ollama", "openrouter"],
+        )
     )
+    manifest = apply_annotation_overlay(raw_manifest, overlay)
 
     assert manifest.domain_id == "toy_math_domain"
     assert manifest.models == raw_manifest.models
@@ -185,6 +200,16 @@ def test_apply_annotation_overlay_merges_overlay_with_raw_manifest() -> None:
         "evaluate_exact_answer",
         "evaluate_format_compliance",
     ]
+    provider = next(
+        annotation
+        for annotation in manifest.function_parameter_annotations
+        if annotation.function_name == "run_math_model"
+        and annotation.parameter_name == "provider"
+    )
+    assert provider.label == "Model provider"
+    assert provider.type_name == "Literal[ollama, openrouter]"
+    assert provider.role_candidates == ["control"]
+    assert provider.allowed_values == ["ollama", "openrouter"]
 
     wording = next(
         variable
@@ -230,6 +255,58 @@ def test_apply_annotation_overlay_rejects_unknown_function_annotation() -> None:
     )
 
     with pytest.raises(ValueError, match="missing_function"):
+        apply_annotation_overlay(raw_manifest, overlay)
+
+
+def test_apply_annotation_overlay_rejects_unknown_function_parameter_function() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+    overlay = AnnotationOverlay(
+        domain_id="toy_math_domain",
+        function_parameters=[
+            FunctionParameterAnnotation(
+                name="provider",
+                function_name="missing_function",
+                parameter_name="provider",
+                label="Provider",
+                description="Invalid function.",
+                type_name="str",
+                role_candidates=["control"],
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="missing_function"):
+        apply_annotation_overlay(raw_manifest, overlay)
+
+
+def test_apply_annotation_overlay_rejects_unknown_function_parameter_name() -> None:
+    raw_manifest = build_raw_manifest(
+        domain_id="toy_math_domain",
+        description=LABRAT_DOMAIN_DESCRIPTION,
+        models=LABRAT_MODELS,
+        functions=LABRAT_FUNCTIONS,
+    )
+    overlay = AnnotationOverlay(
+        domain_id="toy_math_domain",
+        function_parameters=[
+            FunctionParameterAnnotation(
+                name="missing_parameter",
+                function_name="run_math_model",
+                parameter_name="missing_parameter",
+                label="Missing parameter",
+                description="Invalid parameter.",
+                type_name="str",
+                role_candidates=["control"],
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="run_math_model.missing_parameter"):
         apply_annotation_overlay(raw_manifest, overlay)
 
 
