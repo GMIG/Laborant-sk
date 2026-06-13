@@ -132,7 +132,7 @@ If there is no successful execution result:
 - do not call the analyser;
 - leave `latest_report` unchanged.
 
-If experiment design, observations, or statistics are missing:
+If experiment design is missing:
 
 - append a precise error chat message;
 - do not call the analyser;
