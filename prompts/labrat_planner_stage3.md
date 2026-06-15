@@ -110,6 +110,9 @@ that feedback before calling another tool.
 The graph may expose these Planner tools. Request them only when they are
 listed in `AVAILABLE_PLANNER_TOOLS_JSON`.
 
+If `LATEST_USER_MESSAGE_OR_COMMAND` is `load_domain`, call `read_domain`.
+After it succeeds, briefly report the loaded domain.
+
 ### `read_domain`
 
 Use this to inspect or summarize the active domain manifest. It may be called

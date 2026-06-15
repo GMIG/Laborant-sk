@@ -84,7 +84,7 @@ def _render_domain_setup(session_state: dict[str, Any]) -> None:
         st.metric("Variables", len(variables) if isinstance(variables, list) else 0)
     with st.expander("Domain manifest", expanded=False):
         st.json(manifest, expanded=False)
-    st.caption("TODO: support manifest upload and external domain loading.")
+    #st.caption("TODO: support manifest upload and external domain loading.")
 
 
 def _render_workflow_details(session_state: dict[str, Any]) -> None:

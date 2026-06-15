@@ -15,12 +15,14 @@ LAST_ERROR_KEY = "labrat_last_error"
 PENDING_COMMAND_KEY = "labrat_pending_command"
 
 ShellAction = Literal[
+    "load_domain",
     "generate_script",
     "execute",
     "generate_report",
 ]
 
 ACTION_LABELS: dict[ShellAction, str] = {
+    "load_domain": "Load domain",
     "generate_script": "Generate script",
     "execute": "Execute",
     "generate_report": "Generate report",

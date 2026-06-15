@@ -15,6 +15,7 @@ from labrat_sk.models import (
 STYLE_PATH = Path(__file__).with_name("styles.css")
 
 ACTION_BUTTONS: list[tuple[str, str]] = [
+    ("load_domain", "Load domain"),
     ("generate_script", "Generate script"),
     ("execute", "Execute"),
     ("generate_report", "Generate report"),
@@ -22,6 +23,7 @@ ACTION_BUTTONS: list[tuple[str, str]] = [
 
 _BLOCKING_LABELS: dict[str, str] = {
     "chat": "Thinking...",
+    "load_domain": "Loading domain...",
     "generate_script": "Generating and checking script...",
     "execute": "Executing checked script...",
     "generate_report": "Generating report...",

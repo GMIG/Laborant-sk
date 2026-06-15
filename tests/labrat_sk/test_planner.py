@@ -152,6 +152,23 @@ def test_default_rendered_prompt_requires_initial_domain_report() -> None:
     assert "function-parameter annotations usable as variables" in prompt
 
 
+def test_default_rendered_prompt_directs_load_domain_command_to_read_domain() -> None:
+    prompt = render_planner_prompt(
+        PlannerPromptInputs(
+            current_workflow_state_json='{"phase": "new"}',
+            domain_manifest_json="{}",
+            statistic_functions_json="[]",
+            available_planner_tools_json='[{"name":"read_domain"}]',
+            recent_chat_history="",
+            latest_user_message_or_command="load_domain",
+            latest_tool_results_json="[]",
+        )
+    )
+
+    assert "If `LATEST_USER_MESSAGE_OR_COMMAND` is `load_domain`" in prompt
+    assert "call `read_domain`" in prompt
+
+
 def test_planner_tool_schema_registry_uses_simplified_tool_set() -> None:
     assert list(PLANNER_TOOL_SCHEMAS) == [
         "read_domain",

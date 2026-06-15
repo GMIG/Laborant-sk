@@ -59,6 +59,7 @@ def test_workflow_status_accepts_only_coarse_phases() -> None:
 
 def test_chat_command_and_tool_event_models_store_visible_records() -> None:
     command = WorkflowCommand(kind="chat", content="Does wording matter?")
+    load_domain_command = WorkflowCommand(kind="load_domain")
     message = LabratChatMessage(
         role="assistant",
         kind="tool_event",
@@ -73,6 +74,7 @@ def test_chat_command_and_tool_event_models_store_visible_records() -> None:
     )
 
     assert command.content == "Does wording matter?"
+    assert load_domain_command.content == ""
     assert message.payload == {"result": True}
     assert event.phase == "completed"
 

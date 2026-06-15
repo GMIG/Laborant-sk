@@ -23,6 +23,7 @@ from labrat_sk.settings import LabratSettings, load_labrat_settings
 
 _COMMAND_LABELS = {
     "chat": "",
+    "load_domain": "Load domain",
     "generate_script": "Generate script",
     "execute": "Execute",
     "generate_report": "Generate report",

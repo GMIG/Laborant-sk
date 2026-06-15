@@ -83,6 +83,7 @@ def test_status_items_for_session_reports_generated_report() -> None:
 
 def test_action_buttons_match_workflow_controls() -> None:
     assert ACTION_BUTTONS == [
+        ("load_domain", "Load domain"),
         ("generate_script", "Generate script"),
         ("execute", "Execute"),
         ("generate_report", "Generate report"),
@@ -91,6 +92,7 @@ def test_action_buttons_match_workflow_controls() -> None:
 
 def test_blocking_labels_are_specific_for_each_action() -> None:
     assert blocking_label_for_action("chat") == "Thinking..."
+    assert blocking_label_for_action("load_domain") == "Loading domain..."
     assert blocking_label_for_action("generate_script") == (
         "Generating and checking script..."
     )

@@ -12,6 +12,7 @@ AnnotationProvenance = Literal["human", "llm", "deterministic"]
 ManifestScalar = bool | int | float | str
 WorkflowCommandKind = Literal[
     "chat",
+    "load_domain",
     "generate_script",
     "execute",
     "generate_report",

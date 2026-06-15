@@ -134,6 +134,34 @@ def test_handle_labrat_action_records_action_and_queues_command(monkeypatch) -> 
     )
 
 
+def test_handle_load_domain_action_records_action_and_queues_command(
+    monkeypatch,
+) -> None:
+    session_state: dict[str, object] = {}
+    state.initialize_state(session_state)
+
+    def fake_workflow(
+        session: LabratSessionState,
+        command: WorkflowCommand,
+        *,
+        record_user_message: bool = True,
+    ) -> LabratSessionState:
+        raise AssertionError("workflow should not run while queueing action")
+
+    monkeypatch.setattr(state, "run_labrat_workflow", fake_workflow)
+
+    state.handle_labrat_action(session_state, "load_domain")
+
+    session = state.active_labrat_session(session_state)
+    assert session.chat_messages[-1] == LabratChatMessage(
+        role="user",
+        content="Load domain",
+    )
+    assert session_state[state.PENDING_COMMAND_KEY] == WorkflowCommand(
+        kind="load_domain"
+    )
+
+
 def test_handle_labrat_action_rejects_unknown_action() -> None:
     session_state: dict[str, object] = {}
     state.initialize_state(session_state)

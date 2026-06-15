@@ -135,6 +135,29 @@ def test_handle_chat_command_can_skip_user_message_recording() -> None:
     assert updated.chat_messages[1].content == "Hello from planner."
 
 
+def test_handle_load_domain_command_runs_planner_with_command_context() -> None:
+    planner_states: list[PlannerGraphState] = []
+    session = create_initial_labrat_session("session-1")
+
+    def planner_client(state: PlannerGraphState) -> AIMessage:
+        planner_states.append(state)
+        return AIMessage(content="Domain loaded.")
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="load_domain"),
+        planner_client=planner_client,
+        domain_runtime=_runtime_with_fake_runner(),
+    )
+
+    assert updated.chat_messages[0].content == "Load domain"
+    assert updated.chat_messages[-1].content == "Domain loaded."
+    assert len(planner_states) == 1
+    command = planner_states[0]["command"]
+    assert isinstance(command, WorkflowCommand)
+    assert command.kind == "load_domain"
+
+
 def test_handle_generate_script_command_runs_planner_with_command_context() -> None:
     responses = iter(
         [
