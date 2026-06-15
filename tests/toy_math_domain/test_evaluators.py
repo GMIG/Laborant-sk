@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from toy_math_domain import (
     ArithmeticOperation,
     MathModelResult,
@@ -94,11 +96,21 @@ def test_json_format_requires_valid_json_with_integer_answer_only() -> None:
     assert non_integer is False
 
 
-def test_failed_result_is_reported_as_incorrect_and_noncompliant() -> None:
+def test_evaluate_exact_answer_rejects_failed_math_model_result() -> None:
     result = _result(raw_output="", success=False, error="provider unavailable")
 
-    exact = evaluate_exact_answer(result)
-    format_compliant = evaluate_format_compliance(result)
+    with pytest.raises(
+        ValueError,
+        match="cannot evaluate failed MathModelResult: provider unavailable",
+    ):
+        evaluate_exact_answer(result)
 
-    assert exact is False
-    assert format_compliant is False
+
+def test_evaluate_format_compliance_rejects_failed_math_model_result() -> None:
+    result = _result(raw_output="", success=False, error="provider unavailable")
+
+    with pytest.raises(
+        ValueError,
+        match="cannot evaluate failed MathModelResult: provider unavailable",
+    ):
+        evaluate_format_compliance(result)

@@ -365,6 +365,9 @@ When writing scripts:
 - append or store raw domain results in `trial_results`;
 - append or store evaluator outputs, adapted observation values, or
   script-local evaluator values in `observations`;
+- when a runner result has a `success` field, check it before calling evaluator functions.
+  A `success=False` result must not be appended to evaluator observations; raise
+  an execution error or record the infrastructure failure separately;
 - compute statistics inside the script using the selected statistic function;
 - do not import modules;
 - do not call file, process, network, reflection, or dynamic execution APIs;

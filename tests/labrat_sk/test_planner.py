@@ -134,6 +134,24 @@ def test_default_rendered_prompt_mentions_function_parameter_annotations() -> No
     assert "argument choices" in prompt
 
 
+def test_default_rendered_prompt_requires_success_check_before_evaluation() -> None:
+    prompt = render_planner_prompt(
+        PlannerPromptInputs(
+            current_workflow_state_json="{}",
+            domain_manifest_json="{}",
+            statistic_functions_json="[]",
+            available_planner_tools_json="[]",
+            recent_chat_history="",
+            latest_user_message_or_command="Generate script",
+            latest_tool_results_json="[]",
+        )
+    )
+
+    assert "runner result has a `success` field" in prompt
+    assert "check it before calling evaluator functions" in prompt
+    assert "must not be appended to evaluator observations" in prompt
+
+
 def test_default_rendered_prompt_requires_initial_domain_report() -> None:
     prompt = render_planner_prompt(
         PlannerPromptInputs(

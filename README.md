@@ -4,26 +4,26 @@
 >
 > The intended user is a developer running experiments on their own codebase or controlled domain backend. The current implementation therefore prioritizes domain manifests, Planner tools, generated-script checking, subprocess execution, and report generation. It does not try to solve prompt-level jailbreak prevention as a primary problem.
 >
-> The demo domain is currently fixed to a simple math domain. It compares local language models on arithmetic tasks and structured-output behavior. Support for arbitrary external domains is a future step, not a finished feature.
+> The demo domain is currently fixed to a simple math domain. It compares local language models on arithmetic tasks and structured-output behavior. Future versions should learn domain manifests from code and documentation, but arbitrary external domain loading is not implemented in this MVP.
 
 ## Problem it solves
 
-Testing stochastic or semi-stochastic software is difficult because one output does not tell us much.
+Testing stochastic or semi-stochastic software is difficult because one output does not tell us much. 
 
-A deterministic function can often be tested with a fixed input and an expected output. A stochastic system needs a different approach. We need repeated trials, clear conditions, observations, and statistics.
+A deterministic function can often be tested with a fixed input and an expected output. A stochastic system needs a different approach. We need repeated trials, clear conditions, observations, and statistics. This is especially relevant for systems that include LLM calls, agentic workflows, model-based evaluators, simulations, or other components whose outputs may vary between runs.
 
-This is especially relevant for systems that include LLM calls, agentic workflows, model-based evaluators, simulations, or other components whose outputs may vary between runs.
+But rerunning the system is not the answer, as sampling always requires boilerplate, integration of external systems and tiering experiment designs.
 
 For example:
 
-- an LLM may answer correctly once and fail on the next run
-- a model may follow JSON instructions in one case but not in another
-- a prompt format may look reliable in a manual test but fail across repeated trials
-- two models may behave similarly on easy cases but diverge on harder cases
-- an evaluator may be stricter than expected and distort the result
-- a complex multi-parameter simulation may start with manual tryouts, then need structured comparison across 20, 50, or 100 sample runs
+- A small llm support classifier may route one card-dispute message correctly in a manual test, but fail across repeated examples with ambiguous wording, multilingual input, missing details, or overlapping categories.
+- A fraud-scoring workflow may look reasonable for one transaction, but change behavior when amount, merchant category, country, customer history, device fingerprint, and time of day interact.
+- A simulation may look stable in one run, but behave differently when viscosity, timestep, boundary conditions, initial velocity, and collision parameters are varied together.
+- A physical measurement pipeline may work for a clean signal, but degrade when noise level, sampling rate, calibration drift, temperature, and filtering method change.
+- A coding agent may fix one bug correctly, but fail when the repository is larger, tests are noisy, error messages are incomplete, or the task requires touching multiple files.
+- A backend workflow may pass one happy-path request, but fail under retries, partial failures, slow dependencies, invalid payloads, or concurrent calls.
 
-The last case is important. In real projects, testing often begins informally: change one parameter, run the system, inspect the output, adjust the prompt or setup, run again. This is useful, but it does not scale. Once there are several parameters, several conditions, and many repeated trials, the process needs a more explicit experiment structure.
+The tool helps design the experiment itself: choose variables, define conditions, fix controls, run probes, generate scripts, execute repeated trials, and compare hypotheses without rebuilding the whole test setup manually each time.
 
 Laborant helps with this by guiding the user from an informal hypothesis to an executable experiment:
 
@@ -45,7 +45,7 @@ statistics
 report
 ```
 
-The goal is not to prove a hypothesis. The goal is to make exploratory testing more explicit, repeatable, inspectable, and statistically aware.
+The goal is to make exploratory testing more explicit, repeatable, inspectable, and statistically aware, eventually leading to hypothesis 
 
 ## What Laborant is
 
@@ -66,6 +66,27 @@ Laborant combines:
 - optional LangSmith tracing
 
 It is not a general statistical platform. It is not a production sandbox. It is an MVP that demonstrates an agentic workflow for moving from informal testing to structured experiment runs.
+
+## Future direction: domain learning from code and documentation
+
+The current MVP uses a fixed simple math domain with a prepared manifest. In the intended full version, Laborant should be able to learn a developer's domain from code, documentation, type signatures, schemas, and examples.
+
+The goal is not to train a new model. The goal is to build a structured domain manifest automatically or semi-automatically.
+
+Laborant would inspect the project and identify:
+
+- available domain objects
+- callable functions and services
+- parameters that can be varied
+- parameters that should be controlled
+- functions that can run trials
+- functions that can evaluate outputs
+- valid values, ranges, and constraints
+- useful observations and statistics
+
+From this, Laborant would create or propose a manifest. The Planner would then use that manifest to design experiments: choose variables, define conditions, fix controls, run probes, generate checked scripts, execute repeated trials, and compare multiple hypotheses.
+
+This is the larger idea behind the project. Laborant should become a laboratory helper that understands the experimental surface of a codebase and helps the developer move from informal tryouts to structured investigation.
 
 ## Demo domain
 
@@ -533,7 +554,7 @@ packages/
 
 `lab-core` owns shared provider, LLM, config, and runtime helpers.
 
-`labrat-sk` must not import `char_lab`.
+`labrat-sk` must not import `char_lab`. The Character Lab project was the broader motivation, but it is not part of this Sprint 3 demo runtime.
 
 ### Main modules
 
@@ -982,9 +1003,9 @@ tests/
 
 | File | Purpose |
 |---|---|
-| `packages/labrat-sk/src/labrat_streamlit/app.py` | Streamlit UI entrypoint. |
-| `packages/labrat-sk/src/labrat_streamlit/state.py` | Streamlit session state and command queue. |
-| `packages/labrat-sk/src/labrat_streamlit/components.py` | UI labels, status rendering helpers, chat and issue formatting. |
+| `labrat_streamlit/app.py` | Streamlit UI entrypoint. |
+| `labrat_streamlit/state.py` | Streamlit session state and command queue. |
+| `labrat_streamlit/components.py` | UI labels, status rendering helpers, chat and issue formatting. |
 | `labrat_sk/models.py` | Pydantic contracts for manifests, workflow state, tools, scripts, execution, and reports. |
 | `labrat_sk/domain.py` | Loads the hardwired toy math domain runtime. |
 | `labrat_sk/manifest.py` | Builds raw manifests and applies annotation overlays. |
@@ -996,7 +1017,7 @@ tests/
 | `labrat_sk/analyser.py` | Final report generation. |
 | `labrat_sk/settings.py` | Labrat settings and configuration loading. |
 | `labrat_sk/tracing.py` | Optional LangSmith tracing helpers. |
-| `packages/labrat-sk/pyproject.toml` | Package metadata and dependencies for the Labrat UI/workflow package. |
+| `pyproject.toml` | Package metadata and dependencies. |
 
 ## Safety model
 
@@ -1330,21 +1351,25 @@ report
 
 This would make experiments reproducible and easier to compare.
 
-#### 5. Support external domains
+#### 5. Learn domains from code and documentation
 
-The current domain is hardwired.
-
-A future version should support external domain manifests and domain packages through a clear interface.
+The current domain is hardwired. A future version should support external domain manifests and domain packages, but the larger goal is more ambitious: Laborant should help create those manifests from a developer's codebase and documentation.
 
 A possible workflow:
 
 ```text
-load domain package
-build raw manifest
-apply human or LLM annotation overlay
-validate manifest
+inspect code and documentation
+identify domain models, functions, parameters, and constraints
+propose a raw manifest
+ask the developer to confirm or edit annotations
+validate the manifest
 start Planner session
+run probes
+generate experiments
+compare hypotheses
 ```
+
+This would make Laborant less of a one-off script assistant and more of a reusable laboratory helper for a specific software domain.
 
 #### 6. Improve evaluator debugging
 

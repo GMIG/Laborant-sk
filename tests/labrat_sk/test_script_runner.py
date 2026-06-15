@@ -46,10 +46,37 @@ def _fake_runner(
     )
 
 
+def _failing_runner(
+    operation: ArithmeticOperation,
+    presentation: ProblemPresentation,
+    model: str,
+    *,
+    provider: ModelProvider,
+    timeout_seconds: float,
+) -> MathModelResult:
+    del provider, timeout_seconds
+    return MathModelResult(
+        operation=operation,
+        presentation=presentation,
+        model=model,
+        prompt="prompt",
+        raw_output="",
+        success=False,
+        error="provider unavailable",
+    )
+
+
 def _runtime_with_fake_runner() -> DomainRuntime:
     runtime = load_toy_math_domain_runtime()
     functions: dict[str, Callable[..., object]] = dict(runtime.function_registry)
     functions["run_math_model"] = _fake_runner
+    return runtime.model_copy(update={"function_registry": functions})
+
+
+def _runtime_with_failing_runner() -> DomainRuntime:
+    runtime = load_toy_math_domain_runtime()
+    functions: dict[str, Callable[..., object]] = dict(runtime.function_registry)
+    functions["run_math_model"] = _failing_runner
     return runtime.model_copy(update={"function_registry": functions})
 
 
@@ -183,6 +210,35 @@ def test_execute_checked_script_captures_runtime_errors() -> None:
 
     assert result.success is False
     assert result.error == "division by zero"
+    assert session.status.execution_feedback_count == 1
+
+
+def test_execute_checked_script_fails_when_evaluator_receives_failed_runner_result() -> None:
+    session = _checked_session(
+        "trial_results = []\n"
+        "observations = {'plain': []}\n"
+        "result = run_math_model(\n"
+        "    ArithmeticOperation(a=2, b=3, operation='add'),\n"
+        "    ProblemPresentation(wording='plain', answer_format='integer_only'),\n"
+        "    'fake-model',\n"
+        "    provider='ollama',\n"
+        "    timeout_seconds=1.0,\n"
+        ")\n"
+        "trial_results.append(result)\n"
+        "observations['plain'].append(evaluate_exact_answer(result))\n"
+        "statistics = boolean_rate_by_condition(observations)"
+    )
+
+    result = execute_checked_script(
+        session,
+        _runtime_with_failing_runner(),
+        timeout_seconds=_TEST_TIMEOUT_SECONDS,
+    )
+
+    assert result.success is False
+    assert result.error == (
+        "cannot evaluate failed MathModelResult: provider unavailable"
+    )
     assert session.status.execution_feedback_count == 1
 
 
