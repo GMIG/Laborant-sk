@@ -10,9 +10,8 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel
 
-from char_lab.config import Settings as CharLabSettings
-from char_lab.config import load_settings as load_char_lab_settings
-from char_lab.llm.client import build_chat_model
+from lab_core.config import ProviderSettings, load_provider_settings
+from lab_core.llm.client import build_chat_model
 from labrat_sk.models import (
     ExperimentDesign,
     LabratSessionState,
@@ -142,15 +141,15 @@ PlannerClient = Callable[[Mapping[str, Any]], AIMessage]
 def build_planner_client(
     *,
     labrat_settings: LabratSettings | None = None,
-    char_lab_settings: CharLabSettings | None = None,
+    provider_settings: ProviderSettings | None = None,
 ) -> PlannerClient:
     resolved_labrat_settings = labrat_settings or load_labrat_settings()
-    resolved_char_lab_settings = char_lab_settings or load_char_lab_settings(
+    resolved_provider_settings = provider_settings or load_provider_settings(
         resolved_labrat_settings.project_root
     )
     configure_langsmith_environment(resolved_labrat_settings)
     chat = build_chat_model(
-        settings=resolved_char_lab_settings,
+        settings=resolved_provider_settings,
         llm_settings=resolved_labrat_settings.planner_llm,
     )
     bind_tools = getattr(chat, "bind_tools", None)

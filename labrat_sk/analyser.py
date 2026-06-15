@@ -10,9 +10,8 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel
 
-from char_lab.config import Settings as CharLabSettings
-from char_lab.config import load_settings as load_char_lab_settings
-from char_lab.llm.client import build_chat_model
+from lab_core.config import ProviderSettings, load_provider_settings
+from lab_core.llm.client import build_chat_model
 from labrat_sk.models import LabratSessionState, ReportResult
 from labrat_sk.settings import LabratSettings, load_labrat_settings
 from labrat_sk.tracing import configure_langsmith_environment, langsmith_runnable_config
@@ -93,7 +92,7 @@ def generate_analyser_report(
     session: LabratSessionState,
     *,
     labrat_settings: LabratSettings | None = None,
-    char_lab_settings: CharLabSettings | None = None,
+    provider_settings: ProviderSettings | None = None,
     chat_model: Any = None,
 ) -> ReportResult:
     try:
@@ -110,7 +109,7 @@ def generate_analyser_report(
             ),
             prompt_path=_resolve_analyser_prompt_path(settings),
         )
-        chat = chat_model or _build_chat(settings, char_lab_settings)
+        chat = chat_model or _build_chat(settings, provider_settings)
         config = langsmith_runnable_config(
             settings,
             session_id=session.session_id,
@@ -131,14 +130,14 @@ def generate_analyser_report(
 
 def _build_chat(
     labrat_settings: LabratSettings,
-    char_lab_settings: CharLabSettings | None,
+    provider_settings: ProviderSettings | None,
 ) -> Any:
-    resolved_char_lab_settings = char_lab_settings or load_char_lab_settings(
+    resolved_provider_settings = provider_settings or load_provider_settings(
         labrat_settings.project_root
     )
     configure_langsmith_environment(labrat_settings)
     return build_chat_model(
-        settings=resolved_char_lab_settings,
+        settings=resolved_provider_settings,
         llm_settings=labrat_settings.analyser_llm,
     )
 

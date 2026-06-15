@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from char_lab.config import Settings
-from char_lab.models import LLMSettings
+from lab_core.config import ProviderSettings
+from lab_core.models import LLMSettings
 from langchain_core.messages import AIMessage, HumanMessage
 from labrat_sk.models import LabratSessionState, WorkflowCommand
 from labrat_sk.planner import (
@@ -228,7 +228,9 @@ def test_build_planner_client_binds_tools_and_invokes_chat(
             captured["config"] = config
             return AIMessage(content="Planner response.")
 
-    def fake_build_chat_model(*, settings: Settings, llm_settings: LLMSettings) -> FakeChat:
+    def fake_build_chat_model(
+        *, settings: ProviderSettings, llm_settings: LLMSettings
+    ) -> FakeChat:
         captured["settings"] = settings
         captured["llm_settings"] = llm_settings
         return FakeChat()
@@ -241,7 +243,7 @@ def test_build_planner_client_binds_tools_and_invokes_chat(
     )
     client = build_planner_client(
         labrat_settings=labrat_settings,
-        char_lab_settings=Settings(project_root=tmp_path),
+        provider_settings=ProviderSettings(project_root=tmp_path),
     )
     message = client(
         {
@@ -280,7 +282,9 @@ def test_build_planner_client_configures_langsmith_environment(
         def invoke(self, messages: object, config: object = None) -> AIMessage:
             return AIMessage(content="Planner response.")
 
-    def fake_build_chat_model(*, settings: Settings, llm_settings: LLMSettings) -> FakeChat:
+    def fake_build_chat_model(
+        *, settings: ProviderSettings, llm_settings: LLMSettings
+    ) -> FakeChat:
         del settings, llm_settings
         return FakeChat()
 
@@ -295,7 +299,7 @@ def test_build_planner_client_configures_langsmith_environment(
             langsmith_enabled=True,
             langsmith_project_name="labrat-local",
         ),
-        char_lab_settings=Settings(project_root=tmp_path),
+        provider_settings=ProviderSettings(project_root=tmp_path),
     )
 
     assert os.environ["LANGSMITH_TRACING"] == "true"
@@ -312,7 +316,7 @@ def test_build_planner_client_requires_tool_capable_chat(
 
     def fake_build_chat_model(
         *,
-        settings: Settings,
+        settings: ProviderSettings,
         llm_settings: LLMSettings,
     ) -> ChatWithoutTools:
         del settings, llm_settings
@@ -326,5 +330,5 @@ def test_build_planner_client_requires_tool_capable_chat(
     ):
         build_planner_client(
             labrat_settings=LabratSettings(project_root=tmp_path),
-            char_lab_settings=Settings(project_root=tmp_path),
+            provider_settings=ProviderSettings(project_root=tmp_path),
         )

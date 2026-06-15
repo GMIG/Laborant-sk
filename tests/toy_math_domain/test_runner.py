@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from char_lab.config import Settings
-from char_lab.models import LLMSettings
+from lab_core.config import ProviderSettings
+from lab_core.models import LLMSettings
 from toy_math_domain import ArithmeticOperation, ProblemPresentation, run_math_model
 
 
-def _settings(tmp_path: Path) -> Settings:
-    return Settings(
+def _settings(tmp_path: Path) -> ProviderSettings:
+    return ProviderSettings(
         project_root=tmp_path,
         openrouter_api_key="test-key",
         openrouter_base_url="https://openrouter.example.invalid/v1",
@@ -40,7 +40,7 @@ def test_run_math_model_invokes_provider_dispatcher(
 
     def fake_build_chat_model(
         *,
-        settings: Settings,
+        settings: ProviderSettings,
         llm_settings: LLMSettings,
     ) -> FakeChat:
         captured["settings"] = settings
@@ -48,7 +48,7 @@ def test_run_math_model_invokes_provider_dispatcher(
         return FakeChat()
 
     monkeypatch.setattr(
-        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+        "toy_math_domain.runner.load_provider_settings", lambda: _settings(tmp_path)
     )
     monkeypatch.setattr(
         "toy_math_domain.runner.build_chat_model", fake_build_chat_model
@@ -90,7 +90,7 @@ def test_run_math_model_uses_dispatcher_for_default_ollama_provider(
 
     def fake_build_chat_model(
         *,
-        settings: Settings,
+        settings: ProviderSettings,
         llm_settings: LLMSettings,
     ) -> FakeChat:
         del settings
@@ -98,7 +98,7 @@ def test_run_math_model_uses_dispatcher_for_default_ollama_provider(
         return FakeChat()
 
     monkeypatch.setattr(
-        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+        "toy_math_domain.runner.load_provider_settings", lambda: _settings(tmp_path)
     )
     monkeypatch.setattr(
         "toy_math_domain.runner.build_chat_model", fake_build_chat_model
@@ -121,11 +121,13 @@ def test_run_math_model_returns_failed_result_when_model_build_fails(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    def raise_build_error(*, settings: Settings, llm_settings: LLMSettings) -> object:
+    def raise_build_error(
+        *, settings: ProviderSettings, llm_settings: LLMSettings
+    ) -> object:
         raise RuntimeError("provider unavailable")
 
     monkeypatch.setattr(
-        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+        "toy_math_domain.runner.load_provider_settings", lambda: _settings(tmp_path)
     )
     monkeypatch.setattr("toy_math_domain.runner.build_chat_model", raise_build_error)
 
@@ -154,7 +156,7 @@ def test_run_math_model_returns_failed_result_on_timeout(
             return FakeResponse("5")
 
     monkeypatch.setattr(
-        "toy_math_domain.runner.load_settings", lambda: _settings(tmp_path)
+        "toy_math_domain.runner.load_provider_settings", lambda: _settings(tmp_path)
     )
     monkeypatch.setattr(
         "toy_math_domain.runner.build_chat_model",

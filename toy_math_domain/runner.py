@@ -5,10 +5,10 @@ from time import perf_counter
 
 from langchain_core.messages import HumanMessage
 
-from char_lab.config import load_settings
-from char_lab.llm.client import build_chat_model
-from char_lab.models import LLMSettings
-from char_lab.runtime_logging import duration_ms, invocation_config
+from lab_core.config import load_provider_settings
+from lab_core.llm.client import build_chat_model
+from lab_core.models import LLMSettings
+from lab_core.runtime_logging import duration_ms, invocation_config
 from toy_math_domain.models import (
     ArithmeticOperation,
     MathModelResult,
@@ -61,7 +61,7 @@ async def _run_math_model_async(
     timeout_seconds: float,
     started_at: float,
 ) -> MathModelResult:
-    settings = load_settings()
+    settings = load_provider_settings()
     llm_settings = LLMSettings(
         provider=provider,
         model=model,
