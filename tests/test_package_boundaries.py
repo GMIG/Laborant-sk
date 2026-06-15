@@ -5,18 +5,9 @@ from pathlib import Path
 
 
 SOURCE_ROOTS = {
-    "lab_core": [
-        Path("lab_core"),
-        Path("packages/lab-core/src/lab_core"),
-    ],
-    "labrat_sk": [
-        Path("labrat_sk"),
-        Path("packages/labrat-sk/src/labrat_sk"),
-    ],
-    "toy_math_domain": [
-        Path("toy_math_domain"),
-        Path("packages/toy-math-domain/src/toy_math_domain"),
-    ],
+    "lab_core": Path("packages/lab-core/src/lab_core"),
+    "labrat_sk": Path("packages/labrat-sk/src/labrat_sk"),
+    "toy_math_domain": Path("packages/toy-math-domain/src/toy_math_domain"),
 }
 
 FORBIDDEN_IMPORTS = {
@@ -24,10 +15,6 @@ FORBIDDEN_IMPORTS = {
     "labrat_sk": ("char_lab",),
     "toy_math_domain": ("char_lab", "labrat_sk"),
 }
-
-
-def _existing_roots(package_name: str) -> list[Path]:
-    return [path for path in SOURCE_ROOTS[package_name] if path.exists()]
 
 
 def _imported_module_names(path: Path) -> set[str]:
@@ -44,20 +31,18 @@ def _imported_module_names(path: Path) -> set[str]:
 
 def test_package_sources_do_not_use_forbidden_imports() -> None:
     violations: list[str] = []
-    for package_name, forbidden_prefixes in FORBIDDEN_IMPORTS.items():
-        roots = _existing_roots(package_name)
-        assert roots, f"no source root found for {package_name}"
-        for root in roots:
-            for path in root.rglob("*.py"):
-                for imported_name in _imported_module_names(path):
-                    for forbidden_prefix in forbidden_prefixes:
-                        if (
-                            imported_name == forbidden_prefix
-                            or imported_name.startswith(f"{forbidden_prefix}.")
-                        ):
-                            violations.append(
-                                f"{path}: imports {imported_name}, "
-                                f"forbidden in {package_name}"
-                            )
+    for package_name, root in SOURCE_ROOTS.items():
+        assert root.exists(), f"no source root found for {package_name}: {root}"
+        for path in root.rglob("*.py"):
+            for imported_name in _imported_module_names(path):
+                for forbidden_prefix in FORBIDDEN_IMPORTS[package_name]:
+                    if (
+                        imported_name == forbidden_prefix
+                        or imported_name.startswith(f"{forbidden_prefix}.")
+                    ):
+                        violations.append(
+                            f"{path}: imports {imported_name}, "
+                            f"forbidden in {package_name}"
+                        )
 
     assert violations == []

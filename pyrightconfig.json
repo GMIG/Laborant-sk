@@ -4,11 +4,9 @@
     "packages/lab-core/src",
     "packages/toy-math-domain/src",
     "packages/labrat-sk/src",
-    "packages/char-lab/src",
-    "scripts",
     "tests"
   ],
-  "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
+  "exclude": [".venv", ".pytest_cache", ".ruff_cache", "runs"],
   "venvPath": ".",
   "venv": ".venv",
   "pythonVersion": "3.13",
@@ -19,8 +17,7 @@
         ".",
         "packages/lab-core/src",
         "packages/toy-math-domain/src",
-        "packages/labrat-sk/src",
-        "packages/char-lab/src"
+        "packages/labrat-sk/src"
       ]
     }
   ],
