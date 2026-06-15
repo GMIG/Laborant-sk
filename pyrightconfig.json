@@ -7,7 +7,8 @@
     "char_lab_streamlit",
     "toy_math_domain",
     "labrat_sk",
-    "labrat_streamlit"
+    "labrat_streamlit",
+    "lab_core"
   ],
   "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
   "venvPath": ".",

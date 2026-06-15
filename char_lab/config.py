@@ -1,60 +1,27 @@
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from char_lab.models import LLMSettings
+from lab_core.config import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OPENROUTER_BASE_URL,
+    find_project_root,
+    load_settings_payload as _load_settings_payload,
+    merge_llm_settings,
+    resolve_llm_paths as _resolve_llm_paths,
+    resolve_path as _resolve_path,
+    settings_section as _section,
+)
+from lab_core.models import LLMSettings
 
 try:
     from dotenv import load_dotenv
 except ImportError:  # pragma: no cover - only used before dependencies are installed.
     load_dotenv = None
-
-
-DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
-
-
-def find_project_root(start: Path | None = None) -> Path:
-    current = (start or Path.cwd()).resolve()
-    for path in [current, *current.parents]:
-        if (path / "AGENTS.MD").exists() or (path / "AGENTS.md").exists():
-            return path
-    return current
-
-
-def _resolve_path(project_root: Path, value: Path | str | None) -> Path | None:
-    if value is None:
-        return None
-    path = Path(value)
-    return path if path.is_absolute() else project_root / path
-
-
-def _resolve_llm_paths(project_root: Path, settings: LLMSettings) -> LLMSettings:
-    return settings.model_copy(
-        update={"prompt_path": _resolve_path(project_root, settings.prompt_path)}
-    )
-
-
-def _section(payload: dict[str, Any], name: str) -> dict[str, Any]:
-    section = payload.get(name, {})
-    if not isinstance(section, dict):
-        raise ValueError(f"settings.json section {name!r} must be an object")
-    return section
-
-
-def _load_settings_payload(root: Path) -> dict[str, Any]:
-    settings_path = root / "settings.json"
-    if not settings_path.exists():
-        return {}
-    payload = json.loads(settings_path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError("settings.json must contain a JSON object")
-    return payload
 
 
 def _llm_settings(
@@ -66,19 +33,6 @@ def _llm_settings(
     if not isinstance(value, dict):
         raise ValueError(f"settings.json llm.{phase_name} must be an object")
     return merge_llm_settings(default, LLMSettings.model_validate(value))
-
-
-def merge_llm_settings(
-    base: LLMSettings,
-    *overrides: LLMSettings | None,
-) -> LLMSettings:
-    data = base.model_dump()
-    for override in overrides:
-        if override is None:
-            continue
-        for key, value in override.model_dump(exclude_none=True).items():
-            data[key] = value
-    return LLMSettings.model_validate(data)
 
 
 class Settings(BaseModel):

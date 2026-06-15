@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from char_lab.models import LLMSettings
+from lab_core.models import LLMSettings
 from labrat_sk.settings import LabratSettings, load_labrat_settings
 
 

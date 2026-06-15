@@ -8,7 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 from char_lab.config import Settings, load_settings, merge_llm_settings
-from char_lab.models import ActorConfig, DirectorConfig, LLMSettings
+from char_lab.models import ActorConfig, DirectorConfig
+from lab_core.models import LLMSettings
 
 
 def test_load_settings_reads_json_defaults_and_env_key(

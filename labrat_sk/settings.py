@@ -6,8 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from char_lab.config import find_project_root, merge_llm_settings
-from char_lab.models import LLMSettings
+from lab_core.config import find_project_root, merge_llm_settings
+from lab_core.models import LLMSettings
 
 
 def _resolve_path(project_root: Path, value: Path | str | None) -> Path | None:
