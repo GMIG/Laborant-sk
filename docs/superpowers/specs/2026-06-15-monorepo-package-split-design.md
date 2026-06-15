@@ -272,6 +272,80 @@ surface for now. Package `pyproject.toml` files should declare the direct
 runtime dependencies for each package so imports are not accidentally satisfied
 only by the monorepo checkout.
 
+## Documentation Migration
+
+Documentation should move more conservatively than source code. The package
+split must not break project-root discovery, historical implementation records,
+or architecture diagrams that already have useful locations.
+
+Keep root-level control documents stable:
+
+- Keep root `AGENTS.MD`. Current project-root discovery uses `AGENTS.MD` or
+  `AGENTS.md`, so moving it would be a behavior change.
+- Keep root `README.md`, but revise it into a monorepo overview and quickstart.
+- Keep repository-level setup, verification, and workspace commands in the root
+  README.
+
+Add package-owned documentation after package roots exist:
+
+```text
+packages/
+  lab-core/README.md
+  labrat-sk/README.md
+  toy-math-domain/README.md
+  char-lab/README.md
+```
+
+Package READMEs should explain the package purpose, public imports, local test
+commands, and dependency rules. They should not duplicate the full root setup
+guide.
+
+Package-local `AGENTS.MD` files are optional. Add them only when a package has
+real local rules that differ from the root instructions. The existing
+`char_lab/AGENTS.MD` should move with the Character Lab package when source
+trees move.
+
+Treat `docs/superpowers/specs/` and `docs/superpowers/plans/` as historical
+records. Do not move old specs or plans just to sort them. They contain dated
+paths and implementation context that should remain stable. Instead, add sorted
+indexes:
+
+```text
+docs/superpowers/specs/INDEX.md
+docs/superpowers/plans/INDEX.md
+```
+
+The indexes should group records by topic:
+
+- `char-lab`
+- `labrat`
+- `toy-math-domain`
+- `lab-core / infrastructure`
+- `tests / repository organization`
+- `archived or superseded`
+
+When a historical spec or plan has outdated paths, the index can label it as
+superseded. Do not rewrite historical records unless they are active current
+instructions.
+
+Keep Mermaid `.mmd` diagrams stable in the first package split. Existing
+Character Lab diagrams already live under `docs/char_lab/`; keep them there
+until after package imports and package metadata are stable. If they move later
+to `packages/char-lab/docs/`, update all references in one focused docs-only
+commit.
+
+Labrat architecture docs already live under `docs/labrat/`. Keep them there in
+the first split, then decide separately whether they should move to
+`packages/labrat-sk/docs/`.
+
+Add documentation checks to the migration:
+
+- run `rg` for moved source paths after each phase;
+- update current docs and READMEs when paths change;
+- leave historical superpowers references untouched unless the file is an active
+  implementation plan;
+- add an index entry for each new or moved design/plan record.
+
 ## Migration Phases
 
 ### Phase 1: Extract `lab-core`
@@ -298,7 +372,15 @@ target layout is `packages/*/src/*`.
 
 This phase makes package dependencies explicit.
 
-### Phase 3: Move source trees
+### Phase 3: Add documentation indexes and package READMEs
+
+Create package README files for package-level ownership and commands. Convert
+the root README into a monorepo overview that links to package READMEs. Add
+sorted `docs/superpowers` index files without moving historical specs or plans.
+
+This phase makes documentation navigable before path-heavy source moves.
+
+### Phase 4: Move source trees
 
 Move source packages into `packages/*/src/`:
 
@@ -310,7 +392,11 @@ Move source packages into `packages/*/src/`:
 Update test import configuration, pyright paths, Streamlit entry commands, and
 documentation references.
 
-### Phase 4: Tighten boundaries
+Keep root `AGENTS.MD`, `docs/superpowers`, `docs/char_lab`, and `docs/labrat`
+in place during this phase unless a focused docs-only follow-up explicitly
+moves them.
+
+### Phase 5: Tighten boundaries
 
 Add checks or tests that fail if forbidden imports appear. A focused test can
 scan package source files for forbidden import prefixes.
@@ -334,6 +420,9 @@ Add or update tests for:
 - Toy math runner still invokes the selected provider through the shared client.
 - Labrat planner and analyser still invoke configured chat models.
 - Forbidden import scan for the package dependency rules.
+- Root README links to package READMEs.
+- Superpowers spec and plan indexes include the current package split records.
+- Current docs do not point to moved source paths after each source move.
 
 Run at minimum:
 
@@ -344,6 +433,16 @@ Run at minimum:
 .venv\Scripts\pyright.exe
 git diff --check
 ```
+
+For documentation path checks, run targeted searches after source moves:
+
+```powershell
+rg -n "char_lab/|char_lab_streamlit/|char_lab_session_viewer/|labrat_sk/|labrat_streamlit/|toy_math_domain/" README.md AGENTS.MD docs
+```
+
+Expected result: current root/package docs should use the new package paths or
+explicitly describe legacy history. Historical files under `docs/superpowers`
+may still contain old paths.
 
 ## Error Handling And Compatibility
 
@@ -366,6 +465,16 @@ problem.
 - `lab_core` has no imports from app/domain packages.
 - Character Lab imports shared LLM/config helpers from `lab_core`.
 - Package metadata declares direct dependencies.
+- Root `AGENTS.MD` remains at the repository root unless project-root discovery
+  is deliberately changed.
+- Root README links to package READMEs and no longer describes Character Lab as
+  the whole repository.
+- Package READMEs exist for `lab-core`, `labrat-sk`, `toy-math-domain`, and
+  `char-lab`.
+- `docs/superpowers/specs/INDEX.md` and `docs/superpowers/plans/INDEX.md`
+  categorize historical records without moving them.
+- Mermaid diagrams under `docs/char_lab` remain reachable or are moved in a
+  focused docs-only change with references updated.
 - Existing focused Labrat, toy math, LLM, and Character Lab tests pass.
 - Full test, ruff, pyright, and whitespace checks pass or any unrelated
   pre-existing failures are documented.
