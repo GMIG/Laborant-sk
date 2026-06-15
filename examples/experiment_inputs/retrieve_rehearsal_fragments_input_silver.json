@@ -1,8 +1,0 @@
-{
-  "actor": {
-    "from_experiment_output": "runs/experiments/20260519T132811Z_c6e5083d_generate_pre_read_query_output.json",
-    "select": "input.actor"
-  },
-  "query_plan": "runs/experiments/20260519T132811Z_c6e5083d_generate_pre_read_query_output.json",
-  "top_k": 3
-}
