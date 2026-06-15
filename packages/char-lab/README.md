@@ -115,17 +115,17 @@ omitted in older saved sessions, actor turns continue to use OpenRouter.
 
 ## Package Layout
 
-The core runtime package is `char_lab/`.
+The core runtime package lives at `packages/char-lab/src/char_lab/`.
 
-- `char_lab/models.py` contains the shared Pydantic contracts.
-- `char_lab/config.py`, `char_lab/runtime_logging.py`, and `char_lab/async_limits.py` contain shared settings and runtime helpers.
-- `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
-- `char_lab/llm/` owns model/client construction helpers.
-- `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
-- `char_lab_streamlit/` is the separate Streamlit UI package.
+- `packages/char-lab/src/char_lab/models.py` contains the shared Pydantic contracts.
+- `packages/char-lab/src/char_lab/config.py`, `packages/char-lab/src/char_lab/runtime_logging.py`, and `packages/char-lab/src/char_lab/async_limits.py` contain shared settings and runtime helpers.
+- `packages/char-lab/src/char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
+- `packages/char-lab/src/char_lab/llm/` owns model/client construction helpers.
+- `packages/char-lab/src/char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
+- `packages/char-lab/src/char_lab_streamlit/` is the separate Streamlit UI package.
 - `scripts/` contains thin CLI entrypoints.
 
-Core modules must not import `char_lab_streamlit/`; UI code and scripts import the core package.
+Core modules must not import `char_lab_streamlit`; UI code and scripts import the core package.
 
 ## Char Lab Streamlit UI
 
@@ -291,7 +291,7 @@ Input templates live in `examples/experiment_input_templates/`. Each template is
 
 Named example inputs live in `examples/experiment_inputs/`. Generated experiment outputs remain under `runs/experiments/` and are local runtime artifacts.
 
-Edit the relevant template values before running. The template objects use the same raw JSON shape as the Pydantic models in `char_lab/models.py`; there are no separate `actor.json`, `scene.json`, or `llm_settings.json` sidecar files.
+Edit the relevant template values before running. The template objects use the same raw JSON shape as the Pydantic models in `packages/char-lab/src/char_lab/models.py`; there are no separate `actor.json`, `scene.json`, or `llm_settings.json` sidecar files.
 
 ### Runner Outputs
 

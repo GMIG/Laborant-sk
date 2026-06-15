@@ -23,8 +23,8 @@ dependencies = [
 ]
 
 [tool.setuptools]
-package-dir = {"" = "../../"}
+package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
-where = ["../../"]
+where = ["src"]
 include = ["char_lab*", "char_lab_streamlit*", "char_lab_session_viewer*"]

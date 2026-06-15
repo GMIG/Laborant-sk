@@ -1,14 +1,12 @@
 {
   "typeCheckingMode": "basic",
   "include": [
-    "char_lab",
+    "packages/lab-core/src",
+    "packages/toy-math-domain/src",
+    "packages/labrat-sk/src",
+    "packages/char-lab/src",
     "scripts",
-    "tests",
-    "char_lab_streamlit",
-    "toy_math_domain",
-    "labrat_sk",
-    "labrat_streamlit",
-    "lab_core"
+    "tests"
   ],
   "exclude": [".venv", ".pytest_cache", ".ruff_cache", "corpora", "runs"],
   "venvPath": ".",
@@ -17,7 +15,13 @@
   "executionEnvironments": [
     {
       "root": ".",
-      "extraPaths": ["."]
+      "extraPaths": [
+        ".",
+        "packages/lab-core/src",
+        "packages/toy-math-domain/src",
+        "packages/labrat-sk/src",
+        "packages/char-lab/src"
+      ]
     }
   ],
   "reportMissingTypeStubs": false

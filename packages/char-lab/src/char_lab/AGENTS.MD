@@ -91,17 +91,17 @@ Codebase always have precedence over The UML files.
 
 ### Package layout
 
-Core runtime code lives in `char_lab/`.
+Core runtime code lives in `packages/char-lab/src/char_lab/`.
 
-- `char_lab/models.py` owns shared Pydantic contracts and invariants.
-- `char_lab/config.py`, `char_lab/runtime_logging.py`, and `char_lab/async_limits.py` are shared support modules.
-- `char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
-- `char_lab/llm/` owns model/client construction helpers.
-- `char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
-- `char_lab_streamlit/` is the separate UI package.
+- `packages/char-lab/src/char_lab/models.py` owns shared Pydantic contracts and invariants.
+- `packages/char-lab/src/char_lab/config.py`, `packages/char-lab/src/char_lab/runtime_logging.py`, and `packages/char-lab/src/char_lab/async_limits.py` are shared support modules.
+- `packages/char-lab/src/char_lab/corpus/` owns corpus ingestion, cleaning, registry metadata, embeddings, vector-store access, and retrieval.
+- `packages/char-lab/src/char_lab/llm/` owns model/client construction helpers.
+- `packages/char-lab/src/char_lab/services/` owns rehearsal, actor turn generation, take sequencing, session lifecycle, and ProducerAgent orchestration.
+- `packages/char-lab/src/char_lab_streamlit/` is the separate UI package.
 - `scripts/` contains thin CLI entrypoints.
 
-Core modules must not import `char_lab_streamlit/`. UI and scripts may import `char_lab`.
+Core modules must not import `char_lab_streamlit`. UI and scripts may import `char_lab`.
 
 ### Keep state ownership clear
 
@@ -173,7 +173,7 @@ Curated session examples live in `examples/sessions/`. Generated session
 outputs live in `runs/sessions/`.
 
 Objects inside input envelopes should be raw JSON forms of models from
-`char_lab/models.py`, primitive JSON values, or lists and dictionaries
+`packages/char-lab/src/char_lab/models.py`, primitive JSON values, or lists and dictionaries
 containing those values.
 
 Experiment input fields may reference previous experiment outputs:

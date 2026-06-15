@@ -18,7 +18,7 @@ from labrat_sk.tracing import configure_langsmith_environment, langsmith_runnabl
 
 
 DEFAULT_ANALYSER_PROMPT_PATH = (
-    Path(__file__).resolve().parents[1] / "prompts" / "labrat_analyser.md"
+    Path(__file__).resolve().parents[4] / "prompts" / "labrat_analyser.md"
 )
 
 REPORT_CONSTRAINTS = (

@@ -10,9 +10,9 @@ Character Lab is a source-grounded RAG rehearsal room for literary character imp
 
 Main user-facing paths:
 
-- **Streamlit UI** in `char_lab_streamlit/` for configuring two actors, scene setup, session loading, ProducerAgent chat, live tool status, and dialogue display.
+- **Streamlit UI** in `packages/char-lab/src/char_lab_streamlit/` for configuring two actors, scene setup, session loading, ProducerAgent chat, live tool status, and dialogue display.
 - **CLI scripts** in `scripts/` for corpus ingestion, experiment execution, ProducerAgent sessions, and session operations.
-- **Core runtime package** in `char_lab/` for settings, corpora, retrieval, rehearsal, actor turns, take generation, session lifecycle, logging, and ProducerAgent tool orchestration.
+- **Core runtime package** in `packages/char-lab/src/char_lab/` for settings, corpora, retrieval, rehearsal, actor turns, take generation, session lifecycle, logging, and ProducerAgent tool orchestration.
 
 ## Runtime architecture outline
 
@@ -53,7 +53,7 @@ Main user-facing paths:
 
 ## Most important architecture decisions
 
-- **Pydantic models are the domain contract.** Validation and JSON serialization are centralized in `char_lab/models.py`.
+- **Pydantic models are the domain contract.** Validation and JSON serialization are centralized in `packages/char-lab/src/char_lab/models.py`.
 - **Corpus data is kept separate from generated dialogue.** Retrieved source chunks, rehearsal instructions, take dialogue, and session artifacts have distinct models and paths.
 - **Actor corpus ownership is explicit.** Rehearsal retrieval runs per actor and provenance preserves both `actor_id` and `corpus_id`.
 - **Prompt files are static system prompts.** Runtime values are supplied separately in human messages rather than by mutating prompt files.
