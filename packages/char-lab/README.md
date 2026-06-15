@@ -154,6 +154,12 @@ Streamlit prints a local URL, usually:
 http://localhost:8501
 ```
 
+Run the local session viewer separately:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run packages\char-lab\src\char_lab_session_viewer\app.py
+```
+
 The UI starts with settings unlocked and no active runtime session. Edit the
 left-panel settings, then click `Start session`. Starting a session creates or
 resumes a `CoreSession`, creates a new `ProducerAgent`, locks settings, and

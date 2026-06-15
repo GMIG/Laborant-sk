@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from char_lab.runtime_logging import (  # noqa: E402
+from lab_core.runtime_logging import (  # noqa: E402
     add_log_level_argument,
     configure_runtime_logging,
 )
