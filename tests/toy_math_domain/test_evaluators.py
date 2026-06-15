@@ -74,9 +74,8 @@ def test_integer_only_format_requires_only_an_integer() -> None:
         _result(raw_output="answer: -7", operation="subtract", a=2, b=9)
     )
 
-    assert valid[0].value is True
-    assert invalid[0].value is False
-    assert invalid[0].details == "integer_only output must contain only an integer"
+    assert valid is True
+    assert invalid is False
 
 
 def test_json_format_requires_valid_json_with_integer_answer_only() -> None:
@@ -90,18 +89,16 @@ def test_json_format_requires_valid_json_with_integer_answer_only() -> None:
         _result(raw_output='{"answer": true}', answer_format="json")
     )
 
-    assert valid[0].value is True
-    assert extra[0].value is False
-    assert extra[0].details == 'json output must contain exactly one field: "answer"'
-    assert non_integer[0].value is False
-    assert non_integer[0].details == 'json field "answer" must be an integer'
+    assert valid is True
+    assert extra is False
+    assert non_integer is False
 
 
 def test_failed_result_is_reported_as_incorrect_and_noncompliant() -> None:
     result = _result(raw_output="", success=False, error="provider unavailable")
 
     exact = evaluate_exact_answer(result)
-    format_observations = evaluate_format_compliance(result)
+    format_compliant = evaluate_format_compliance(result)
 
     assert exact is False
-    assert format_observations[0].value is False
+    assert format_compliant is False

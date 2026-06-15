@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage
 
 from lab_core.config import load_provider_settings
 from lab_core.llm.client import build_chat_model
+from lab_core.llm.content import message_content_text
 from lab_core.models import LLMSettings
 from lab_core.runtime_logging import duration_ms, invocation_config
 from toy_math_domain.models import (
@@ -81,7 +82,7 @@ async def _run_math_model_async(
         ),
         timeout=timeout_seconds,
     )
-    raw_output = str(response.content).strip()
+    raw_output = message_content_text(response.content).strip()
 
     return MathModelResult(
         operation=operation,

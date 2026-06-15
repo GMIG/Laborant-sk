@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage
 
+from lab_core.llm.content import message_content_text
 from labrat_sk.analyser import generate_analyser_report
 from labrat_sk.domain import load_toy_math_domain_runtime
 from labrat_sk.graph import PlannerClient, build_labrat_planner_graph
@@ -204,7 +205,10 @@ def _append_final_assistant_messages(
             and not message.tool_calls
         ):
             session.chat_messages.append(
-                LabratChatMessage(role="assistant", content=str(message.content))
+                LabratChatMessage(
+                    role="assistant",
+                    content=message_content_text(message.content),
+                )
             )
 
 

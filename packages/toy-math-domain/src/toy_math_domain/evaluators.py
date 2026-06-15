@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any
 
-from toy_math_domain.models import MathModelResult, Observation
+from toy_math_domain.models import MathModelResult
 
 
 _INTEGER_RE = re.compile(r"^[+-]?\d+$")
@@ -55,12 +55,6 @@ def evaluate_exact_answer(result: MathModelResult) -> bool:
     return produced == expected
 
 
-def evaluate_format_compliance(result: MathModelResult) -> list[Observation]:
+def evaluate_format_compliance(result: MathModelResult) -> bool:
     _produced, error = _parse_answer(result)
-    return [
-        Observation(
-            metric_name="format_compliance",
-            value=error is None,
-            details=error,
-        )
-    ]
+    return error is None

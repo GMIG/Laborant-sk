@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from lab_core.config import ProviderSettings, load_provider_settings
 from lab_core.llm.client import build_chat_model
+from lab_core.llm.content import message_content_text
 from labrat_sk.models import LabratSessionState, ReportResult
 from labrat_sk.settings import LabratSettings, load_labrat_settings
 from labrat_sk.tracing import configure_langsmith_environment, langsmith_runnable_config
@@ -118,7 +119,11 @@ def generate_analyser_report(
             metadata={"phase": session.status.phase},
         )
         response = _invoke_chat(chat, [HumanMessage(content=prompt)], config)
-        content = str(response.content if isinstance(response, AIMessage) else response)
+        content = (
+            message_content_text(response.content)
+            if isinstance(response, AIMessage)
+            else str(response)
+        )
         return ReportResult(
             success=True,
             content=content,

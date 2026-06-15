@@ -135,6 +135,35 @@ def test_handle_chat_command_can_skip_user_message_recording() -> None:
     assert updated.chat_messages[1].content == "Hello from planner."
 
 
+def test_handle_chat_command_stores_structured_planner_text() -> None:
+    session = create_initial_labrat_session("session-1")
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="chat", content="Hi"),
+        planner_client=lambda _state: AIMessage(
+            content=[
+                {
+                    "id": "rs_1",
+                    "type": "reasoning",
+                    "format": "openai-responses-v1",
+                    "summary": [{"type": "summary_text", "text": "Reasoning."}],
+                    "encrypted_content": "secret",
+                },
+                {
+                    "id": "msg_1",
+                    "type": "text",
+                    "text": "Hi. I am ready to help.",
+                    "phase": "final_answer",
+                },
+            ],
+        ),
+        domain_runtime=_runtime_with_fake_runner(),
+    )
+
+    assert updated.chat_messages[1].content == "Hi. I am ready to help."
+
+
 def test_handle_load_domain_command_runs_planner_with_command_context() -> None:
     planner_states: list[PlannerGraphState] = []
     session = create_initial_labrat_session("session-1")

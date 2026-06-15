@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from lab_core.config import ProviderSettings, load_provider_settings
 from lab_core.llm.client import build_chat_model
+from lab_core.llm.content import message_content_text
 from labrat_sk.models import (
     ExperimentDesign,
     LabratSessionState,
@@ -173,7 +174,9 @@ def build_planner_client(
         response = _invoke_chat(chat, [HumanMessage(content=prompt)], config)
         if isinstance(response, AIMessage):
             return response
-        return AIMessage(content=str(getattr(response, "content", response)))
+        return AIMessage(
+            content=message_content_text(getattr(response, "content", response))
+        )
 
     return invoke
 

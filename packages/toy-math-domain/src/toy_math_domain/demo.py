@@ -91,7 +91,10 @@ def run_demo(
         )
         observations = [
             Observation(metric_name="exact_answer", value=evaluate_exact_answer(result)),
-            *evaluate_format_compliance(result),
+            Observation(
+                metric_name="format_compliance",
+                value=evaluate_format_compliance(result),
+            ),
         ]
         rows.append((result, observations))
     return rows

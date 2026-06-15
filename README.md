@@ -1,6 +1,6 @@
 # Lab Workspace
 
-This repository is a monorepo for related local LLM experimentation packages.
+This repository is a monorepo for related LLM experimentation packages.
 
 ## Packages
 

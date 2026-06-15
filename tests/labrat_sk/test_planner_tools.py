@@ -396,7 +396,7 @@ def test_run_probe_evaluator_uses_latest_runner_probe_and_adapts_scalar() -> Non
     assert session.status.probe_call_count == 2
 
 
-def test_run_probe_evaluator_adapts_first_observation_value() -> None:
+def test_run_probe_evaluator_uses_scalar_format_compliance_output() -> None:
     session = _session()
     runtime = _runtime_with_fake_runner()
     runner = run_probe_runner(
@@ -416,9 +416,7 @@ def test_run_probe_evaluator_adapts_first_observation_value() -> None:
     )
 
     assert result.success is True
-    assert isinstance(result.output, list)
-    assert isinstance(result.output[0], dict)
-    assert result.output[0]["metric_name"] == "format_compliance"
+    assert result.output is True
     assert result.adapted_observation is True
 
 
