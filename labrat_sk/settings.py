@@ -51,6 +51,15 @@ class LabratSettings(BaseModel):
             prompt_path=Path("prompts") / "labrat_planner_stage3.md",
         )
     )
+    analyser_llm: LLMSettings = Field(
+        default_factory=lambda: LLMSettings(
+            provider="openrouter",
+            model="openai/gpt-5.4",
+            temperature=0,
+            max_tokens=1200,
+            prompt_path=Path("prompts") / "labrat_analyser.md",
+        )
+    )
     max_graph_loop_iterations: int = Field(default=12, ge=1)
     max_probe_calls: int = Field(default=20, ge=1)
     max_script_save_attempts: int = Field(default=20, ge=1)
@@ -63,6 +72,7 @@ class LabratSettings(BaseModel):
     def model_post_init(self, __context: object) -> None:
         self.project_root = self.project_root.resolve()
         self.planner_llm = _resolve_llm_paths(self.project_root, self.planner_llm)
+        self.analyser_llm = _resolve_llm_paths(self.project_root, self.analyser_llm)
 
     @model_validator(mode="after")
     def _validate_planner_provider(self) -> LabratSettings:
@@ -76,6 +86,7 @@ def load_labrat_settings(project_root: Path | None = None) -> LabratSettings:
     payload = _load_settings_payload(root)
     labrat = _section(payload, "labrat")
     planner = _section(labrat, "planner")
+    analyser = _section(labrat, "analyser")
     limits = _section(labrat, "limits")
     langsmith = _section(labrat, "langsmith")
     defaults = LabratSettings(project_root=root)
@@ -85,6 +96,10 @@ def load_labrat_settings(project_root: Path | None = None) -> LabratSettings:
         planner_llm=merge_llm_settings(
             defaults.planner_llm,
             LLMSettings.model_validate(planner),
+        ),
+        analyser_llm=merge_llm_settings(
+            defaults.analyser_llm,
+            LLMSettings.model_validate(analyser),
         ),
         max_graph_loop_iterations=limits.get(
             "max_graph_loop_iterations",

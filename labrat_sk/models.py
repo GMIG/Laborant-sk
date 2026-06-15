@@ -34,7 +34,7 @@ WorkflowPhase = Literal[
 ObservationValueType = Literal["bool", "int", "float", "str"]
 FinalObservationScalar = bool | int | float
 ChatRole = Literal["user", "assistant", "tool", "system"]
-ChatMessageKind = Literal["text", "error", "tool_event", "script", "json"]
+ChatMessageKind = Literal["text", "error", "tool_event", "script", "json", "report"]
 ToolEventPhase = Literal["started", "completed", "blocked", "error"]
 
 
@@ -233,6 +233,13 @@ class ExecutionResult(BaseModel):
     error: str | None = None
 
 
+class ReportResult(BaseModel):
+    success: bool
+    content: str = ""
+    error: str | None = None
+    input_summary: dict[str, Any] = Field(default_factory=dict)
+
+
 class LabratSessionState(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -247,3 +254,4 @@ class LabratSessionState(BaseModel):
     latest_runner_probe: ProbeRunnerResult | None = None
     latest_evaluator_probe: ProbeEvaluatorResult | None = None
     latest_execution_result: ExecutionResult | None = None
+    latest_report: ReportResult | None = None

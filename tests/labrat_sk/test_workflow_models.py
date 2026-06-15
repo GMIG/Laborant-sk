@@ -13,6 +13,7 @@ from labrat_sk.models import (
     LabratWorkflowStatus,
     ProbeEvaluatorResult,
     ProbeRunnerResult,
+    ReportResult,
     SavedScript,
     ScriptCheckResult,
     ScriptLocalEvaluatorHelper,
@@ -74,6 +75,14 @@ def test_chat_command_and_tool_event_models_store_visible_records() -> None:
     assert command.content == "Does wording matter?"
     assert message.payload == {"result": True}
     assert event.phase == "completed"
+
+    report_message = LabratChatMessage(
+        role="assistant",
+        kind="report",
+        content="## Verdict\nInconclusive.",
+    )
+
+    assert report_message.kind == "report"
 
 
 def test_condition_definition_uses_generated_id_and_variable_name_values() -> None:
@@ -170,6 +179,28 @@ def test_execution_result_records_outputs_and_session_slot() -> None:
     }
 
 
+def test_report_result_records_content_and_session_slot() -> None:
+    result = ReportResult(
+        success=True,
+        content="## Verdict\nSupported, with limitations.",
+        input_summary={
+            "hypothesis": "Word problems reduce exact-answer rate.",
+            "statistics": {"plain": 1.0, "word_problem": 0.5},
+        },
+    )
+    session = LabratSessionState(
+        session_id="session-1",
+        latest_report=result,
+    )
+
+    assert result.error is None
+    assert session.latest_report is result
+    assert session.latest_report.content.startswith("## Verdict")
+    assert session.latest_report.input_summary["hypothesis"] == (
+        "Word problems reduce exact-answer rate."
+    )
+
+
 def test_probe_results_record_factual_success_without_lifecycle_status() -> None:
     runner_result = ProbeRunnerResult(
         runner_name="run_math_model",
@@ -222,3 +253,4 @@ def test_labrat_session_state_defaults_to_empty_workflow_records() -> None:
     assert session.latest_runner_probe is None
     assert session.latest_evaluator_probe is None
     assert session.latest_execution_result is None
+    assert session.latest_report is None

@@ -21,6 +21,13 @@ def test_labrat_settings_defaults_are_stage3_safe(tmp_path: Path) -> None:
         max_tokens=2000,
         prompt_path=tmp_path / "prompts" / "labrat_planner_stage3.md",
     )
+    assert settings.analyser_llm == LLMSettings(
+        provider="openrouter",
+        model="openai/gpt-5.4",
+        temperature=0,
+        max_tokens=1200,
+        prompt_path=tmp_path / "prompts" / "labrat_analyser.md",
+    )
     assert settings.max_graph_loop_iterations == 12
     assert settings.max_probe_calls == 20
     assert settings.max_script_save_attempts == 20
@@ -41,6 +48,13 @@ def test_load_labrat_settings_reads_own_settings_section(tmp_path: Path) -> None
                         "temperature": 0.1,
                         "max_tokens": 1234,
                         "prompt_path": "prompts/custom_planner.md",
+                    },
+                    "analyser": {
+                        "provider": "openrouter",
+                        "model": "analyser-model",
+                        "temperature": 0.0,
+                        "max_tokens": 777,
+                        "prompt_path": "prompts/custom_analyser.md",
                     },
                     "limits": {
                         "max_graph_loop_iterations": 8,
@@ -68,6 +82,13 @@ def test_load_labrat_settings_reads_own_settings_section(tmp_path: Path) -> None
         temperature=0.1,
         max_tokens=1234,
         prompt_path=tmp_path / "prompts" / "custom_planner.md",
+    )
+    assert settings.analyser_llm == LLMSettings(
+        provider="openrouter",
+        model="analyser-model",
+        temperature=0.0,
+        max_tokens=777,
+        prompt_path=tmp_path / "prompts" / "custom_analyser.md",
     )
     assert settings.max_graph_loop_iterations == 8
     assert settings.max_probe_calls == 4
