@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, cast
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage
 
+from labrat_sk.analyser import generate_analyser_report
 from labrat_sk.domain import load_toy_math_domain_runtime
 from labrat_sk.graph import PlannerClient, build_labrat_planner_graph
 from labrat_sk.models import (
     DomainRuntime,
     LabratChatMessage,
     LabratSessionState,
+    ReportResult,
     WorkflowCommand,
 )
 from labrat_sk.planner import build_planner_client
@@ -25,6 +28,9 @@ _COMMAND_LABELS = {
     "generate_report": "Generate report",
     "repair_script_after_execution_failure": "Repair failed script after execution failure",
 }
+
+
+AnalyserClient = Callable[[LabratSessionState], ReportResult]
 
 
 def create_initial_labrat_session(session_id: str | None = None) -> LabratSessionState:
@@ -47,6 +53,7 @@ def handle_labrat_command(
     command: WorkflowCommand,
     *,
     planner_client: PlannerClient | None = None,
+    analyser_client: AnalyserClient | None = None,
     domain_runtime: DomainRuntime | None = None,
     labrat_settings: LabratSettings | None = None,
     record_user_message: bool = True,
@@ -91,8 +98,11 @@ def handle_labrat_command(
                 )
         return session
     if command.kind == "generate_report":
-        _append_error(session, "Report generation is not implemented in Stage 3.")
-        return session
+        return _handle_generate_report_command(
+            session,
+            analyser_client=analyser_client,
+            labrat_settings=labrat_settings,
+        )
 
     return _run_planner_command(
         session,
@@ -101,6 +111,52 @@ def handle_labrat_command(
         domain_runtime=domain_runtime,
         labrat_settings=labrat_settings,
     )
+
+
+def _handle_generate_report_command(
+    session: LabratSessionState,
+    *,
+    analyser_client: AnalyserClient | None,
+    labrat_settings: LabratSettings | None,
+) -> LabratSessionState:
+    if (
+        session.latest_execution_result is None
+        or not session.latest_execution_result.success
+    ):
+        _append_error(
+            session,
+            "Run a checked script successfully before generating a report.",
+        )
+        return session
+    if session.experiment_design is None:
+        _append_error(
+            session,
+            "Experiment design is required before generating a report.",
+        )
+        return session
+
+    settings = labrat_settings or load_labrat_settings()
+    result = (
+        analyser_client(session)
+        if analyser_client is not None
+        else generate_analyser_report(session, labrat_settings=settings)
+    )
+    if result.success:
+        session.latest_report = result
+        session.chat_messages.append(
+            LabratChatMessage(
+                role="assistant",
+                kind="report",
+                content=result.content,
+                payload=result.model_dump(mode="json"),
+            )
+        )
+    else:
+        error_description = "Report generation failed."
+        if result.error:
+            error_description += f"\n\nError reason: {result.error}"
+        _append_error(session, error_description)
+    return session
 
 
 def _run_planner_command(

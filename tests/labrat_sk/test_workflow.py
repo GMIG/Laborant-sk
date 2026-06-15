@@ -7,7 +7,11 @@ from langchain_core.messages import AIMessage
 from labrat_sk.domain import load_toy_math_domain_runtime
 from labrat_sk.graph import PlannerGraphState
 from labrat_sk.models import (
+    ConditionDefinition,
+    ExecutionResult,
+    ExperimentDesign,
     LabratChatMessage,
+    ReportResult,
     SavedScript,
     ScriptCheckResult,
     WorkflowCommand,
@@ -50,6 +54,37 @@ def _runtime_with_fake_runner():
     functions: dict[str, Callable[..., object]] = dict(runtime.function_registry)
     functions["run_math_model"] = _fake_runner
     return runtime.model_copy(update={"function_registry": functions})
+
+
+def _executed_report_session():
+    session = create_initial_labrat_session("session-1")
+    session.experiment_design = ExperimentDesign(
+        hypothesis="Word problems reduce exact-answer rate.",
+        selected_runner_name="run_math_model",
+        selected_evaluator_name="evaluate_exact_answer",
+        selected_independent_variable_name="presentation.wording",
+        conditions=[
+            ConditionDefinition(
+                condition_id="plain",
+                label="Plain",
+                values={"presentation.wording": "plain"},
+            ),
+            ConditionDefinition(
+                condition_id="word_problem",
+                label="Word problem",
+                values={"presentation.wording": "word_problem"},
+            ),
+        ],
+        selected_statistic_function_name="boolean_rate_by_condition",
+        replicates_per_condition=1,
+    )
+    session.latest_execution_result = ExecutionResult(
+        success=True,
+        trial_results=[],
+        observations={"plain": [True], "word_problem": [False]},
+        statistics={"plain": 1.0, "word_problem": 0.0},
+    )
+    return session
 
 
 def test_create_initial_labrat_session_uses_given_or_generated_id() -> None:
@@ -223,13 +258,86 @@ def test_handle_execute_command_sends_failure_to_planner_for_repair() -> None:
     assert updated.chat_messages[-1].content == "Script repaired. Press Execute."
 
 
-def test_handle_generate_report_command_returns_stage3_stub() -> None:
+def test_handle_generate_report_command_blocks_before_successful_execution() -> None:
     session = create_initial_labrat_session("session-1")
 
     updated = handle_labrat_command(session, WorkflowCommand(kind="generate_report"))
 
+    assert updated.latest_report is None
     assert updated.chat_messages[-1].role == "assistant"
     assert updated.chat_messages[-1].kind == "error"
     assert updated.chat_messages[-1].content == (
-        "Report generation is not implemented in Stage 3."
+        "Run a checked script successfully before generating a report."
     )
+
+
+def test_handle_generate_report_command_stores_report_and_appends_chat() -> None:
+    session = _executed_report_session()
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="generate_report"),
+        analyser_client=lambda _session: ReportResult(
+            success=True,
+            content="## Verdict\nSupported",
+            input_summary={"statistics": {"plain": 1.0}},
+        ),
+    )
+
+    assert updated.latest_report is not None
+    assert updated.latest_report.content == "## Verdict\nSupported"
+    assert updated.chat_messages[-1].role == "assistant"
+    assert updated.chat_messages[-1].kind == "report"
+    assert updated.chat_messages[-1].content == "## Verdict\nSupported"
+    assert updated.chat_messages[-1].payload == {
+        "success": True,
+        "content": "## Verdict\nSupported",
+        "error": None,
+        "input_summary": {"statistics": {"plain": 1.0}},
+    }
+
+
+def test_handle_generate_report_command_keeps_previous_report_on_failure() -> None:
+    session = _executed_report_session()
+    session.latest_report = ReportResult(
+        success=True,
+        content="## Verdict\nPrevious",
+    )
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="generate_report"),
+        analyser_client=lambda _session: ReportResult(
+            success=False,
+            error="analyser unavailable",
+        ),
+    )
+
+    assert updated.latest_report is not None
+    assert updated.latest_report.content == "## Verdict\nPrevious"
+    assert updated.chat_messages[-1].kind == "error"
+    assert updated.chat_messages[-1].content == (
+        "Report generation failed.\n\nError reason: analyser unavailable"
+    )
+
+
+def test_handle_generate_report_command_regenerates_report() -> None:
+    session = _executed_report_session()
+    session.latest_report = ReportResult(
+        success=True,
+        content="## Verdict\nOld",
+    )
+
+    updated = handle_labrat_command(
+        session,
+        WorkflowCommand(kind="generate_report"),
+        analyser_client=lambda _session: ReportResult(
+            success=True,
+            content="## Verdict\nNew",
+        ),
+    )
+
+    assert updated.latest_report is not None
+    assert updated.latest_report.content == "## Verdict\nNew"
+    assert updated.chat_messages[-1].kind == "report"
+    assert updated.chat_messages[-1].content == "## Verdict\nNew"
