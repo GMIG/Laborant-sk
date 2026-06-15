@@ -10,15 +10,15 @@ from langchain_core.messages import HumanMessage
 from pydantic import SecretStr
 
 from char_lab.config import Settings
-from char_lab.llm import client as client_module
-from char_lab.llm.client import (
+from lab_core.llm import client as client_module
+from lab_core.llm.client import (
     build_chat_model,
     build_chat_ollama_kwargs,
     build_chat_openai_kwargs,
     close_cached_async_clients_for_current_loop,
 )
-from char_lab.models import LLMSettings
-from char_lab.runtime_logging import invocation_config
+from lab_core.models import LLMSettings
+from lab_core.runtime_logging import invocation_config
 
 
 def _settings(tmp_path: Path, *, api_key: str | None) -> Settings:
@@ -396,7 +396,7 @@ def test_direct_ollama_chat_model_emits_invocation_callbacks(
     )
     monkeypatch.setattr(chat, "_invoke_sync", lambda messages: "42")
 
-    with caplog.at_level(logging.INFO, logger="char_lab.runtime_logging"):
+    with caplog.at_level(logging.INFO, logger="lab_core.runtime_logging"):
         response = asyncio.run(
             chat.ainvoke(
                 [HumanMessage(content="SECRET PROMPT")],
@@ -433,7 +433,7 @@ def test_direct_ollama_chat_model_emits_error_callbacks(
 
     monkeypatch.setattr(chat, "_invoke_sync", fail)
 
-    with caplog.at_level(logging.WARNING, logger="char_lab.runtime_logging"):
+    with caplog.at_level(logging.WARNING, logger="lab_core.runtime_logging"):
         with pytest.raises(TimeoutError):
             asyncio.run(
                 chat.ainvoke(
