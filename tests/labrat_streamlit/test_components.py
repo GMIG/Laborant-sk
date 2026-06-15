@@ -5,6 +5,7 @@ from labrat_sk.models import (
     ExecutionResult,
     LabratChatMessage,
     LabratSessionState,
+    ReportResult,
     SavedScript,
     ScriptCheckResult,
     ToolEvent,
@@ -68,6 +69,18 @@ def test_status_items_for_session_reports_execution_result() -> None:
     assert ("Execution", "failed") in status_items_for_session(failed)
 
 
+def test_status_items_for_session_reports_generated_report() -> None:
+    session = LabratSessionState(
+        session_id="reported",
+        latest_report=ReportResult(
+            success=True,
+            content="## Verdict\nSupported",
+        ),
+    )
+
+    assert ("Report", "generated") in status_items_for_session(session)
+
+
 def test_action_buttons_match_workflow_controls() -> None:
     assert ACTION_BUTTONS == [
         ("generate_script", "Generate script"),
@@ -125,6 +138,16 @@ def test_chat_message_markdown_labels_user_text() -> None:
     message = LabratChatMessage(role="user", kind="text", content="Hello")
 
     assert chat_message_markdown(message) == "**User**\n\nHello"
+
+
+def test_chat_message_markdown_leaves_report_markdown_unescaped() -> None:
+    message = LabratChatMessage(
+        role="assistant",
+        kind="report",
+        content="## Verdict\nSupported",
+    )
+
+    assert chat_message_markdown(message) == "## Verdict\nSupported"
 
 
 def test_tool_event_markdown_labels_phase_and_tool() -> None:

@@ -59,11 +59,14 @@ def status_items_for_session(session: LabratSessionState) -> list[tuple[str, str
         execution_status = (
             "completed" if session.latest_execution_result.success else "failed"
         )
+    report_status = "not generated"
+    if session.latest_report is not None and session.latest_report.success:
+        report_status = "generated"
     return status_items(
         domain_status=domain_status,
         script_status=script_status,
         execution_status=execution_status,
-        report_status="not generated",
+        report_status=report_status,
     )
 
 
@@ -76,12 +79,15 @@ def blocking_label_for_action(action: str) -> str:
 
 def chat_message_markdown(message: LabratChatMessage | dict[str, Any]) -> str:
     data = _message_data(message)
-    role = _escape_text(str(data.get("role", "assistant")).title())
     kind = str(data.get("kind", "text"))
-    content = _escape_text(str(data.get("content", "")))
+    content = str(data.get("content", ""))
+    if kind == "report":
+        return content
+    role = _escape_text(str(data.get("role", "assistant")).title())
+    escaped_content = _escape_text(content)
     if kind == "text":
-        return f"**{role}**\n\n{content}"
-    return f"**{role}** `{kind}`\n\n{content}"
+        return f"**{role}**\n\n{escaped_content}"
+    return f"**{role}** `{kind}`\n\n{escaped_content}"
 
 
 def tool_event_markdown(event: ToolEvent) -> str:

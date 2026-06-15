@@ -177,6 +177,48 @@ def test_render_chat_displays_json_payload_as_json(monkeypatch) -> None:
     assert markdown_values == []
 
 
+def test_render_chat_displays_report_as_markdown(monkeypatch) -> None:
+    chat_roles: list[str] = []
+    markdown_values: list[str] = []
+
+    @contextmanager
+    def fake_container(
+        *,
+        height: int,
+        border: bool,
+        key: str,
+        autoscroll: bool,
+    ) -> Iterator[None]:
+        del height, border, key, autoscroll
+        yield
+
+    @contextmanager
+    def fake_chat_message(role: str) -> Iterator[None]:
+        chat_roles.append(role)
+        yield
+
+    session = LabratSessionState(
+        session_id="session-1",
+        chat_messages=[
+            LabratChatMessage(
+                role="assistant",
+                kind="report",
+                content="## Verdict\nSupported",
+            )
+        ],
+    )
+    monkeypatch.setattr(app.st, "subheader", lambda _label: None)
+    monkeypatch.setattr(app.st, "container", fake_container)
+    monkeypatch.setattr(app.st, "chat_message", fake_chat_message)
+    monkeypatch.setattr(app.st, "markdown", markdown_values.append)
+    monkeypatch.setattr(app.st, "error", lambda _message: None)
+
+    app._render_chat({state.LABRAT_SESSION_KEY: session})
+
+    assert chat_roles == ["assistant"]
+    assert markdown_values == ["## Verdict\nSupported"]
+
+
 def test_render_domain_setup_uses_workflow_session_manifest(monkeypatch) -> None:
     success_messages: list[str] = []
     metric_values: list[tuple[str, int]] = []
