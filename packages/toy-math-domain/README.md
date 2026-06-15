@@ -25,5 +25,5 @@ Toy arithmetic domain used as Labrat's default/demo domain.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests\toy_math_domain -q
-.venv\Scripts\python.exe -m ruff check toy_math_domain tests\toy_math_domain
+.venv\Scripts\python.exe -m ruff check packages\toy-math-domain\src tests\toy_math_domain
 ```

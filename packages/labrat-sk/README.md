@@ -24,7 +24,7 @@ analyser, workflow, and Streamlit shell.
 
 ## Streamlit
 
-Current direct command after source moves:
+Run from the repository root:
 
 ```powershell
 .\.venv\Scripts\streamlit.exe run packages\labrat-sk\src\labrat_streamlit\app.py
@@ -34,5 +34,5 @@ Current direct command after source moves:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests\labrat_sk tests\labrat_streamlit -q
-.venv\Scripts\python.exe -m ruff check labrat_sk labrat_streamlit tests\labrat_sk tests\labrat_streamlit
+.venv\Scripts\python.exe -m ruff check packages\labrat-sk\src tests\labrat_sk tests\labrat_streamlit
 ```

@@ -1,6 +1,6 @@
 # lab-core
 
-Shared infrastructure for the Lab workspace packages.
+Shared infrastructure for the Labrat/Laborant workspace packages.
 
 ## Owns
 
@@ -9,6 +9,7 @@ Shared infrastructure for the Lab workspace packages.
 - provider defaults and project-root discovery
 - shared LLM settings merge/path helpers
 - `lab_core.llm.client.build_chat_model`
+- message content normalization helpers
 - generic runtime invocation logging helpers
 
 ## Must Not Import
@@ -20,6 +21,6 @@ Shared infrastructure for the Lab workspace packages.
 ## Focused Checks
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests\lab_core tests\llm\test_client.py -q
-.venv\Scripts\python.exe -m ruff check lab_core tests\lab_core tests\llm\test_client.py
+.venv\Scripts\python.exe -m pytest tests\lab_core tests\llm -q
+.venv\Scripts\python.exe -m ruff check packages\lab-core\src tests\lab_core tests\llm
 ```
