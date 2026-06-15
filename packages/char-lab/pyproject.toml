@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "char-lab"
+version = "0.1.0"
+description = "Character Lab rehearsal, corpus, session, and Streamlit packages."
+requires-python = ">=3.13"
+dependencies = [
+    "lab-core",
+    "chromadb",
+    "langchain",
+    "langchain-chroma",
+    "langchain-community",
+    "langchain-core",
+    "langchain-openai",
+    "langchain-text-splitters",
+    "langgraph",
+    "pydantic>=2",
+    "streamlit",
+    "streamlit-code-editor",
+]
+
+[tool.setuptools]
+package-dir = {"" = "../../"}
+
+[tool.setuptools.packages.find]
+where = ["../../"]
+include = ["char_lab*", "char_lab_streamlit*", "char_lab_session_viewer*"]

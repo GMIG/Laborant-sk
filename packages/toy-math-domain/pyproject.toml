@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toy-math-domain"
+version = "0.1.0"
+description = "Toy arithmetic domain for Labrat experiments."
+requires-python = ">=3.13"
+dependencies = [
+    "lab-core",
+    "langchain-core",
+    "langgraph",
+    "pydantic>=2",
+]
+
+[tool.setuptools]
+package-dir = {"" = "../../"}
+
+[tool.setuptools.packages.find]
+where = ["../../"]
+include = ["toy_math_domain*"]
