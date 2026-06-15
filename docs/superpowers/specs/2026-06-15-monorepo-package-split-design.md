@@ -282,7 +282,9 @@ Keep root-level control documents stable:
 
 - Keep root `AGENTS.MD`. Current project-root discovery uses `AGENTS.MD` or
   `AGENTS.md`, so moving it would be a behavior change.
-- Keep root `README.md`, but revise it into a monorepo overview and quickstart.
+- Move the current root `README.md` content into the Character Lab package
+  README because it describes Character Lab as the whole repository.
+- Create a new root `README.md` with a monorepo overview and quickstart.
 - Keep repository-level setup, verification, and workspace commands in the root
   README.
 
@@ -307,25 +309,12 @@ trees move.
 
 Treat `docs/superpowers/specs/` and `docs/superpowers/plans/` as historical
 records. Do not move old specs or plans just to sort them. They contain dated
-paths and implementation context that should remain stable. Instead, add sorted
-indexes:
+paths and implementation context that should remain stable. Keep the dated
+filenames as the navigation mechanism, and use search when old context is
+needed.
 
-```text
-docs/superpowers/specs/INDEX.md
-docs/superpowers/plans/INDEX.md
-```
-
-The indexes should group records by topic:
-
-- `char-lab`
-- `labrat`
-- `toy-math-domain`
-- `lab-core / infrastructure`
-- `tests / repository organization`
-- `archived or superseded`
-
-When a historical spec or plan has outdated paths, the index can label it as
-superseded. Do not rewrite historical records unless they are active current
+When a historical spec or plan has outdated paths, leave it as historical
+context. Do not rewrite historical records unless they are active current
 instructions.
 
 Keep Mermaid `.mmd` diagrams stable in the first package split. Existing
@@ -344,7 +333,7 @@ Add documentation checks to the migration:
 - update current docs and READMEs when paths change;
 - leave historical superpowers references untouched unless the file is an active
   implementation plan;
-- add an index entry for each new or moved design/plan record.
+- keep new design and plan records in the existing dated superpowers folders.
 
 ## Migration Phases
 
@@ -372,11 +361,12 @@ target layout is `packages/*/src/*`.
 
 This phase makes package dependencies explicit.
 
-### Phase 3: Add documentation indexes and package READMEs
+### Phase 3: Add package READMEs and root README
 
 Create package README files for package-level ownership and commands. Convert
-the root README into a monorepo overview that links to package READMEs. Add
-sorted `docs/superpowers` index files without moving historical specs or plans.
+the root README into a monorepo overview that links to package READMEs. Move
+the existing Character Lab-focused root README content into
+`packages/char-lab/README.md`.
 
 This phase makes documentation navigable before path-heavy source moves.
 
@@ -421,7 +411,6 @@ Add or update tests for:
 - Labrat planner and analyser still invoke configured chat models.
 - Forbidden import scan for the package dependency rules.
 - Root README links to package READMEs.
-- Superpowers spec and plan indexes include the current package split records.
 - Current docs do not point to moved source paths after each source move.
 
 Run at minimum:
@@ -471,8 +460,8 @@ problem.
   the whole repository.
 - Package READMEs exist for `lab-core`, `labrat-sk`, `toy-math-domain`, and
   `char-lab`.
-- `docs/superpowers/specs/INDEX.md` and `docs/superpowers/plans/INDEX.md`
-  categorize historical records without moving them.
+- Historical `docs/superpowers/specs/` and `docs/superpowers/plans/` records
+  remain in place without new index files.
 - Mermaid diagrams under `docs/char_lab` remain reachable or are moved in a
   focused docs-only change with references updated.
 - Existing focused Labrat, toy math, LLM, and Character Lab tests pass.
