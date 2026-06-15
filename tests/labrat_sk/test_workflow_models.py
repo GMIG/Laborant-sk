@@ -195,8 +195,10 @@ def test_report_result_records_content_and_session_slot() -> None:
 
     assert result.error is None
     assert session.latest_report is result
-    assert session.latest_report.content.startswith("## Verdict")
-    assert session.latest_report.input_summary["hypothesis"] == (
+    stored_report = session.latest_report
+    assert stored_report is not None
+    assert stored_report.content.startswith("## Verdict")
+    assert stored_report.input_summary["hypothesis"] == (
         "Word problems reduce exact-answer rate."
     )
 
