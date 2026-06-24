@@ -1,0 +1,90 @@
+:root {
+    --labrat-background: #f4f6f8;
+    --labrat-surface: #ffffff;
+    --labrat-surface-muted: #eef2f6;
+    --labrat-border: #d7dde5;
+    --labrat-text: #1f2937;
+    --labrat-muted-text: #6b7280;
+    --labrat-font-size: 0.95rem;
+    --labrat-font-family: "Helvetica", Inter, Arial, sans-serif;
+}
+
+.stApp {
+    color: var(--labrat-text);
+    font-family: var(--labrat-font-family);
+}
+
+.stApp p,
+.stApp label,
+.stApp label *,
+.stApp input,
+.stApp textarea,
+.stApp button,
+.stApp button *,
+.stApp .stCaptionContainer,
+.stApp .stCaptionContainer *,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] span,
+.stApp [data-testid="stMarkdownContainer"] strong,
+.stApp [data-testid="stMarkdownContainer"] code,
+.stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stMetricLabel"] *,
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stMetricValue"] *,
+.stApp [data-testid="stNotificationContent"],
+.stApp [data-testid="stNotificationContent"] * {
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size) !important;
+}
+
+.stApp h2,
+.stApp h3 {
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size) !important;
+    line-height: 1.35;
+}
+
+.stApp h1 {
+    font-family: var(--labrat-font-family);
+}
+
+.stApp [data-testid="stMetric"] {
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+    padding: 0.55rem 0.7rem;
+}
+
+.stApp .st-key-labrat_chat_window {
+    border: 1px solid var(--labrat-border) !important;
+    border-radius: 6px;
+    padding: 0.55rem;
+}
+
+.stApp [data-testid="stChatMessage"] {
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+    margin-bottom: 0.45rem;
+}
+
+.stApp [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p {
+    line-height: 1.2;
+}
+
+.stApp [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p {
+    margin-bottom: 0.25rem;
+}
+
+.stApp [data-testid="stChatInput"] textarea {
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size) !important;
+    -webkit-text-fill-color: var(--labrat-text);
+}
+
+.stApp [data-testid="stButton"] button {
+    font-family: var(--labrat-font-family);
+    font-size: var(--labrat-font-size);
+    border: 1px solid var(--labrat-border);
+    border-radius: 6px;
+}

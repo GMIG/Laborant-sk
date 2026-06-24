@@ -1,0 +1,30 @@
+﻿{
+    "typeCheckingMode":  "basic",
+    "include":  [
+                    "src",
+                    "tests"
+                ],
+    "exclude":  [
+                    ".venv",
+                    ".pytest_cache",
+                    ".ruff_cache",
+                    "corpora",
+                    "runs"
+                ],
+    "venvPath":  ".",
+    "venv":  ".venv",
+    "pythonVersion":  "3.13",
+    "executionEnvironments":  [
+                                  {
+                                      "extraPaths":  [
+                                                         ".",
+                                                         "src",
+                                                         "..\\lab-core\\src",
+                                                         "..\\toy-math-domain\\src"
+                                                     ],
+                                      "root":  "."
+                                  }
+                              ],
+    "reportMissingTypeStubs":  false
+}
+

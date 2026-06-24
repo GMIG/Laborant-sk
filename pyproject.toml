@@ -1,0 +1,26 @@
+﻿[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "labrat-sk"
+version = "0.1.0"
+description = "Labrat experiment planner, checker, runner, analyser, and Streamlit shell."
+requires-python = ">=3.13"
+dependencies = [
+    "lab-core @ git+https://github.com/GMIG/lab-core.git",
+    "toy-math-domain @ git+https://github.com/GMIG/toy-math-domain.git",
+    "langchain-core",
+    "langgraph",
+    "pydantic>=2",
+    "streamlit",
+    "streamlit-code-editor",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["labrat_sk*", "labrat_streamlit*"]
+
