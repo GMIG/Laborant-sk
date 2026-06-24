@@ -387,9 +387,7 @@ def test_graph_loops_checker_feedback_back_to_planner() -> None:
                         "name": "save_script",
                         "args": {
                             "script": (
-                                "trial_results = []\n"
-                                "observations = {}\n"
-                                "statistics = {}"
+                                "trial_results = []\nobservations = {}\nstatistics = {}"
                             ),
                             "rationale": "fixed",
                         },

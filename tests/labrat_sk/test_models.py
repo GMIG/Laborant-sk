@@ -136,9 +136,7 @@ def test_annotation_overlay_maps_function_and_variable_annotations() -> None:
     assert overlay.functions[1].label == "Evaluate exact answer"
     assert overlay.function_parameters[0].function_name == "run_math_model"
     assert overlay.function_parameters[0].parameter_name == "provider"
-    assert overlay.function_parameters[0].type_name == (
-        "Literal[ollama, openrouter]"
-    )
+    assert overlay.function_parameters[0].type_name == ("Literal[ollama, openrouter]")
     assert overlay.function_parameters[0].role_candidates == ["control"]
     assert overlay.function_parameters[0].allowed_values == ["ollama", "openrouter"]
     assert overlay.variables[0].role_candidates == ["independent", "control"]

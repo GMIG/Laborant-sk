@@ -84,7 +84,7 @@ def _render_domain_setup(session_state: dict[str, Any]) -> None:
         st.metric("Variables", len(variables) if isinstance(variables, list) else 0)
     with st.expander("Domain manifest", expanded=False):
         st.json(manifest, expanded=False)
-    #st.caption("TODO: support manifest upload and external domain loading.")
+    # st.caption("TODO: support manifest upload and external domain loading.")
 
 
 def _render_workflow_details(session_state: dict[str, Any]) -> None:
@@ -98,10 +98,15 @@ def _render_workflow_details(session_state: dict[str, Any]) -> None:
     if session.experiment_design is not None:
         with st.expander("Experiment design", expanded=False):
             st.json(session.experiment_design.model_dump(mode="json"), expanded=False)
-    if session.latest_runner_probe is not None or session.latest_evaluator_probe is not None:
+    if (
+        session.latest_runner_probe is not None
+        or session.latest_evaluator_probe is not None
+    ):
         with st.expander("Latest probes", expanded=False):
             if session.latest_runner_probe is not None:
-                st.json(session.latest_runner_probe.model_dump(mode="json"), expanded=False)
+                st.json(
+                    session.latest_runner_probe.model_dump(mode="json"), expanded=False
+                )
             if session.latest_evaluator_probe is not None:
                 st.json(
                     session.latest_evaluator_probe.model_dump(mode="json"),
@@ -116,7 +121,9 @@ def _render_workflow_details(session_state: dict[str, Any]) -> None:
                 st.markdown(checker_issue_markdown(issue))
     if session.latest_execution_result is not None:
         with st.expander("Execution result", expanded=False):
-            st.json(session.latest_execution_result.model_dump(mode="json"), expanded=False)
+            st.json(
+                session.latest_execution_result.model_dump(mode="json"), expanded=False
+            )
 
 
 def _render_chat(session_state: dict[str, Any]) -> None:

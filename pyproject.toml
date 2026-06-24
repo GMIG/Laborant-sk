@@ -16,6 +16,16 @@ dependencies = [
     "streamlit",
     "streamlit-code-editor",
 ]
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "ruff",
+  "pyright",
+]
+
+[tool.uv.sources]
+"lab-core" = { path = "../lab-core", editable = true }
+"toy-math-domain" = { path = "../toy-math-domain", editable = true }
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -197,9 +197,7 @@ def test_handle_generate_script_command_runs_planner_with_command_context() -> N
                         "name": "save_script",
                         "args": {
                             "script": (
-                                "trial_results = []\n"
-                                "observations = {}\n"
-                                "statistics = {}"
+                                "trial_results = []\nobservations = {}\nstatistics = {}"
                             ),
                             "rationale": "safe",
                         },
@@ -271,9 +269,7 @@ def test_handle_execute_command_sends_failure_to_planner_for_repair() -> None:
     session = create_initial_labrat_session("session-1")
     session.current_script = SavedScript(
         script=(
-            "trial_results = []\n"
-            "observations = {'plain': ['bad']}\n"
-            "statistics = {}"
+            "trial_results = []\nobservations = {'plain': ['bad']}\nstatistics = {}"
         )
     )
     session.latest_script_check = ScriptCheckResult(passed=True)

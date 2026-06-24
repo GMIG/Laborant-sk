@@ -28,9 +28,7 @@ def boolean_rate_by_condition(
     for condition, values in observations.items():
         _require_non_empty(condition, values)
         if any(type(value) is not bool for value in values):
-            raise TypeError(
-                f"condition {condition!r} expected bool observations"
-            )
+            raise TypeError(f"condition {condition!r} expected bool observations")
         rates[condition] = sum(1 for value in values if value) / len(values)
     return rates
 
@@ -42,9 +40,7 @@ def numeric_mean_by_condition(
     for condition, values in observations.items():
         _require_non_empty(condition, values)
         if any(type(value) not in (int, float) for value in values):
-            raise TypeError(
-                f"condition {condition!r} expected numeric observations"
-            )
+            raise TypeError(f"condition {condition!r} expected numeric observations")
         means[condition] = float(sum(values)) / len(values)
     return means
 
@@ -56,9 +52,7 @@ def numeric_standard_deviation_by_condition(
     for condition, values in observations.items():
         _require_non_empty(condition, values)
         if any(type(value) not in (int, float) for value in values):
-            raise TypeError(
-                f"condition {condition!r} expected numeric observations"
-            )
+            raise TypeError(f"condition {condition!r} expected numeric observations")
         mean = float(sum(values)) / len(values)
         standard_deviations[condition] = math.sqrt(
             sum((value - mean) ** 2 for value in values) / len(values)

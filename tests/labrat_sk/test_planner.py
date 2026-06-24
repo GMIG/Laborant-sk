@@ -205,8 +205,7 @@ def test_resolve_experiment_design_schema_contains_merged_design_fields() -> Non
     assert "script_local_evaluator_rationale" in schema["properties"]
     assert "script_local_evaluator_helpers" in schema["properties"]
     assert (
-        schema["properties"]["selected_independent_variable_name"]["type"]
-        == "string"
+        schema["properties"]["selected_independent_variable_name"]["type"] == "string"
     )
     assert "selected_statistic_function_name" in schema["properties"]
     assert "replicates_per_condition" in schema["required"]
@@ -256,14 +255,10 @@ def test_build_planner_client_binds_tools_and_invokes_chat(
 
     assert message.content == "Planner response."
     bound_tools = cast(list[dict[str, Any]], captured["tools"])
-    assert [
-        tool["function"]["name"]
-        for tool in bound_tools
-    ] == list(PLANNER_TOOL_SCHEMAS)
-    assert "ReadDomainArgs" not in [
-        tool["function"]["name"]
-        for tool in bound_tools
-    ]
+    assert [tool["function"]["name"] for tool in bound_tools] == list(
+        PLANNER_TOOL_SCHEMAS
+    )
+    assert "ReadDomainArgs" not in [tool["function"]["name"] for tool in bound_tools]
     assert captured["llm_settings"] == labrat_settings.planner_llm
     messages = cast(list[HumanMessage], captured["messages"])
     rendered = messages[0].content

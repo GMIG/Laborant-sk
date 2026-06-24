@@ -50,12 +50,16 @@ def status_items(
 
 
 def status_items_for_session(session: LabratSessionState) -> list[tuple[str, str]]:
-    domain_status = "connected" if session.domain_manifest is not None else "not connected"
+    domain_status = (
+        "connected" if session.domain_manifest is not None else "not connected"
+    )
     script_status = "none"
     if session.current_script is not None:
         script_status = "saved"
     if session.latest_script_check is not None:
-        script_status = "ready" if session.latest_script_check.passed else "check failed"
+        script_status = (
+            "ready" if session.latest_script_check.passed else "check failed"
+        )
     execution_status = "not run"
     if session.latest_execution_result is not None:
         execution_status = (

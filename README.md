@@ -118,20 +118,52 @@ model ∈ {llama3.2:3b, mistral:7b, ...}
 
 This project assumes Python 3.13 or newer.
 
-From the repository root:
+### Local development setup
+
+From `labrat-sk`:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip setuptools wheel
+\.\scripts\dev-setup.ps1
 ```
 
-Install the local packages in editable mode:
+The setup script:
+
+- creates `.venv-labrat` if it does not exist
+- uses `uv sync --extra dev`
+- installs sibling `lab-core` through `tool.uv.sources`
+- installs sibling `toy-math-domain` through `tool.uv.sources`
+
+If you prefer to run the steps manually:
 
 ```powershell
-python -m pip install -e packages\lab-core
-python -m pip install -e packages\toy-math-domain
-python -m pip install -e packages\labrat-sk
+uv venv .venv-labrat
+$env:UV_PROJECT_ENVIRONMENT = ".venv-labrat"
+uv sync --extra dev
+```
+
+This repository expects the sibling repositories `..\lab-core` and `..\toy-math-domain` to be present in the same workspace root. The local editable wiring is declared in `pyproject.toml` under `[tool.uv.sources]`.
+
+### Non-development installation
+
+If you want a regular non-editable install and do not need live sibling-repo editing, create a virtual environment and install from `pyproject.toml`:
+
+```powershell
+python -m venv .venv-labrat
+.\.venv-labrat\Scripts\Activate.ps1
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install .
+```
+
+Or install directly into an existing environment:
+
+```powershell
+python -m pip install .
+```
+
+For a non-development install with developer tools included:
+
+```powershell
+python -m pip install .[dev]
 ```
 
 The `labrat-sk` package depends on:
@@ -246,17 +278,34 @@ By default, script payloads are redacted from LangSmith metadata unless payload 
 
 ## Running the app
 
-From the repository root:
+From `labrat-sk`:
 
 ```powershell
-.\.venv\Scripts\streamlit.exe run packages\labrat-sk\src\labrat_streamlit\app.py
+\.\scripts\dev-setup.ps1
+$env:UV_PROJECT_ENVIRONMENT = ".venv-labrat"
+uv run streamlit run src\labrat_streamlit\app.py
+```
+
+If the virtual environment is already activated:
+
+```powershell
+python -m streamlit run src\labrat_streamlit\app.py
+```
+
+Or with `uv` directly:
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = ".venv-labrat"
+uv run streamlit run src\labrat_streamlit\app.py
 ```
 
 With logging:
 
 ```powershell
-.\.venv\Scripts\streamlit.exe run packages\labrat-sk\src\labrat_streamlit\app.py -- --log-level INFO
+python -m streamlit run src\labrat_streamlit\app.py -- --log-level INFO
 ```
+
+The app is served at `http://localhost:8501` by default.
 
 Streamlit should print a local URL, usually:
 

@@ -1,4 +1,4 @@
-.venv/
+.venv*/
 .env
 __pycache__/
 *.pyc
@@ -7,11 +7,4 @@ __pycache__/
 .ruff_cache/
 .DS_Store
 .worktrees/
-corpora/*
-!corpora/.gitkeep
-runs/legacy/*
-runs/experiments/*
-!runs/experiments/.gitkeep
-runs/sessions/*
-!runs/sessions/.gitkeep
 *.egg-info/

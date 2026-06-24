@@ -63,9 +63,7 @@ def build_analyser_input_summary(session: LabratSessionState) -> dict[str, Any]:
         ],
         "selected_runner_name": design.selected_runner_name,
         "selected_evaluator_name": evaluator,
-        "selected_statistic_function_name": (
-            design.selected_statistic_function_name
-        ),
+        "selected_statistic_function_name": (design.selected_statistic_function_name),
         "replicates_per_condition": design.replicates_per_condition,
         "observations": execution.observations,
         "statistics": execution.statistics,

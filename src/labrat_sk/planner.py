@@ -77,9 +77,7 @@ PLANNER_TOOL_SCHEMAS: dict[PlannerToolName, type[BaseModel]] = {
 
 _TOOL_DESCRIPTIONS: dict[PlannerToolName, str] = {
     "read_domain": "Load or reload the hardwired domain manifest.",
-    "resolve_experiment_design": (
-        "Validate and store one complete experiment design."
-    ),
+    "resolve_experiment_design": ("Validate and store one complete experiment design."),
     "run_probe_runner": (
         "Run an approved domain runner with fully initialized explicit inputs."
     ),

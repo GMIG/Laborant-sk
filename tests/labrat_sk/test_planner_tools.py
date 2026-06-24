@@ -150,7 +150,9 @@ def test_resolve_experiment_design_stores_valid_design() -> None:
     assert session.experiment_design.selected_runner_name == "run_math_model"
 
 
-def test_resolve_experiment_design_accepts_annotated_runner_parameter_as_independent_variable() -> None:
+def test_resolve_experiment_design_accepts_annotated_runner_parameter_as_independent_variable() -> (
+    None
+):
     session = _session()
     runtime = load_toy_math_domain_runtime()
     read_domain(session, runtime, ReadDomainArgs())
@@ -195,7 +197,9 @@ def test_resolve_experiment_design_accepts_annotated_runner_parameter_as_indepen
     assert session.experiment_design.selected_independent_variable_name == "model"
 
 
-def test_resolve_experiment_design_rejects_unannotated_runner_parameter_as_control() -> None:
+def test_resolve_experiment_design_rejects_unannotated_runner_parameter_as_control() -> (
+    None
+):
     session = _session()
     runtime = load_toy_math_domain_runtime()
     read_domain(session, runtime, ReadDomainArgs())
@@ -290,7 +294,9 @@ def test_resolve_experiment_design_rejects_invalid_names_and_conditions() -> Non
     assert "replicates_per_condition must be positive" in result["issues"]
 
 
-def test_resolve_experiment_design_rejects_invalid_script_local_evaluator_metadata() -> None:
+def test_resolve_experiment_design_rejects_invalid_script_local_evaluator_metadata() -> (
+    None
+):
     session = _session()
     runtime = load_toy_math_domain_runtime()
     read_domain(session, runtime, ReadDomainArgs())
@@ -322,8 +328,7 @@ def test_resolve_experiment_design_rejects_invalid_script_local_evaluator_metada
     assert "script_local_evaluator_rationale is required" in result["issues"]
     assert "unknown script-local evaluator helper: replace" in result["issues"]
     assert (
-        "script-local evaluator helper rationale is required: str"
-        in result["issues"]
+        "script-local evaluator helper rationale is required: str" in result["issues"]
     )
 
 

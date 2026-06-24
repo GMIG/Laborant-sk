@@ -245,7 +245,9 @@ def test_render_domain_setup_uses_workflow_session_manifest(monkeypatch) -> None
     monkeypatch.setattr(app.st, "success", success_messages.append)
     monkeypatch.setattr(app.st, "info", lambda _message: None)
     monkeypatch.setattr(app.st, "caption", lambda _message: None)
-    monkeypatch.setattr(app.st, "columns", lambda count: [Column() for _ in range(count)])
+    monkeypatch.setattr(
+        app.st, "columns", lambda count: [Column() for _ in range(count)]
+    )
     monkeypatch.setattr(
         app.st,
         "metric",

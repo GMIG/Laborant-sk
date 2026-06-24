@@ -56,8 +56,7 @@ _SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS = {
 }
 _SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS = {"lower", "strip", "upper"}
 SCRIPT_LOCAL_EVALUATOR_HELPERS = (
-    _SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS
-    | _SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS
+    _SCRIPT_LOCAL_EVALUATOR_CALL_HELPERS | _SCRIPT_LOCAL_EVALUATOR_METHOD_HELPERS
 )
 
 
@@ -293,14 +292,10 @@ def _experiment_design_issues(
         if not design.script_local_evaluator_rationale.strip():
             issues.append("script_local_evaluator_rationale is required")
         issues.extend(
-            _script_local_evaluator_helper_issues(
-                design.script_local_evaluator_helpers
-            )
+            _script_local_evaluator_helper_issues(design.script_local_evaluator_helpers)
         )
     if design.selected_independent_variable_name not in known_independent_names:
-        issues.append(
-            f"unknown variable: {design.selected_independent_variable_name}"
-        )
+        issues.append(f"unknown variable: {design.selected_independent_variable_name}")
 
     for variable_name in design.selected_control_variable_names:
         if variable_name not in known_control_names:
@@ -320,8 +315,7 @@ def _experiment_design_issues(
     for condition in design.conditions:
         if design.selected_independent_variable_name not in condition.values:
             issues.append(
-                "condition missing independent variable: "
-                f"{condition.condition_id}"
+                f"condition missing independent variable: {condition.condition_id}"
             )
         for variable_name in condition.values:
             if variable_name not in known_condition_names:
@@ -499,8 +493,7 @@ def _declared_script_local_evaluator_helpers(
     return {
         helper.name
         for helper in experiment_design.script_local_evaluator_helpers
-        if helper.name in SCRIPT_LOCAL_EVALUATOR_HELPERS
-        and helper.rationale.strip()
+        if helper.name in SCRIPT_LOCAL_EVALUATOR_HELPERS and helper.rationale.strip()
     }
 
 
@@ -513,7 +506,9 @@ def _checker_issue_for_node(
         return _issue("import_not_allowed", "Imports are not allowed.", node)
     if isinstance(node, ast.While):
         return _issue("while_not_allowed", "While loops are not allowed.", node)
-    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+    if isinstance(
+        node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+    ):
         return _issue(
             "definition_not_allowed",
             "User-defined functions, classes, and lambdas are not allowed.",

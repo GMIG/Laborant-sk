@@ -100,7 +100,9 @@ def _checked_session(script: str, *, local: bool = False) -> LabratSessionState:
 def test_execute_checked_script_requires_explicit_timeout() -> None:
     signature = inspect.signature(execute_checked_script)
 
-    assert signature.parameters["timeout_seconds"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert (
+        signature.parameters["timeout_seconds"].kind is inspect.Parameter.KEYWORD_ONLY
+    )
     assert signature.parameters["timeout_seconds"].default is inspect.Parameter.empty
 
 
@@ -153,9 +155,7 @@ def test_execute_checked_script_rejects_missing_output_variables() -> None:
 
 def test_execute_checked_script_rejects_invalid_observation_shape() -> None:
     session = _checked_session(
-        "trial_results = []\n"
-        "observations = {'plain': ['yes']}\n"
-        "statistics = {}"
+        "trial_results = []\nobservations = {'plain': ['yes']}\nstatistics = {}"
     )
 
     result = execute_checked_script(
@@ -170,9 +170,7 @@ def test_execute_checked_script_rejects_invalid_observation_shape() -> None:
 
 def test_execute_checked_script_captures_runtime_errors() -> None:
     session = _checked_session(
-        "trial_results = []\n"
-        "observations = {'plain': [True]}\n"
-        "statistics = 1 / 0"
+        "trial_results = []\nobservations = {'plain': [True]}\nstatistics = 1 / 0"
     )
 
     result = execute_checked_script(

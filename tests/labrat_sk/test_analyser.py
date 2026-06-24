@@ -81,8 +81,7 @@ def test_build_analyser_input_summary_includes_results_without_script() -> None:
 def test_render_analyser_prompt_contains_scientific_constraints(tmp_path: Path) -> None:
     prompt_path = tmp_path / "analyser.md"
     prompt_path.write_text(
-        "INPUT={{ANALYSER_INPUT_JSON}}\n"
-        "RULES={{REPORT_CONSTRAINTS}}\n",
+        "INPUT={{ANALYSER_INPUT_JSON}}\nRULES={{REPORT_CONSTRAINTS}}\n",
         encoding="utf-8",
     )
 

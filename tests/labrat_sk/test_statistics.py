@@ -52,9 +52,7 @@ def test_statistic_function_by_name_returns_registered_function() -> None:
 
 
 def test_standard_deviation_statistic_is_registered() -> None:
-    statistic = statistic_function_by_name(
-        "numeric_standard_deviation_by_condition"
-    )
+    statistic = statistic_function_by_name("numeric_standard_deviation_by_condition")
 
     assert statistic.name == "numeric_standard_deviation_by_condition"
     assert (
@@ -101,7 +99,9 @@ def test_numeric_mean_by_condition_rejects_bool_values() -> None:
         numeric_mean_by_condition({"plain": [True]})
 
 
-def test_numeric_standard_deviation_by_condition_computes_population_standard_deviation() -> None:
+def test_numeric_standard_deviation_by_condition_computes_population_standard_deviation() -> (
+    None
+):
     result = statistics.numeric_standard_deviation_by_condition(
         {
             "constant": [3, 3, 3],

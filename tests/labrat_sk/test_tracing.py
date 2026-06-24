@@ -61,7 +61,9 @@ def test_langsmith_config_disabled_returns_none(tmp_path) -> None:
     assert langsmith_runnable_config(settings, session_id="abc") is None
 
 
-def test_langsmith_config_enabled_adds_project_session_tags_and_metadata(tmp_path) -> None:
+def test_langsmith_config_enabled_adds_project_session_tags_and_metadata(
+    tmp_path,
+) -> None:
     settings = LabratSettings(
         project_root=tmp_path,
         langsmith_enabled=True,

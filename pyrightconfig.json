@@ -5,14 +5,15 @@
                     "tests"
                 ],
     "exclude":  [
-                    ".venv",
+                    ".venv-labrat",
                     ".pytest_cache",
                     ".ruff_cache",
-                    "corpora",
-                    "runs"
+                    "**/node_modules",
+                    "**/__pycache__",
+                    "**/.*"
                 ],
     "venvPath":  ".",
-    "venv":  ".venv",
+    "venv":  ".venv-labrat",
     "pythonVersion":  "3.13",
     "executionEnvironments":  [
                                   {

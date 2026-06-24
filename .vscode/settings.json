@@ -1,0 +1,12 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}\\.venv-labrat\\Scripts\\python.exe",
+    "python.analysis.useNearestConfiguration": true,
+    "python.analysis.enableEditableInstalls": true,
+    "python-envs.pythonProjects": [
+        {
+            "path": ".",
+            "envManager": "ms-python.python:venv",
+            "packageManager": "ms-python.python:pip"
+        }
+    ]
+}

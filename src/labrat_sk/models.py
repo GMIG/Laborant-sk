@@ -107,9 +107,7 @@ class AnnotationOverlay(BaseModel):
     domain_id: str
     variables: list[VariableManifest] = Field(default_factory=list)
     functions: list[FunctionAnnotation] = Field(default_factory=list)
-    function_parameters: list[FunctionParameterAnnotation] = Field(
-        default_factory=list
-    )
+    function_parameters: list[FunctionParameterAnnotation] = Field(default_factory=list)
 
 
 class DomainManifest(BaseModel):
