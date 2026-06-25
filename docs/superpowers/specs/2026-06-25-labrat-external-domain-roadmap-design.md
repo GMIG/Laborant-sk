@@ -47,39 +47,249 @@ They have a Python project containing one or more functions whose outputs are st
 
 ## Chosen Demo Field
 
-Support-ticket classification is the preferred demo field.
+The first target domain should be a self-built corporate logistics codebase:
 
-It is useful because the input and output contracts are easy to understand:
+```text
+shipment delay triage and operational routing
+```
 
-- ticket text
-- category
-- priority
+This becomes R0: a small but believable Python project that Labrat can later scan, understand, and evaluate.
+
+The target codebase is not the main product. It is a realistic local target for Labrat. It should look like a small slice of an internal logistics operations service, not a toy notebook and not a production platform.
+
+The domain is useful because the input and output contracts are easy to understand while still leaving meaningful evaluation ambiguity:
+
+- shipment case text and structured metadata
+- delay-cause classification
+- severity and customer-impact triage
+- routing to an operations team
+- recommended action
 - confidence
-- routing or assignment decision
+- human-review decision
 
-It also naturally supports stochastic-evaluation concepts:
+It naturally supports stochastic-evaluation concepts:
 
-- repeated samples
-- generated candidate tickets
-- category correctness
-- priority correctness
+- repeated trials against a real LLM runner
+- generated case variants
 - confidence thresholds
-- low-confidence handling
-- evaluator ambiguity
+- schema compliance
+- partial business-rule evaluation
+- evaluator gaps
+- CI-ready eval assets
 
-The first external sample target should be a small support-ticket classifier, not a large production system.
-
-Recommended target sequence:
-
-1. Use `kajoban/SupportTicketClassifier` as the first engineering fixture because it is small, FastAPI-based, uses Pydantic models, has a prediction runner, and includes data generation and training scripts.
-2. Use `mohd-musheer/Support-Ticket-Classifier` as a demo-narrative reference because category plus priority makes the evaluation story clearer.
-3. Use `MoeAG/ticket-assignment-classifier` later as a stress target because it adds active learning, external support API integration, side effects, confidence thresholds, and richer routing behavior.
-
-External repositories should be cloned and used as local targets. Labrat should not vendor their code into this repository for the MVP.
+Support-ticket classification remains a useful reference pattern for later external-repo demos, but it is no longer the first target. R0 should be owned by us so the codebase can be small, installable, realistic, and tuned to expose the exact behaviors Labrat needs to discover.
 
 ## Roadmap Shape
 
-The next roadmap is split into five releases.
+The next roadmap is split into six releases.
+
+### R0: Self-Built Logistics Target Codebase
+
+R0 creates the first realistic target project for Labrat.
+
+The project should be a small, installable Python package that demonstrates an internal AI-assisted logistics operations service. It should be developed as a separate target codebase, not as part of `labrat_sk` internals.
+
+Recommended package identity:
+
+```text
+repository: shipment-delay-domain
+package: shipment_delay_domain
+```
+
+The package should be minimal but plausible. It should not require a database, Docker, authentication, or external logistics APIs.
+
+The domain is shipment delay triage and operational routing.
+
+The package receives shipment cases and uses real LLM calls to:
+
+1. classify the likely reason for a shipment problem
+2. recommend the next operational action
+
+The main LLM-backed runners are:
+
+```text
+classify_delay_cause(case, settings) -> DelayCauseClassification
+classify_triage_action(case, delay_classification, settings) -> ShipmentTriageDecision
+```
+
+The main runners must not be mocked. They should call a real chat model through a small provider wrapper. API credentials should be read from environment variables.
+
+#### R0 Models
+
+Use Pydantic models for all inputs and outputs.
+
+Core input model:
+
+- `ShipmentCase`
+
+Useful fields:
+
+- case id
+- customer tier
+- origin
+- destination
+- carrier
+- shipment mode
+- promised delivery date or service level
+- current status
+- latest tracking event
+- free-text operations notes
+- missing-document flags
+- damage indicator
+- weather or disruption notes
+- customer message
+
+Delay-cause output:
+
+- `DelayCauseClassification`
+
+Allowed cause labels:
+
+- `customs_delay`
+- `carrier_issue`
+- `address_problem`
+- `warehouse_delay`
+- `weather_disruption`
+- `damaged_goods`
+- `customer_change_request`
+- `missing_documents`
+- `unknown`
+
+Triage output:
+
+- `ShipmentTriageDecision`
+
+Fields:
+
+- `severity`: `low`, `medium`, `high`, `critical`
+- `customer_impact`: `none`, `minor`, `significant`, `severe`
+- `route_to`: `carrier_ops`, `customs_team`, `warehouse_ops`, `customer_support`, `insurance_claims`, `human_review`
+- `recommended_action`
+- `confidence`
+- `requires_human_review`
+
+Settings model:
+
+- `LogisticsLLMSettings`
+
+Fields:
+
+- provider
+- model name
+- prompt version
+- temperature
+- timeout
+- max tokens
+- API key environment variable name
+
+#### R0 LLM and Prompt Boundary
+
+The package should include prompt templates for both classifiers.
+
+Prompt rendering should be deterministic and testable. Runner functions should call the provider only after all prompt inputs have been validated and rendered.
+
+The provider wrapper should be deliberately small:
+
+- one request type
+- one response type
+- one chat-completion call path
+- provider-specific environment variables
+- timeout handling
+
+The runner should request JSON output and parse the model response into Pydantic models.
+
+Malformed model output should be handled robustly:
+
+- invalid JSON
+- valid JSON with wrong fields
+- invalid enum values
+- missing confidence
+- confidence outside allowed range
+- empty content
+- provider timeout
+
+The runner should return or raise typed errors consistently. The implementation plan should choose the exact error contract, but the design requirement is that Labrat can later identify malformed-output handling as an evaluable behavior.
+
+#### R0 Samples
+
+The package should include a small labelled sample set.
+
+Each sample should include:
+
+- `ShipmentCase`
+- expected delay-cause label
+- optional expected severity
+- optional expected route
+- rationale
+
+The samples should be deliberately useful but incomplete. They should help Labrat discover possible eval assets without solving all evaluation needs in the domain package.
+
+Sample themes:
+
+- missing commercial invoice at customs
+- carrier missed pickup scan
+- invalid destination address
+- warehouse backlog after cut-off
+- storm disruption on a lane
+- damaged goods reported by recipient
+- customer asks to reroute after dispatch
+- ambiguous case with weak evidence
+
+#### R0 Evaluator Helpers
+
+The package should include one or two simple evaluator/helper functions, but it should not include a perfect full evaluator.
+
+Allowed helpers:
+
+- schema compliance evaluator
+- severity rule evaluator
+- human-review threshold evaluator
+
+Examples:
+
+- high or critical severity should require human review
+- confidence below a configured threshold should require human review
+- damaged goods should normally route to insurance claims or human review
+- missing documents should normally route to customs team or human review
+
+Do not include a full label-correctness evaluator for every possible label. Expected labels in samples should exist so Labrat can later discover the need for generated script-local evaluators or external eval assets.
+
+#### R0 Tests
+
+R0 should include many pytest tests, focused on deterministic surfaces.
+
+Required deterministic tests:
+
+- Pydantic schema validation
+- prompt rendering
+- JSON parsing
+- malformed model output handling
+- evaluator/helper functions
+- routing and severity business rules
+- settings loading
+- sample-data validity
+
+Optional integration tests:
+
+- real LLM calls
+
+Integration tests must be skipped unless credentials are available.
+
+The project should not pretend to be deterministic. The real LLM-backed runners are intentionally non-deterministic because they call an actual chat model. This is the point: Labrat needs a target where repeated trials, evaluator choice, confidence thresholds, and CI evaluation design are meaningful.
+
+#### R0 Non-Goals
+
+R0 should not include:
+
+- database storage
+- Docker
+- web authentication
+- external logistics APIs
+- a full FastAPI service unless it stays very thin
+- a perfect evaluator suite
+- synthetic complexity for its own sake
+
+The project should be realistic enough for Labrat ingestion and small enough to understand quickly.
 
 ### R1: Path-Scoped Python Code Ingestion
 
@@ -144,11 +354,15 @@ Output:
 
 - a small set of candidate call cases
 
-For support tickets, a generated case could contain:
+For shipment triage, a generated case could contain:
 
-- ticket text
-- expected category if known or inferred
-- expected priority if known or inferred
+- structured shipment case fields
+- operations notes
+- customer message
+- expected delay-cause label if known or inferred
+- expected severity if known or inferred
+- expected route if known or inferred
+- expected human-review decision if known or inferred
 - rationale
 - source of the expectation
 - uncertainty marker
@@ -310,43 +524,57 @@ v
 optional Braintrust export
 ```
 
-## Support-Ticket Demo Flow
+## R0 Logistics Demo Flow
 
-The support-ticket demo should show the full promise with a small target.
+The shipment-delay domain should show the full promise with a self-built, realistic target.
 
 Example selected paths:
 
-- model/schema file
-- API or prediction file
-- training file
-- sample-data generation file
+- model/schema files
+- LLM provider wrapper
+- delay-cause runner
+- triage-action runner
+- prompt templates
+- parser and validation helpers
+- sample-data file
 - tests or examples if present
 
 The ingestion agent should identify:
 
-- ticket input model
-- prediction output model
-- prediction runner
-- category labels
-- priority mapping when present
-- training or sample-data source
-- side effects such as database writes or external API calls
+- `ShipmentCase`
+- `DelayCauseClassification`
+- `ShipmentTriageDecision`
+- `LogisticsLLMSettings`
+- `classify_delay_cause`
+- `classify_triage_action`
+- allowed delay-cause labels
+- allowed severity, impact, and route values
+- prompt versions
+- sample cases with expected labels
+- helper evaluators
+- real LLM provider requirements
 
 Generated case examples:
 
-- "I cannot log into my account" -> login issue
-- "I was charged twice this month" -> billing
-- "The app crashes on startup" -> bug report
-- "Can you add dark mode?" -> feature request
+- missing commercial invoice at customs -> `missing_documents` or `customs_delay`
+- carrier missed pickup scan -> `carrier_issue`
+- invalid destination address -> `address_problem`
+- warehouse backlog after order cut-off -> `warehouse_delay`
+- storm disruption on the delivery lane -> `weather_disruption`
+- recipient reports crushed package -> `damaged_goods`
+- customer requests reroute after dispatch -> `customer_change_request`
+- vague status note with weak evidence -> `unknown`
 
 The first runnable experiment can compare conditions such as:
 
-- easy vs ambiguous tickets
-- category-only vs category-plus-priority
+- clear vs ambiguous shipment cases
+- delay-cause classification vs triage-action classification
 - confidence threshold behavior
-- generated sample wording variants
+- prompt version behavior
+- wording variants of the same operational scenario
+- human-review threshold behavior
 
-The first report should avoid claiming production model quality. It should describe whether the selected runner behaved consistently on the generated cases and where evaluator uncertainty remains.
+The first report should avoid claiming production model quality. It should describe whether the selected runner behaved consistently on the generated cases, whether schema and business-rule checks passed, and where evaluator uncertainty remains.
 
 ## Error Handling and Safety
 
@@ -380,7 +608,7 @@ Script errors:
 
 The UI should report these as workflow facts, not hide them. A failed probe is useful evidence about what the target code requires.
 
-Side effects should be annotated and surfaced. For example, a support-ticket runner that writes to MongoDB is still a valid target, but the user should know that probing it may require MongoDB and may create records.
+Side effects should be annotated and surfaced. For R0, the expected side effect is a paid or metered external LLM call. The target project should not write to a database or call logistics APIs.
 
 ## Testing Strategy
 
@@ -388,8 +616,9 @@ The implementation should be developed against fixtures, not only live GitHub cl
 
 Test fixture categories:
 
-- tiny pure support-ticket classifier
-- support-ticket classifier with Pydantic models
+- tiny logistics classifier with Pydantic models
+- runner using a real provider wrapper
+- runner with malformed JSON handling
 - runner with missing model artifact
 - runner with side effect marker
 - evaluator absent, requiring script-local evaluator generation
@@ -431,13 +660,18 @@ The following should be refined after this draft is reviewed:
 - exact generated-case schema
 - exact persistence file path and naming
 - exact Braintrust export shape
-- whether the support-ticket demo target should prioritize engineering cleanliness or public demo appeal
+- exact R0 repository name if `shipment-delay-domain` is not accepted
+- exact provider support for the first real LLM wrapper
+- whether R0 should include a thin API layer or stay package-only
 - how much UI review is needed before a proposed annotation becomes runnable
 
 ## Acceptance Criteria
 
 This roadmap is ready for implementation planning when the reviewed design answers these questions clearly:
 
+- What separate target package will R0 create?
+- Which Pydantic models, runners, prompt templates, samples, and tests belong in R0?
+- Which R0 functions must call a real LLM and which tests must stay deterministic?
 - How does a user select a target repository and paths?
 - What does the ingestion agent read?
 - What does it output before user review?
@@ -447,18 +681,31 @@ This roadmap is ready for implementation planning when the reviewed design answe
 - How does Labrat handle absent evaluators?
 - What is saved in latest-state persistence?
 - What Braintrust artifact is exported?
-- Which support-ticket sample is used first?
 
 ## First Implementation Slice
 
-The first implementation slice should be R1 plus the smallest useful part of R2:
+The first implementation slice should be R0 only:
+
+- create the separate `shipment-delay-domain` package
+- define Pydantic input, output, and settings models
+- add prompt templates for both classifiers
+- add a small provider wrapper for real chat-model calls
+- implement `classify_delay_cause`
+- implement `classify_triage_action`
+- add JSON parsing and malformed-output handling
+- add a labelled sample shipment-case set
+- add simple evaluator/helper functions
+- add deterministic pytest coverage
+- add skipped integration tests for real LLM calls
+
+The second implementation slice should be R1 plus the smallest useful part of R2:
 
 - introduce `load_domain_runtime()`
 - support selected Python paths
 - produce raw manifest candidates without requiring target registries
 - add minimal LLM-proposed annotations with provenance and uncertainty
 - support human approval of runnable annotations
-- generate a few candidate support-ticket cases
+- generate a few candidate shipment cases
 - probe one selected runner with one generated case
 
-This slice should stop before Braintrust, persistence, and expanded statistics unless those pieces are needed to prove the ingestion boundary.
+The R1/R2 slice should stop before Braintrust, persistence, and expanded statistics unless those pieces are needed to prove the ingestion boundary.
