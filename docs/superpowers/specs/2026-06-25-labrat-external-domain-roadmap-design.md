@@ -53,293 +53,24 @@ Domain-specific target selection belongs in R0 or in a separate target-domain sp
 
 ### R0: Self-Built Logistics Target Codebase
 
-R0 creates the first realistic target project for Labrat.
+R0 creates the first realistic target project for Labrat, but it is not a Labrat feature and should not live inside the `labrat-sk` package.
 
-#### R0 Target Selection
-
-The first target domain is:
+R0 is specified separately in:
 
 ```text
-shipment delay triage and operational routing
+docs/superpowers/specs/2026-06-25-shipment-delay-domain-design.md
 ```
 
-This is a self-built corporate logistics codebase. It should be small enough to understand quickly and realistic enough for Labrat to scan, annotate, probe, and evaluate later.
-
-The domain is useful because the input and output contracts are easy to understand while still leaving meaningful evaluation ambiguity:
-
-- shipment case text and structured metadata
-- delay-cause classification
-- severity and customer-impact triage
-- routing to an operations team
-- recommended action
-- confidence
-- human-review decision
-
-It naturally supports stochastic-evaluation concepts:
-
-- repeated trials against a real LLM runner
-- generated case variants
-- confidence thresholds
-- schema compliance
-- partial business-rule evaluation
-- evaluator gaps
-- CI-ready eval assets
-
-The project should be a small, installable Python package that demonstrates an internal AI-assisted logistics operations service. It should be developed as a separate target codebase, not as part of `labrat_sk` internals.
-
-Recommended package identity:
-
-```text
-repository: shipment-delay-domain
-package: shipment_delay_domain
-```
-
-The package should be minimal but plausible. It should not require a database, Docker, authentication, or external logistics APIs.
-
-The domain is shipment delay triage and operational routing.
-
-The package receives shipment cases and uses real LLM calls to:
-
-1. classify the likely reason for a shipment problem
-2. recommend the next operational action
-
-The main LLM-backed runners are:
-
-```text
-classify_delay_cause(case, settings) -> DelayCauseClassification
-classify_triage_action(case, delay_classification, settings) -> ShipmentTriageDecision
-```
-
-The main runners must not be mocked. They should call a real chat model through a small provider wrapper. API credentials should be read from environment variables.
-
-#### R0 Models
-
-Use Pydantic models for all inputs and outputs.
-
-Core input model:
-
-- `ShipmentCase`
-
-Useful fields:
-
-- case id
-- customer tier
-- origin
-- destination
-- carrier
-- shipment mode
-- promised delivery date or service level
-- current status
-- latest tracking event
-- free-text operations notes
-- missing-document flags
-- damage indicator
-- weather or disruption notes
-- customer message
-
-Delay-cause output:
-
-- `DelayCauseClassification`
-
-Allowed cause labels:
-
-- `customs_delay`
-- `carrier_issue`
-- `address_problem`
-- `warehouse_delay`
-- `weather_disruption`
-- `damaged_goods`
-- `customer_change_request`
-- `missing_documents`
-- `unknown`
-
-Triage output:
-
-- `ShipmentTriageDecision`
-
-Fields:
-
-- `severity`: `low`, `medium`, `high`, `critical`
-- `customer_impact`: `none`, `minor`, `significant`, `severe`
-- `route_to`: `carrier_ops`, `customs_team`, `warehouse_ops`, `customer_support`, `insurance_claims`, `human_review`
-- `recommended_action`
-- `confidence`
-- `requires_human_review`
-
-Settings model:
-
-- `LogisticsLLMSettings`
-
-Fields:
-
-- provider
-- model name
-- prompt version
-- temperature
-- timeout
-- max tokens
-- API key environment variable name
-
-#### R0 LLM and Prompt Boundary
-
-The package should include prompt templates for both classifiers.
-
-Prompt rendering should be deterministic and testable. Runner functions should call the provider only after all prompt inputs have been validated and rendered.
-
-The provider wrapper should be deliberately small:
-
-- one request type
-- one response type
-- one chat-completion call path
-- provider-specific environment variables
-- timeout handling
-
-The runner should request JSON output and parse the model response into Pydantic models.
-
-Malformed model output should be handled robustly:
-
-- invalid JSON
-- valid JSON with wrong fields
-- invalid enum values
-- missing confidence
-- confidence outside allowed range
-- empty content
-- provider timeout
-
-The runner should return or raise typed errors consistently. The implementation plan should choose the exact error contract, but the design requirement is that Labrat can later identify malformed-output handling as an evaluable behavior.
-
-#### R0 Samples
-
-The package should include a small labelled sample set.
-
-Each sample should include:
-
-- `ShipmentCase`
-- expected delay-cause label
-- optional expected severity
-- optional expected route
-- rationale
-
-The samples should be deliberately useful but incomplete. They should help Labrat discover possible eval assets without solving all evaluation needs in the domain package.
-
-Sample themes:
-
-- missing commercial invoice at customs
-- carrier missed pickup scan
-- invalid destination address
-- warehouse backlog after cut-off
-- storm disruption on a lane
-- damaged goods reported by recipient
-- customer asks to reroute after dispatch
-- ambiguous case with weak evidence
-
-#### R0 Evaluator Helpers
-
-The package should include one or two simple evaluator/helper functions, but it should not include a perfect full evaluator.
-
-Allowed helpers:
-
-- schema compliance evaluator
-- severity rule evaluator
-- human-review threshold evaluator
-
-Examples:
-
-- high or critical severity should require human review
-- confidence below a configured threshold should require human review
-- damaged goods should normally route to insurance claims or human review
-- missing documents should normally route to customs team or human review
-
-Do not include a full label-correctness evaluator for every possible label. Expected labels in samples should exist so Labrat can later discover the need for generated script-local evaluators or external eval assets.
-
-#### R0 Tests
-
-R0 should include many pytest tests, focused on deterministic surfaces.
-
-Required deterministic tests:
-
-- Pydantic schema validation
-- prompt rendering
-- JSON parsing
-- malformed model output handling
-- evaluator/helper functions
-- routing and severity business rules
-- settings loading
-- sample-data validity
-
-Optional integration tests:
-
-- real LLM calls
-
-Integration tests must be skipped unless credentials are available.
-
-The project should not pretend to be deterministic. The real LLM-backed runners are intentionally non-deterministic because they call an actual chat model. This is the point: Labrat needs a target where repeated trials, evaluator choice, confidence thresholds, and CI evaluation design are meaningful.
-
-#### R0 Non-Goals
-
-R0 should not include:
-
-- database storage
-- Docker
-- web authentication
-- external logistics APIs
-- a full FastAPI service unless it stays very thin
-- a perfect evaluator suite
-- synthetic complexity for its own sake
-
-The project should be realistic enough for Labrat ingestion and small enough to understand quickly.
-
-#### R0 Demo Flow
-
-The shipment-delay domain should show the full promise with a self-built, realistic target.
-
-Example selected paths:
-
-- model/schema files
-- LLM provider wrapper
-- delay-cause runner
-- triage-action runner
-- prompt templates
-- parser and validation helpers
-- sample-data file
-- tests or examples if present
-
-The ingestion agent should later identify:
-
-- `ShipmentCase`
-- `DelayCauseClassification`
-- `ShipmentTriageDecision`
-- `LogisticsLLMSettings`
-- `classify_delay_cause`
-- `classify_triage_action`
-- allowed delay-cause labels
-- allowed severity, impact, and route values
-- prompt versions
-- sample cases with expected labels
-- helper evaluators
-- real LLM provider requirements
-
-Generated case examples for this target:
-
-- missing commercial invoice at customs -> `missing_documents` or `customs_delay`
-- carrier missed pickup scan -> `carrier_issue`
-- invalid destination address -> `address_problem`
-- warehouse backlog after order cut-off -> `warehouse_delay`
-- storm disruption on the delivery lane -> `weather_disruption`
-- recipient reports crushed package -> `damaged_goods`
-- customer requests reroute after dispatch -> `customer_change_request`
-- vague status note with weak evidence -> `unknown`
-
-The first runnable experiment can compare conditions such as:
-
-- clear vs ambiguous shipment cases
-- delay-cause classification vs triage-action classification
-- confidence threshold behavior
-- prompt version behavior
-- wording variants of the same operational scenario
-- human-review threshold behavior
-
-The first report should avoid claiming production model quality. It should describe whether the selected runner behaved consistently on the generated cases, whether schema and business-rule checks passed, and where evaluator uncertainty remains.
+Repository boundary:
+
+- create a separate repository under the LAB_REPOS workspace
+- local target path: `C:\Users\Ivan\_dev\TURING_AIE\shipment-delay-domain`
+- package name: `shipment_delay_domain`
+- use a separate repo-local virtual environment, recommended as `.venv-shipment-delay`
+- do not depend on `labrat-sk`, `lab-core`, `toy-math-domain`, or other Labrat internals
+- do not expose Labrat-specific registries such as `LABRAT_MODELS` or `LABRAT_FUNCTIONS`
+
+The roadmap only tracks R0 as a prerequisite target codebase. The concrete domain, models, prompts, samples, tests, and runner details belong in the separate R0 spec.
 
 ### R1: Path-Scoped Python Code Ingestion
 
@@ -678,7 +409,7 @@ This roadmap is ready for implementation planning when the reviewed design answe
 
 ## First Implementation Slice
 
-The first implementation slice should be R0 only. The concrete target selection and package details are defined inside the R0 section above.
+The first implementation slice should be R0 only. The concrete target selection and package details are defined in the separate R0 target-domain spec.
 
 The second implementation slice should be R1 plus the smallest useful part of R2:
 
