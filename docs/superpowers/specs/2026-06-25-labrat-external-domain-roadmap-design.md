@@ -47,30 +47,9 @@ They have a Python project containing one or more functions whose outputs are st
 
 ## Roadmap Shape
 
-The next roadmap is split into six releases.
+The next roadmap is split into five releases.
 
-Domain-specific target selection belongs in R0 or in a separate target-domain spec. R1 through R5 must stay domain-neutral. If a future R1-R5 section needs a concrete domain example, move that example into R0, into a fixture appendix, or into a separate target-domain spec instead of embedding it in the roadmap release text.
-
-### R0: Self-Built Logistics Target Codebase
-
-R0 creates the first realistic target project for Labrat, but it is not a Labrat feature and should not live inside the `labrat-sk` package.
-
-R0 is specified separately in:
-
-```text
-docs/superpowers/specs/2026-06-25-shipment-delay-domain-design.md
-```
-
-Repository boundary:
-
-- create a separate repository under the LAB_REPOS workspace
-- local target path: `C:\Users\Ivan\_dev\TURING_AIE\shipment-delay-domain`
-- package name: `shipment_delay_domain`
-- use a separate repo-local virtual environment, recommended as `.venv-shipment-delay`
-- do not depend on `labrat-sk`, `lab-core`, `toy-math-domain`, or other Labrat internals
-- do not expose Labrat-specific registries such as `LABRAT_MODELS` or `LABRAT_FUNCTIONS`
-
-The roadmap only tracks R0 as a prerequisite target codebase. The concrete domain, models, prompts, samples, tests, and runner details belong in the separate R0 spec.
+Domain-specific target selection belongs in separate target-domain specs. R1 through R5 must stay domain-neutral. If a future R1-R5 section needs a concrete domain example, move that example into a separate target-domain spec or fixture appendix instead of embedding it in the roadmap release text.
 
 ### R1: Path-Scoped Python Code Ingestion
 
@@ -334,7 +313,7 @@ Script errors:
 
 The UI should report these as workflow facts, not hide them. A failed probe is useful evidence about what the target code requires.
 
-Side effects should be annotated and surfaced. Examples include paid or metered LLM calls, network calls, file writes, database writes, or calls into unavailable external services. R0 may document its own expected side effects inside the R0 section.
+Side effects should be annotated and surfaced. Examples include paid or metered LLM calls, network calls, file writes, database writes, or calls into unavailable external services. Target-domain specs may document expected side effects for their own codebases.
 
 ## Testing Strategy
 
@@ -394,9 +373,6 @@ The following should be refined after this draft is reviewed:
 
 This roadmap is ready for implementation planning when the reviewed design answers these questions clearly:
 
-- What separate target package will R0 create?
-- Which Pydantic models, runners, prompt templates, samples, and tests belong in R0?
-- Which R0 functions must call a real LLM and which tests must stay deterministic?
 - How does a user select a target repository and paths?
 - What does the ingestion agent read?
 - What does it output before user review?
@@ -409,9 +385,7 @@ This roadmap is ready for implementation planning when the reviewed design answe
 
 ## First Implementation Slice
 
-The first implementation slice should be R0 only. The concrete target selection and package details are defined in the separate R0 target-domain spec.
-
-The second implementation slice should be R1 plus the smallest useful part of R2:
+The first Labrat implementation slice should be R1 plus the smallest useful part of R2:
 
 - introduce `load_domain_runtime()`
 - support selected Python paths
